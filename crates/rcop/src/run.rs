@@ -304,21 +304,79 @@ fn run_in_transient_scope(
         };
     }
 
-    if systemd_user_scope_available() {
-        let mut command = Command::new("systemd-run");
-        command
-            .arg("--user")
-            .arg("--scope")
-            .arg("--quiet")
-            .arg(format!("--unit={scope_name}"))
-            .arg(format!("-pMemoryHigh={memory_high_bytes}"))
-            .arg(format!("-pMemoryMax={memory_max_bytes}"))
-            .arg("-pMemorySwapMax=0")
-            .arg(format!("-pCPUQuota={cpu_quota_percent}%"))
-            .arg(format!("-pIOWeight={io_weight}"))
-            .arg("-pOOMPolicy=kill")
-            .arg("--");
-        command.args(cmd);
+    #[cfg(not(target_os = "windows"))]
+    {
+        if systemd_user_scope_available() {
+            let mut command = Command::new("systemd-run");
+            command
+                .arg("--user")
+                .arg("--scope")
+                .arg("--quiet")
+                .arg(format!("--unit={scope_name}"))
+                .arg(format!("-pMemoryHigh={memory_high_bytes}"))
+                .arg(format!("-pMemoryMax={memory_max_bytes}"))
+                .arg("-pMemorySwapMax=0")
+                .arg(format!("-pCPUQuota={cpu_quota_percent}%"))
+                .arg(format!("-pIOWeight={io_weight}"))
+                .arg("-pOOMPolicy=kill")
+                .arg("--");
+            command.args(cmd);
+            for (k, v) in injected_env {
+                command.env(k, v);
+            }
+            command.stdin(Stdio::inherit());
+            command.stdout(Stdio::inherit());
+            command.stderr(Stdio::inherit());
+
+            if let Ok(mut child) = command.spawn() {
+                let mut cg_dir: Option<PathBuf> = None;
+                let mut peak_bytes: u64 = 0;
+                let mut high_events: u64 = 0;
+                let mut oom_kill_events: u64 = 0;
+
+                loop {
+                    if cg_dir.is_none() {
+                        cg_dir = find_scope_cgroup_dir(scope_name, child.id());
+                    }
+                    if let Some(ref dir) = cg_dir {
+                        let (p, h, o) = sample_cgroup_telemetry(dir);
+                        peak_bytes = peak_bytes.max(p);
+                        high_events = high_events.max(h);
+                        oom_kill_events = oom_kill_events.max(o);
+                    }
+
+                    match child.try_wait() {
+                        Ok(Some(status)) => {
+                            if let Some(ref dir) = cg_dir {
+                                let (p, h, o) = sample_cgroup_telemetry(dir);
+                                peak_bytes = peak_bytes.max(p);
+                                high_events = high_events.max(h);
+                                oom_kill_events = oom_kill_events.max(o);
+                            }
+                            let exit_code = status_to_exit_code(status);
+                            // systemd-run --scope may exit 137 or 1 when OOMPolicy=kill terminates the scope.
+                            let oom_killed = oom_kill_events > 0
+                                || (exit_code == 137
+                                    && peak_bytes >= (memory_max_bytes * 80) / 100);
+                            return ScopeOutcome {
+                                cgroup_path: cg_dir.map(|d| d.display().to_string()),
+                                isolation_mode: "systemd-user-scope".to_string(),
+                                peak_bytes,
+                                memory_events_high: high_events,
+                                oom_killed,
+                                exit_code,
+                            };
+                        }
+                        Ok(None) => thread::sleep(Duration::from_millis(15)),
+                        Err(_) => break,
+                    }
+                }
+            }
+        }
+
+        // Fallback when systemd --user is unavailable (e.g. minimal container CI).
+        let mut command = Command::new(&cmd[0]);
+        command.args(&cmd[1..]);
         for (k, v) in injected_env {
             command.env(k, v);
         }
@@ -326,108 +384,55 @@ fn run_in_transient_scope(
         command.stdout(Stdio::inherit());
         command.stderr(Stdio::inherit());
 
-        if let Ok(mut child) = command.spawn() {
-            let mut cg_dir: Option<PathBuf> = None;
-            let mut peak_bytes: u64 = 0;
-            let mut high_events: u64 = 0;
-            let mut oom_kill_events: u64 = 0;
-
-            loop {
-                if cg_dir.is_none() {
-                    cg_dir = find_scope_cgroup_dir(scope_name, child.id());
-                }
-                if let Some(ref dir) = cg_dir {
-                    let (p, h, o) = sample_cgroup_telemetry(dir);
-                    peak_bytes = peak_bytes.max(p);
-                    high_events = high_events.max(h);
-                    oom_kill_events = oom_kill_events.max(o);
-                }
-
-                match child.try_wait() {
-                    Ok(Some(status)) => {
-                        if let Some(ref dir) = cg_dir {
-                            let (p, h, o) = sample_cgroup_telemetry(dir);
-                            peak_bytes = peak_bytes.max(p);
-                            high_events = high_events.max(h);
-                            oom_kill_events = oom_kill_events.max(o);
-                        }
-                        let exit_code = status_to_exit_code(status);
-                        // systemd-run --scope may exit 137 or 1 when OOMPolicy=kill terminates the scope.
-                        let oom_killed = oom_kill_events > 0
-                            || (exit_code == 137 && peak_bytes >= (memory_max_bytes * 80) / 100);
-                        return ScopeOutcome {
-                            cgroup_path: cg_dir.map(|d| d.display().to_string()),
-                            isolation_mode: "systemd-user-scope".to_string(),
-                            peak_bytes,
-                            memory_events_high: high_events,
-                            oom_killed,
-                            exit_code,
-                        };
-                    }
-                    Ok(None) => thread::sleep(Duration::from_millis(15)),
-                    Err(_) => break,
-                }
-            }
-        }
-    }
-
-    // Fallback when systemd --user is unavailable (e.g. minimal container CI).
-    let mut command = Command::new(&cmd[0]);
-    command.args(&cmd[1..]);
-    for (k, v) in injected_env {
-        command.env(k, v);
-    }
-    command.stdin(Stdio::inherit());
-    command.stdout(Stdio::inherit());
-    command.stderr(Stdio::inherit());
-
-    let mut child = match command.spawn() {
-        Ok(c) => c,
-        Err(err) => {
-            eprintln!("error: failed to spawn '{}': {err}", cmd[0]);
-            return ScopeOutcome {
-                cgroup_path: None,
-                isolation_mode: "direct-fallback".to_string(),
-                peak_bytes: 0,
-                memory_events_high: 0,
-                oom_killed: false,
-                exit_code: 1,
-            };
-        }
-    };
-
-    let mut peak_bytes: u64 = 0;
-    loop {
-        if let Some(rss) = read_proc_rss_bytes(child.id()) {
-            peak_bytes = peak_bytes.max(rss);
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let exit_code = status_to_exit_code(status);
+        let mut child = match command.spawn() {
+            Ok(c) => c,
+            Err(err) => {
+                eprintln!("error: failed to spawn '{}': {err}", cmd[0]);
                 return ScopeOutcome {
                     cgroup_path: None,
                     isolation_mode: "direct-fallback".to_string(),
-                    peak_bytes,
-                    memory_events_high: 0,
-                    oom_killed: false,
-                    exit_code,
-                };
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(15)),
-            Err(_) => {
-                return ScopeOutcome {
-                    cgroup_path: None,
-                    isolation_mode: "direct-fallback".to_string(),
-                    peak_bytes,
+                    peak_bytes: 0,
                     memory_events_high: 0,
                     oom_killed: false,
                     exit_code: 1,
                 };
             }
+        };
+
+        let mut peak_bytes: u64 = 0;
+        loop {
+            if let Some(rss) = read_proc_rss_bytes(child.id()) {
+                peak_bytes = peak_bytes.max(rss);
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    let exit_code = status_to_exit_code(status);
+                    return ScopeOutcome {
+                        cgroup_path: None,
+                        isolation_mode: "direct-fallback".to_string(),
+                        peak_bytes,
+                        memory_events_high: 0,
+                        oom_killed: false,
+                        exit_code,
+                    };
+                }
+                Ok(None) => thread::sleep(Duration::from_millis(15)),
+                Err(_) => {
+                    return ScopeOutcome {
+                        cgroup_path: None,
+                        isolation_mode: "direct-fallback".to_string(),
+                        peak_bytes,
+                        memory_events_high: 0,
+                        oom_killed: false,
+                        exit_code: 1,
+                    };
+                }
+            }
         }
     }
 }
 
+#[cfg(not(target_os = "windows"))]
 fn systemd_user_scope_available() -> bool {
     Command::new("systemd-run")
         .args(["--user", "--scope", "--quiet", "--", "true"])
@@ -514,6 +519,7 @@ fn read_proc_rss_bytes(pid: u32) -> Option<u64> {
     None
 }
 
+#[cfg(not(target_os = "windows"))]
 fn status_to_exit_code(status: std::process::ExitStatus) -> i32 {
     #[cfg(unix)]
     use std::os::unix::process::ExitStatusExt;

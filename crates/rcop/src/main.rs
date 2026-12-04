@@ -921,13 +921,16 @@ fn resolve_socket(override_path: Option<PathBuf>) -> Result<PathBuf, String> {
     }
 }
 
-fn send_rpc<T: DeserializeOwned>(socket_path: &PathBuf, method: RpcMethod) -> Result<T, String> {
+fn send_rpc<T: DeserializeOwned>(
+    socket_path: &std::path::Path,
+    method: RpcMethod,
+) -> Result<T, String> {
     let req = IpcRequest::new(1, method);
     send_raw_rpc(socket_path, &req)
 }
 
 fn send_rpc_with_params<P: Serialize, T: DeserializeOwned>(
-    socket_path: &PathBuf,
+    socket_path: &std::path::Path,
     method: RpcMethod,
     params: &P,
 ) -> Result<T, String> {
@@ -936,7 +939,10 @@ fn send_rpc_with_params<P: Serialize, T: DeserializeOwned>(
     send_raw_rpc(socket_path, &req)
 }
 
-fn send_raw_rpc<T: DeserializeOwned>(socket_path: &PathBuf, req: &IpcRequest) -> Result<T, String> {
+fn send_raw_rpc<T: DeserializeOwned>(
+    socket_path: &std::path::Path,
+    req: &IpcRequest,
+) -> Result<T, String> {
     #[cfg(unix)]
     let (mut writer, mut reader) = {
         let stream = UnixStream::connect(socket_path).map_err(|e| {

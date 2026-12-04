@@ -11,6 +11,7 @@ use rcop_linux::hygiene::safe_delete_path;
 
 use crate::model::UiState;
 
+#[cfg(unix)]
 const MIB: f64 = 1024.0 * 1024.0;
 
 #[cfg(unix)]

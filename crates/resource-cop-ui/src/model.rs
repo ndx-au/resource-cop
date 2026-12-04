@@ -199,7 +199,9 @@ pub struct UiState {
     pub incidents: Vec<IncidentSummary>,
     #[cfg(unix)]
     pub disk_report: Option<DiskScanReport>,
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub clean_preview_lines: Vec<String>,
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub clean_confirm_armed: bool,
     pub audit_report: Option<AuditReport>,
     pub toolchain_cards: Vec<ToolchainCardState>,
@@ -279,6 +281,7 @@ impl UiState {
         }
     }
 
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub fn refresh_storage(&mut self) {
         #[cfg(unix)]
         {

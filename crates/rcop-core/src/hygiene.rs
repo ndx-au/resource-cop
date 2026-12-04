@@ -332,6 +332,7 @@ pub fn validate_allowlisted_candidate(
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn known_bad_4b_rejects_git_tree_non_allowlisted_and_symlink_escape() {
         let sandbox = tempfile::tempdir().unwrap();

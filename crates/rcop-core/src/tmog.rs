@@ -139,8 +139,11 @@ pub fn launch_tmog_with_path_env(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::ffi::OsString;
+    #[cfg(unix)]
     use std::fs;
+    #[cfg(unix)]
     use std::time::{Duration, Instant};
 
     #[cfg(unix)]
