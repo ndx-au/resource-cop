@@ -1,6 +1,7 @@
 pub mod config;
 pub mod error;
 pub mod platform;
+pub mod telemetry;
 
 pub use config::{
     AgentsConfig, BuildsConfig, CargoConfig, Config, ContainersConfig, ProfileName, TmpfsConfig,
@@ -11,4 +12,8 @@ pub use platform::{
     ContainerCapability, CpuIoCapability, FreezeCapability, HostHardware, MemoryCapCapability,
     PlatformBackend, PlatformCapabilities, PressureSignalCapability, TmpfsCapability,
     TrayCapability,
+};
+pub use telemetry::{
+    MemoryTelemetry, PsiMetric, PsiStall, PsiTelemetry, SwapTelemetry, TelemetrySnapshot,
+    TmpfsTelemetry, ZramTelemetry,
 };

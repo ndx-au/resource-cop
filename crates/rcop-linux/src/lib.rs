@@ -1,4 +1,6 @@
 pub mod ipc;
+pub mod psi;
+pub mod telemetry;
 
 use std::fs;
 use std::path::Path;
