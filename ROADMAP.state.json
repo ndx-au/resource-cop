@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T01:48:04Z",
+  "reconciled_at_utc": "2026-12-04T02:02:51Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "2f255212039a70cafcc78e1a7aa04e2081223fcfd558d0038a5612c965949ee4",
   "phases": [
@@ -98,8 +98,8 @@
       "id": "P01",
       "milestone": "M0",
       "title": "Hardened Linux Watchdog Daemon, Telemetry & 4-Tier Governor",
-      "status": "composed",
-      "earliest_eligible_slice": "P01-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P01-S07",
       "slices": [
         {
           "id": "P01-S01",
@@ -107,10 +107,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/7",
           "title": "[P01-S01] Linux PSI epoll monitor and meminfo/zram/swap/tmpfs telemetry",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:46:56Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:51:31Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/8fe1cfd51e6bf66a59cb054f60a80e863f659c51"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -120,10 +122,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/9",
           "title": "[P01-S02] Fixed 512 KiB Black-Box ring buffer, incident snapshots, and systemd-oomd journal reader",
           "dependencies": ["P01-S01"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:47:12Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:55:59Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/0edee8d0b3687dc7748b9816b106f2706d2c9b83"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -133,10 +137,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/8",
           "title": "[P01-S03] Anti-casualty daemon hardening (mlockall, OOMScoreAdjust, pre-alloc buffers) and systemd units",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:47:00Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:54:21Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/d13289a104bd23233dbcb26169e5c4580b267926"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -146,10 +152,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/10",
           "title": "[P01-S04] Protected desktop allowlist and cgroup v2 enforcement primitives",
           "dependencies": ["P01-S03"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:47:14Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:57:13Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/9c24850a194519df83eb78d5b2787078eff62fe9"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -159,10 +167,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/11",
           "title": "[P01-S05] L0-L3 graduated governor integration in resource-copd and live status IPC",
           "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:47:23Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:59:26Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/fd68cf006a9ddf33314a94d3919cb19cba172201"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -172,10 +182,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/12",
           "title": "[P01-S06] Synthetic memory-pressure chaos harness and known-bad controls (Gates 2, 4a, 4b)",
           "dependencies": ["P01-S05"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:47:35Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:02:30Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/cc1d2a3de1cb453d5ca0e2bc059f31b69288a3ff"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -187,7 +199,7 @@
           "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04", "P01-S05", "P01-S06"],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:47:47Z",
+          "updated_at_utc": "2026-12-04T02:02:40Z",
           "evidence_links": [],
           "blocking_links": [],
           "flags": []
