@@ -234,10 +234,10 @@ pub fn read_tmpfs_statvfs(path: &Path) -> Result<TmpfsTelemetry, CoreError> {
         });
     }
 
-    let frsize = stat.f_frsize;
-    let total_bytes = stat.f_blocks.saturating_mul(frsize);
-    let available_bytes = stat.f_bavail.saturating_mul(frsize);
-    let free_root_bytes = stat.f_bfree.saturating_mul(frsize);
+    let frsize = stat.f_frsize as u64;
+    let total_bytes = (stat.f_blocks as u64).saturating_mul(frsize);
+    let available_bytes = (stat.f_bavail as u64).saturating_mul(frsize);
+    let free_root_bytes = (stat.f_bfree as u64).saturating_mul(frsize);
     let used_bytes = total_bytes.saturating_sub(free_root_bytes);
     let used_percent = if total_bytes > 0 {
         (used_bytes as f64 / total_bytes as f64) * 100.0

@@ -476,12 +476,12 @@ pub fn render_shield_rgba(level: Option<GovernorLevel>, pulse_phase: bool) -> Ve
 pub fn render_shield_icon(level: Option<GovernorLevel>, pulse_phase: bool) -> Icon {
     let rgba = render_shield_rgba(level, pulse_phase);
     let mut data = Vec::with_capacity(rgba.len());
-    for chunk in rgba.chunks_exact(4) {
+    for i in (0..rgba.len()).step_by(4) {
         // ARGB32 in network byte order (big-endian: A, R, G, B)
-        data.push(chunk[3]);
-        data.push(chunk[0]);
-        data.push(chunk[1]);
-        data.push(chunk[2]);
+        data.push(rgba[i + 3]);
+        data.push(rgba[i]);
+        data.push(rgba[i + 1]);
+        data.push(rgba[i + 2]);
     }
     Icon {
         width: ICON_SIZE,
