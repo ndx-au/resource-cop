@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "windows"))]
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::ExitCode;
 #[cfg(not(target_os = "windows"))]
 use std::process::{Command, Stdio};
