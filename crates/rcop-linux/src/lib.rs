@@ -1,4 +1,5 @@
 pub mod cgroup;
+pub mod disk;
 pub mod hardening;
 pub mod hygiene;
 pub mod ipc;

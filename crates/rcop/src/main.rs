@@ -1,3 +1,4 @@
+mod disk;
 mod processes;
 mod run;
 mod skill;
@@ -145,6 +146,35 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Scan reclaimable caches, RAM-backed mounts, dev artifacts, Docker, and journald.
+    Disk {
+        #[command(subcommand)]
+        action: DiskCommands,
+    },
+    /// Safely clean allowlisted caches after open-FD and symlink-escape verification (defaults to --dry-run).
+    Clean {
+        /// Explicit target paths to clean (defaults to scanning allowlisted roots).
+        #[arg(long = "path", value_name = "PATH")]
+        paths: Vec<PathBuf>,
+        /// Additional cache root(s) to scan/allowlist.
+        #[arg(long = "cache-root", value_name = "PATH")]
+        cache_roots: Vec<PathBuf>,
+        /// Developer workspace root(s) to scan/allowlist for regenerable artifacts.
+        #[arg(long = "dev-root", value_name = "PATH")]
+        dev_roots: Vec<PathBuf>,
+        /// Preview deletions without removing any files (default).
+        #[arg(long)]
+        dry_run: bool,
+        /// Restrict cleanup strictly to allowlisted regenerable categories.
+        #[arg(long)]
+        allowlist_only: bool,
+        /// Confirm actual deletion of verified-safe, unopened allowlisted targets.
+        #[arg(long)]
+        yes: bool,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Manage or install the bundled workstation-agent skill.
     Skill {
         #[command(subcommand)]
@@ -153,6 +183,25 @@ enum Commands {
     /// Print CLI and IPC schema version information.
     Version {
         /// Output structured JSON.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum DiskCommands {
+    /// Scan RAM-backed mounts, caches, dev artifacts, Docker, and journald.
+    Scan {
+        /// Additional cache root(s) to scan.
+        #[arg(long = "cache-root", value_name = "PATH")]
+        cache_roots: Vec<PathBuf>,
+        /// Developer workspace root(s) to scan for regenerable artifacts.
+        #[arg(long = "dev-root", value_name = "PATH")]
+        dev_roots: Vec<PathBuf>,
+        /// Minimum age in seconds for reported entries.
+        #[arg(long, default_value_t = 0)]
+        min_age_secs: u64,
+        /// Output schema v1 JSON.
         #[arg(long)]
         json: bool,
     },
@@ -458,6 +507,36 @@ fn main() -> ExitCode {
             action,
             pid,
             grace_ms,
+            json,
+        }),
+        Commands::Disk { action } => match action {
+            DiskCommands::Scan {
+                cache_roots,
+                dev_roots,
+                min_age_secs,
+                json,
+            } => disk::execute_disk_scan(disk::DiskScanArgs {
+                cache_roots,
+                dev_roots,
+                min_age_secs,
+                json,
+            }),
+        },
+        Commands::Clean {
+            paths,
+            cache_roots,
+            dev_roots,
+            dry_run,
+            allowlist_only,
+            yes,
+            json,
+        } => disk::execute_clean(disk::CleanArgs {
+            paths,
+            cache_roots,
+            dev_roots,
+            dry_run,
+            allowlist_only,
+            yes,
             json,
         }),
         Commands::Tui { interval_ms } => tui::run_tui(cli.socket, interval_ms),
