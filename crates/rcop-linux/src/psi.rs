@@ -174,6 +174,11 @@ impl PsiMonitor {
         self.watched_files.len()
     }
 
+    /// Returns the raw `epoll` file descriptor for integration with external `poll()` loops.
+    pub fn epoll_raw_fd(&self) -> RawFd {
+        self.epoll_fd.as_raw_fd()
+    }
+
     /// Registers a PSI file (`O_RDWR | O_NONBLOCK`), writes the trigger string, and adds it to `epoll`.
     fn try_register_psi(
         &mut self,

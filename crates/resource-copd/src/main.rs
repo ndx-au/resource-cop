@@ -1,18 +1,18 @@
 use std::fs;
 use std::io::{BufReader, BufWriter};
-use std::os::unix::io::AsRawFd;
+use std::os::unix::io::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
 use rcop_core::{
     write_incident_snapshot, BlackBoxFrame, BlackBoxRingBuffer, Config, GovernorAction,
-    GovernorStateMachine, GovernorThresholds, HardeningStatus, HostHardware, IncidentSnapshot,
-    PlatformBackend, ProcessCandidate, ProtectedAllowlist, TelemetrySnapshot, TopMemoryGroup,
-    SYSTEM_POLICY_PATH,
+    GovernorLevel, GovernorStateMachine, GovernorThresholds, HardeningStatus, HostHardware,
+    IncidentSnapshot, PlatformBackend, ProcessCandidate, ProtectedAllowlist, TelemetrySnapshot,
+    TopMemoryGroup, SYSTEM_POLICY_PATH,
 };
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
@@ -30,13 +30,36 @@ use rcop_linux::telemetry::{collect_telemetry, SwapRateTracker};
 use rcop_linux::LinuxBackend;
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
+static SIGNAL_WAKE_WRITE_FD: AtomicI32 = AtomicI32::new(-1);
 
 extern "C" fn handle_signal(_sig: libc::c_int) {
     SHUTDOWN.store(true, Ordering::SeqCst);
+    let fd = SIGNAL_WAKE_WRITE_FD.load(Ordering::Relaxed);
+    if fd >= 0 {
+        let byte: u8 = 1;
+        // SAFETY: `write` on a nonblocking pipe fd is async-signal-safe per POSIX.
+        unsafe {
+            let _ = libc::write(fd, (&byte as *const u8).cast::<libc::c_void>(), 1);
+        }
+    }
+}
+
+fn create_signal_wake_pipe() -> Option<(OwnedFd, OwnedFd)> {
+    let mut fds = [0 as libc::c_int; 2];
+    // SAFETY: `fds` is a valid 2-element array for `pipe2`.
+    let rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_NONBLOCK | libc::O_CLOEXEC) };
+    if rc != 0 {
+        return None;
+    }
+    // SAFETY: `pipe2` succeeded and returned two valid owned file descriptors.
+    let read_fd = unsafe { OwnedFd::from_raw_fd(fds[0]) };
+    let write_fd = unsafe { OwnedFd::from_raw_fd(fds[1]) };
+    SIGNAL_WAKE_WRITE_FD.store(write_fd.as_raw_fd(), Ordering::SeqCst);
+    Some((read_fd, write_fd))
 }
 
 fn install_signal_handlers() {
-    // SAFETY: `handle_signal` is async-signal-safe (only performs an atomic store).
+    // SAFETY: `handle_signal` is async-signal-safe (atomic store + nonblocking pipe write).
     unsafe {
         let mut sa: libc::sigaction = std::mem::zeroed();
         sa.sa_sigaction = handle_signal as *const () as usize;
@@ -101,10 +124,14 @@ struct DaemonState {
     watch_cgroup: Option<PathBuf>,
     throttled_scopes: Vec<ThrottledScope>,
     incidents_recorded: u64,
+    last_proc_scan: Instant,
 }
 
+const IDLE_SAMPLE_INTERVAL: Duration = Duration::from_secs(15);
+const IDLE_PROC_HYGIENE_INTERVAL: Duration = Duration::from_secs(60);
+
 impl DaemonState {
-    fn sample_and_evaluate(&mut self, now: Instant) {
+    fn sample_and_evaluate(&mut self, now: Instant, force_proc_scan: bool) {
         let cg_psi = self
             .watch_cgroup
             .as_ref()
@@ -114,12 +141,23 @@ impl DaemonState {
             return;
         };
 
-        let _ = self.scan_pool.scan_proc_root(Path::new("/proc"));
-        let top_groups = build_top_groups(self.scan_pool.entries());
+        let action = self.governor.evaluate(&snap, now);
+        let need_proc_scan = force_proc_scan
+            || self.watch_cgroup.is_some()
+            || !matches!(self.governor.level(), GovernorLevel::L0Healthy)
+            || !matches!(action, GovernorAction::None)
+            || now.duration_since(self.last_proc_scan) >= IDLE_PROC_HYGIENE_INTERVAL;
+
+        let top_groups = if need_proc_scan {
+            let _ = self.scan_pool.scan_proc_root(Path::new("/proc"));
+            self.last_proc_scan = now;
+            build_top_groups(self.scan_pool.entries())
+        } else {
+            [TopMemoryGroup::default(); 4]
+        };
+
         self.ring
             .push(BlackBoxFrame::from_telemetry(&snap, top_groups));
-
-        let action = self.governor.evaluate(&snap, now);
         self.latest_telemetry = Some(snap);
 
         match action {
@@ -241,7 +279,7 @@ fn build_top_groups(entries: &[rcop_linux::hardening::ProcEntry]) -> [TopMemoryG
     let mut top = [TopMemoryGroup::default(); 4];
     let mut sorted: Vec<&rcop_linux::hardening::ProcEntry> = entries.iter().collect();
     sorted.sort_by_key(|b| std::cmp::Reverse(b.total_mem_bytes()));
-    for (slot, entry) in top.iter_mut().zip(sorted.into_iter()) {
+    for (slot, entry) in top.iter_mut().zip(sorted) {
         *slot = TopMemoryGroup::new(entry.comm(), entry.total_mem_bytes(), 1);
     }
     top
@@ -309,6 +347,8 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    let _signal_wake_pipe = create_signal_wake_pipe();
+    let signal_wake_read_fd = _signal_wake_pipe.as_ref().map(|(r, _)| r.as_raw_fd());
     install_signal_handlers();
 
     // Pre-allocate fixed-capacity pools before attempting `mlockall`.
@@ -354,9 +394,10 @@ fn main() -> ExitCode {
         watch_cgroup: args.watch_cgroup,
         throttled_scopes: Vec::new(),
         incidents_recorded: 0,
+        last_proc_scan: Instant::now(),
     };
 
-    state.sample_and_evaluate(Instant::now());
+    state.sample_and_evaluate(Instant::now(), true);
 
     let expected_uid = current_uid();
     run_accept_loop(
@@ -368,8 +409,10 @@ fn main() -> ExitCode {
         &backend,
         &mut state,
         psi_monitor.as_mut(),
+        signal_wake_read_fd,
     );
 
+    SIGNAL_WAKE_WRITE_FD.store(-1, Ordering::SeqCst);
     state.thaw_all_scopes();
     let _ = fs::remove_file(&socket_path);
     ExitCode::SUCCESS
@@ -400,37 +443,91 @@ fn run_accept_loop(
     backend: &LinuxBackend,
     state: &mut DaemonState,
     mut psi_monitor: Option<&mut PsiMonitor>,
+    signal_wake_read_fd: Option<RawFd>,
 ) {
-    let mut pollfd = libc::pollfd {
-        fd: listener.as_raw_fd(),
-        events: libc::POLLIN,
-        revents: 0,
-    };
     let mut last_sample = Instant::now();
     let sample_interval = if state.watch_cgroup.is_some() {
         Duration::from_millis(100)
     } else {
-        Duration::from_secs(5)
+        IDLE_SAMPLE_INTERVAL
     };
 
     while !SHUTDOWN.load(Ordering::SeqCst) {
-        // SAFETY: `pollfd` points to a valid single `pollfd` struct.
-        let ready = unsafe { libc::poll(&mut pollfd, 1, 100) };
+        let mut pollfds = [libc::pollfd {
+            fd: -1,
+            events: 0,
+            revents: 0,
+        }; 3];
+        let mut nfds: usize = 0;
 
-        if let Some(ref mut monitor) = psi_monitor {
-            if let Ok(rcop_linux::psi::PsiWaitResult::Triggered(_)) = monitor.wait(0) {
-                state.sample_and_evaluate(Instant::now());
-                last_sample = Instant::now();
+        let listener_idx = nfds;
+        pollfds[nfds] = libc::pollfd {
+            fd: listener.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        nfds += 1;
+
+        let wake_idx = signal_wake_read_fd.map(|fd| {
+            let idx = nfds;
+            pollfds[nfds] = libc::pollfd {
+                fd,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            nfds += 1;
+            idx
+        });
+
+        let psi_idx = psi_monitor
+            .as_ref()
+            .filter(|m| m.watched_count() > 0)
+            .map(|m| {
+                let idx = nfds;
+                pollfds[nfds] = libc::pollfd {
+                    fd: m.epoll_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                nfds += 1;
+                idx
+            });
+
+        let elapsed = Instant::now().duration_since(last_sample);
+        let remaining = sample_interval.saturating_sub(elapsed);
+        let timeout_ms = (remaining.as_millis().clamp(1, i32::MAX as u128)) as libc::c_int;
+
+        // SAFETY: `pollfds` points to `nfds` valid `pollfd` structs (`nfds <= 3`).
+        let ready = unsafe { libc::poll(pollfds.as_mut_ptr(), nfds as libc::nfds_t, timeout_ms) };
+
+        if SHUTDOWN.load(Ordering::SeqCst) {
+            break;
+        }
+        if let Some(idx) = wake_idx {
+            if pollfds[idx].revents & libc::POLLIN != 0 {
+                break;
+            }
+        }
+
+        if let Some(idx) = psi_idx {
+            if pollfds[idx].revents & libc::POLLIN != 0 {
+                if let Some(ref mut monitor) = psi_monitor {
+                    if let Ok(rcop_linux::psi::PsiWaitResult::Triggered(_)) = monitor.wait(0) {
+                        let now = Instant::now();
+                        state.sample_and_evaluate(now, true);
+                        last_sample = now;
+                    }
+                }
             }
         }
 
         let now = Instant::now();
         if now.duration_since(last_sample) >= sample_interval {
-            state.sample_and_evaluate(now);
+            state.sample_and_evaluate(now, false);
             last_sample = now;
         }
 
-        if ready <= 0 {
+        if ready <= 0 || (pollfds[listener_idx].revents & libc::POLLIN == 0) {
             continue;
         }
 
