@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
+use std::process::ExitCode;
+#[cfg(not(target_os = "windows"))]
+use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -281,7 +283,7 @@ fn run_in_transient_scope(
             cpu_rate_pct: Some(cpu_quota_percent.clamp(1, 100) as u8),
             kill_on_job_close: true,
         };
-        return match rcop_windows::job::live::run_in_job_object(&cmd[0], &cmd[1..], &cfg) {
+        match rcop_windows::job::live::run_in_job_object(&cmd[0], &cmd[1..], &cfg) {
             Ok(out) => ScopeOutcome {
                 cgroup_path: None,
                 isolation_mode: "windows-job-object".to_string(),
@@ -301,7 +303,7 @@ fn run_in_transient_scope(
                     exit_code: 1,
                 }
             }
-        };
+        }
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -443,6 +445,7 @@ fn systemd_user_scope_available() -> bool {
         .unwrap_or(false)
 }
 
+#[cfg(not(target_os = "windows"))]
 fn find_scope_cgroup_dir(scope_name: &str, pid: u32) -> Option<PathBuf> {
     if let Ok(cg) = fs::read_to_string(format!("/proc/{pid}/cgroup")) {
         for line in cg.lines() {
@@ -462,6 +465,7 @@ fn find_scope_cgroup_dir(scope_name: &str, pid: u32) -> Option<PathBuf> {
     find_dir_named(user_slice, scope_name, 4)
 }
 
+#[cfg(not(target_os = "windows"))]
 fn find_dir_named(root: &Path, target: &str, depth: u8) -> Option<PathBuf> {
     if depth == 0 {
         return None;
@@ -482,6 +486,7 @@ fn find_dir_named(root: &Path, target: &str, depth: u8) -> Option<PathBuf> {
     None
 }
 
+#[cfg(not(target_os = "windows"))]
 fn sample_cgroup_telemetry(cg_dir: &Path) -> (u64, u64, u64) {
     let peak = fs::read_to_string(cg_dir.join("memory.peak"))
         .or_else(|_| fs::read_to_string(cg_dir.join("memory.current")))
@@ -508,6 +513,7 @@ fn sample_cgroup_telemetry(cg_dir: &Path) -> (u64, u64, u64) {
     (peak, high, oom_kill)
 }
 
+#[cfg(not(target_os = "windows"))]
 fn read_proc_rss_bytes(pid: u32) -> Option<u64> {
     let raw = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
     for line in raw.lines() {
