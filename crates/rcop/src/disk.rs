@@ -2,11 +2,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use rcop_core::{AllowlistRoot, CacheCategory, DeletionOutcome, SafetyGateError};
+#[cfg(unix)]
 use rcop_linux::disk::{allowlist_roots_from_options, scan_disk, DiskScanOptions};
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 use rcop_linux::hygiene::{default_allowlist_roots, safe_delete_path};
 #[cfg(target_os = "macos")]
 use rcop_macos::hygiene::{default_macos_allowlist_roots, safe_delete_macos_path};
+#[cfg(target_os = "windows")]
+use rcop_windows::hygiene::{default_windows_allowlist_roots, safe_delete_windows_path};
 use serde::Serialize;
 
 pub struct DiskScanArgs {
@@ -46,6 +49,7 @@ struct CleanReport {
     blocked: Vec<CleanBlockedEntry>,
 }
 
+#[cfg(unix)]
 fn build_scan_options(
     cache_roots: Vec<PathBuf>,
     dev_roots: Vec<PathBuf>,
@@ -71,42 +75,55 @@ fn build_scan_options(
 }
 
 pub fn execute_disk_scan(args: DiskScanArgs) -> ExitCode {
-    let opts = build_scan_options(args.cache_roots, args.dev_roots, args.min_age_secs);
-    let report = scan_disk(&opts);
+    #[cfg(unix)]
+    {
+        let opts = build_scan_options(args.cache_roots, args.dev_roots, args.min_age_secs);
+        let report = scan_disk(&opts);
 
-    if args.json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&report).expect("DiskScanReport serializes")
-        );
-    } else {
-        println!(
-            "reclaimable: {:.1} MiB ({} items) | safe: {:.1} MiB",
-            report.total_reclaimable_bytes as f64 / (1024.0 * 1024.0),
-            report.items.len(),
-            report.safe_reclaimable_bytes as f64 / (1024.0 * 1024.0),
-        );
-        for m in &report.ram_mounts {
+        if args.json {
             println!(
-                "  mount {}: {:.1}/{:.1} MiB ({:.1}%){}",
-                m.mount,
-                m.used_bytes as f64 / (1024.0 * 1024.0),
-                m.total_bytes as f64 / (1024.0 * 1024.0),
-                m.used_percent,
-                if m.threshold_exceeded { " [WARN]" } else { "" }
+                "{}",
+                serde_json::to_string_pretty(&report).expect("DiskScanReport serializes")
             );
-        }
-        for item in report.items.iter().take(25) {
+        } else {
             println!(
-                "  {:>8.2} MiB  [{:>14}]  {}  ({})",
-                item.bytes as f64 / (1024.0 * 1024.0),
-                item.category.as_str(),
-                item.path,
-                item.lock_status
+                "reclaimable: {:.1} MiB ({} items) | safe: {:.1} MiB",
+                report.total_reclaimable_bytes as f64 / (1024.0 * 1024.0),
+                report.items.len(),
+                report.safe_reclaimable_bytes as f64 / (1024.0 * 1024.0),
             );
+            for m in &report.ram_mounts {
+                println!(
+                    "  mount {}: {:.1}/{:.1} MiB ({:.1}%){}",
+                    m.mount,
+                    m.used_bytes as f64 / (1024.0 * 1024.0),
+                    m.total_bytes as f64 / (1024.0 * 1024.0),
+                    m.used_percent,
+                    if m.threshold_exceeded { " [WARN]" } else { "" }
+                );
+            }
+            for item in report.items.iter().take(25) {
+                println!(
+                    "  {:>8.2} MiB  [{:>14}]  {}  ({})",
+                    item.bytes as f64 / (1024.0 * 1024.0),
+                    item.category.as_str(),
+                    item.path,
+                    item.lock_status
+                );
+            }
         }
+        ExitCode::SUCCESS
     }
-    ExitCode::SUCCESS
+    #[cfg(not(unix))]
+    {
+        let _ = (args.cache_roots, args.dev_roots, args.min_age_secs);
+        if args.json {
+            println!("{{\"schema_version\":1,\"items\":[],\"total_reclaimable_bytes\":0}}");
+        } else {
+            println!("reclaimable: 0.0 MiB (0 items; pass --paths to `rcop clean` on Windows)");
+        }
+        ExitCode::SUCCESS
+    }
 }
 
 pub fn execute_clean(args: CleanArgs) -> ExitCode {
@@ -116,7 +133,7 @@ pub fn execute_clean(args: CleanArgs) -> ExitCode {
 
     let (targets, allowlist_roots): (Vec<PathBuf>, Vec<AllowlistRoot>) = if !args.paths.is_empty() {
         let roots = if args.cache_roots.is_empty() && args.dev_roots.is_empty() {
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             {
                 default_allowlist_roots(&args.dev_roots)
             }
@@ -126,6 +143,16 @@ pub fn execute_clean(args: CleanArgs) -> ExitCode {
                     .map(PathBuf::from)
                     .unwrap_or_else(|| PathBuf::from("/tmp"));
                 default_macos_allowlist_roots(&home, None)
+            }
+            #[cfg(target_os = "windows")]
+            {
+                let local_app_data = std::env::var_os("LOCALAPPDATA")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(std::env::temp_dir);
+                let user_profile = std::env::var_os("USERPROFILE")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(std::env::temp_dir);
+                default_windows_allowlist_roots(&local_app_data, &user_profile, None)
             }
         } else {
             let mut r: Vec<AllowlistRoot> =
@@ -137,15 +164,22 @@ pub fn execute_clean(args: CleanArgs) -> ExitCode {
         };
         (args.paths, roots)
     } else {
-        let opts = build_scan_options(args.cache_roots, args.dev_roots, 0);
-        let roots = allowlist_roots_from_options(&opts);
-        let report = scan_disk(&opts);
-        let targets = report
-            .items
-            .into_iter()
-            .map(|i| PathBuf::from(i.path))
-            .collect();
-        (targets, roots)
+        #[cfg(unix)]
+        {
+            let opts = build_scan_options(args.cache_roots, args.dev_roots, 0);
+            let roots = allowlist_roots_from_options(&opts);
+            let report = scan_disk(&opts);
+            let targets = report
+                .items
+                .into_iter()
+                .map(|i| PathBuf::from(i.path))
+                .collect();
+            (targets, roots)
+        }
+        #[cfg(not(unix))]
+        {
+            (Vec::new(), Vec::new())
+        }
     };
 
     let mut cleaned = Vec::new();
@@ -155,10 +189,12 @@ pub fn execute_clean(args: CleanArgs) -> ExitCode {
 
     let _ = &proc_root;
     for target in targets {
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let res = safe_delete_path(&target, &allowlist_roots, &proc_root, effective_dry_run);
         #[cfg(target_os = "macos")]
         let res = safe_delete_macos_path(&target, &allowlist_roots, effective_dry_run);
+        #[cfg(target_os = "windows")]
+        let res = safe_delete_windows_path(&target, &allowlist_roots, effective_dry_run);
         match res {
             Ok(outcome) => {
                 if outcome.deleted {
