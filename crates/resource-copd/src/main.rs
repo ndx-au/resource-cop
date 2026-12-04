@@ -19,9 +19,10 @@ use rcop_core::{
 };
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
-    BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, IpcErrorCode, IpcResponse,
-    LeaseAcquireRequest, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest, LeaseSummary,
-    MemoryGroupSummary, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
+    BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, FreezeThawRequest,
+    FreezeThawResult, IncidentSummary, IncidentsRequest, IncidentsResult, IpcErrorCode,
+    IpcResponse, LeaseAcquireRequest, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest,
+    LeaseSummary, MemoryGroupSummary, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
 };
 use rcop_linux::cgroup::{
     freeze_cgroup, restore_memory_high, set_memory_high, surgical_terminate_pid, thaw_cgroup,
@@ -130,6 +131,7 @@ struct DaemonState {
     incidents_dir: PathBuf,
     watch_cgroup: Option<PathBuf>,
     throttled_scopes: Vec<ThrottledScope>,
+    manually_frozen_scopes: Vec<PathBuf>,
     leases: leases::LeaseManager,
     incidents_recorded: u64,
     last_proc_scan: Instant,
@@ -436,6 +438,7 @@ fn main() -> ExitCode {
         incidents_dir: args.incidents_dir.unwrap_or_else(default_incidents_dir),
         watch_cgroup: args.watch_cgroup,
         throttled_scopes: Vec::new(),
+        manually_frozen_scopes: Vec::new(),
         leases: leases::LeaseManager::new(),
         incidents_recorded: 0,
         last_proc_scan: Instant::now(),
@@ -677,12 +680,18 @@ fn handle_client(
             let now = Instant::now();
             let active_leases = state.leases.summaries(now);
             let active_throttled_scopes = state.throttled_scopes.len();
-            let frozen_scopes: Vec<String> = state
+            let mut frozen_scopes: Vec<String> = state
                 .throttled_scopes
                 .iter()
                 .filter(|s| s.frozen)
                 .map(|s| s.cgroup_dir.display().to_string())
                 .collect();
+            for p in &state.manually_frozen_scopes {
+                let s = p.display().to_string();
+                if !frozen_scopes.contains(&s) {
+                    frozen_scopes.push(s);
+                }
+            }
             let active_frozen_scopes = frozen_scopes.len();
             let resp = IpcResponse::ok(
                 req.id,
@@ -839,7 +848,243 @@ fn handle_client(
             );
             let _ = write_frame(&mut writer, &resp);
         }
+        RpcMethod::Freeze | RpcMethod::Thaw => {
+            let is_freeze = matches!(req.method, RpcMethod::Freeze);
+            let action_name = if is_freeze { "freeze" } else { "thaw" };
+            let Some(val) = req.params else {
+                let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                    req.id,
+                    IpcErrorCode::InvalidRequest,
+                    format!("missing {action_name} params"),
+                );
+                let _ = write_frame(&mut writer, &resp);
+                return;
+            };
+            let ft_req: FreezeThawRequest = match serde_json::from_value(val) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                        req.id,
+                        IpcErrorCode::InvalidRequest,
+                        format!("invalid {action_name} params: {err}"),
+                    );
+                    let _ = write_frame(&mut writer, &resp);
+                    return;
+                }
+            };
+            let result = handle_freeze_thaw(state, &ft_req.target, is_freeze);
+            let resp = IpcResponse::ok(req.id, result);
+            let _ = write_frame(&mut writer, &resp);
+        }
+        RpcMethod::Incidents => {
+            let inc_req: IncidentsRequest = match req.params {
+                Some(val) => serde_json::from_value(val).unwrap_or(IncidentsRequest { last: 10 }),
+                None => IncidentsRequest { last: 10 },
+            };
+            let incidents = collect_incidents(&state.incidents_dir, inc_req.last);
+            let resp = IpcResponse::ok(
+                req.id,
+                IncidentsResult {
+                    schema_version: IPC_SCHEMA_VERSION,
+                    incidents,
+                },
+            );
+            let _ = write_frame(&mut writer, &resp);
+        }
     }
+}
+
+fn handle_freeze_thaw(state: &mut DaemonState, target: &str, is_freeze: bool) -> FreezeThawResult {
+    let action = if is_freeze { "freeze" } else { "thaw" }.to_string();
+    let _ = state.scan_pool.scan_proc_root(Path::new("/proc"));
+
+    let resolved = match resolve_target_cgroup(target, state) {
+        Ok(path) => path,
+        Err((protected_rejected, msg)) => {
+            return FreezeThawResult {
+                schema_version: IPC_SCHEMA_VERSION,
+                ok: false,
+                action,
+                target: target.to_string(),
+                resolved_cgroup: String::new(),
+                frozen: false,
+                protected_rejected,
+                message: Some(msg),
+            };
+        }
+    };
+
+    if is_freeze && state.cgroup_contains_protected(&resolved) {
+        return FreezeThawResult {
+            schema_version: IPC_SCHEMA_VERSION,
+            ok: false,
+            action,
+            target: target.to_string(),
+            resolved_cgroup: resolved.display().to_string(),
+            frozen: false,
+            protected_rejected: true,
+            message: Some(
+                "refused to freeze cgroup containing protected desktop/session process".to_string(),
+            ),
+        };
+    }
+
+    let op_res = if is_freeze {
+        freeze_cgroup(&resolved)
+    } else {
+        thaw_cgroup(&resolved)
+    };
+
+    match op_res {
+        Ok(()) => {
+            if is_freeze {
+                if !state.manually_frozen_scopes.contains(&resolved) {
+                    state.manually_frozen_scopes.push(resolved.clone());
+                }
+            } else {
+                state.manually_frozen_scopes.retain(|p| p != &resolved);
+            }
+            FreezeThawResult {
+                schema_version: IPC_SCHEMA_VERSION,
+                ok: true,
+                action,
+                target: target.to_string(),
+                resolved_cgroup: resolved.display().to_string(),
+                frozen: is_freeze,
+                protected_rejected: false,
+                message: None,
+            }
+        }
+        Err(err) => FreezeThawResult {
+            schema_version: IPC_SCHEMA_VERSION,
+            ok: false,
+            action,
+            target: target.to_string(),
+            resolved_cgroup: resolved.display().to_string(),
+            frozen: false,
+            protected_rejected: false,
+            message: Some(err.to_string()),
+        },
+    }
+}
+
+fn resolve_target_cgroup(target: &str, state: &DaemonState) -> Result<PathBuf, (bool, String)> {
+    let trimmed = target.trim();
+    if trimmed.is_empty() {
+        return Err((false, "empty target".to_string()));
+    }
+
+    let direct = Path::new(trimmed);
+    if direct.is_dir() && direct.join("cgroup.freeze").exists() {
+        return Ok(direct.to_path_buf());
+    }
+
+    let under_sys = Path::new("/sys/fs/cgroup").join(trimmed.trim_start_matches('/'));
+    if under_sys.is_dir() && under_sys.join("cgroup.freeze").exists() {
+        return Ok(under_sys);
+    }
+
+    if let Ok(pid) = trimmed.parse::<u32>() {
+        if let Some(entry) = state.scan_pool.entries().iter().find(|e| e.pid == pid) {
+            if state
+                .allowlist
+                .is_protected(entry.pid, entry.comm(), entry.cgroup_path())
+            {
+                return Err((
+                    true,
+                    format!(
+                        "target pid {} ({}) is protected by desktop blast-radius allowlist",
+                        entry.pid,
+                        entry.comm()
+                    ),
+                ));
+            }
+            let cg = Path::new("/sys/fs/cgroup").join(entry.cgroup_path().trim_start_matches('/'));
+            if cg.join("cgroup.freeze").exists() {
+                return Ok(cg);
+            }
+            return Err((false, format!("cgroup for pid {pid} has no cgroup.freeze")));
+        }
+        return Err((false, format!("pid {pid} not found")));
+    }
+
+    // Match by process comm or cgroup path substring.
+    let mut matched_unprotected: Option<PathBuf> = None;
+    for entry in state.scan_pool.entries() {
+        let comm = entry.comm();
+        let cg_rel = entry.cgroup_path();
+        if comm == trimmed || cg_rel.ends_with(trimmed) || cg_rel.contains(trimmed) {
+            if state.allowlist.is_protected(entry.pid, comm, cg_rel) {
+                return Err((
+                    true,
+                    format!(
+                        "target '{trimmed}' matched protected process '{comm}' (pid {})",
+                        entry.pid
+                    ),
+                ));
+            }
+            let cg = Path::new("/sys/fs/cgroup").join(cg_rel.trim_start_matches('/'));
+            if cg.join("cgroup.freeze").exists() {
+                matched_unprotected = Some(cg);
+            }
+        }
+    }
+
+    if let Some(cg) = matched_unprotected {
+        return Ok(cg);
+    }
+
+    // Check if the target name itself is a protected process name even if not currently matched.
+    if state.allowlist.is_protected(0, trimmed, trimmed) {
+        return Err((
+            true,
+            format!("target '{trimmed}' is protected by desktop blast-radius allowlist"),
+        ));
+    }
+
+    Err((false, format!("target '{trimmed}' not found")))
+}
+
+fn collect_incidents(incidents_dir: &Path, last: usize) -> Vec<IncidentSummary> {
+    let Ok(entries) = fs::read_dir(incidents_dir) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|s| s.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(raw) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            continue;
+        };
+        out.push(IncidentSummary {
+            timestamp_unix_ms: val["timestamp_unix_ms"].as_u64().unwrap_or(0),
+            level: val["level"].as_str().unwrap_or("unknown").to_string(),
+            trigger: val["trigger"].as_str().unwrap_or("").to_string(),
+            action: val["action"].as_str().unwrap_or("").to_string(),
+            target: val["target"].as_str().unwrap_or("").to_string(),
+            file: path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string(),
+        });
+    }
+    out.sort_by(|a, b| {
+        b.timestamp_unix_ms
+            .cmp(&a.timestamp_unix_ms)
+            .then_with(|| b.file.cmp(&a.file))
+    });
+    if last > 0 {
+        out.truncate(last);
+    } else {
+        out.clear();
+    }
+    out
 }
 
 fn evaluate_budget(

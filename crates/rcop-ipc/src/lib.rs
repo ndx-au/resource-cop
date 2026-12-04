@@ -74,6 +74,9 @@ pub enum RpcMethod {
     LeaseRenew,
     LeaseRelease,
     LeaseList,
+    Freeze,
+    Thaw,
+    Incidents,
 }
 
 /// Versioned JSON-RPC request envelope.
@@ -312,6 +315,50 @@ pub struct LeaseListResult {
     pub leases: Vec<LeaseSummary>,
 }
 
+/// Request parameters for `freeze` and `thaw`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FreezeThawRequest {
+    pub target: String,
+}
+
+/// Payload returned by `freeze` and `thaw` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FreezeThawResult {
+    pub schema_version: u32,
+    pub ok: bool,
+    pub action: String,
+    pub target: String,
+    pub resolved_cgroup: String,
+    pub frozen: bool,
+    pub protected_rejected: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+/// Request parameters for `incidents`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IncidentsRequest {
+    pub last: usize,
+}
+
+/// Summary of a recorded Black-Box incident snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IncidentSummary {
+    pub timestamp_unix_ms: u64,
+    pub level: String,
+    pub trigger: String,
+    pub action: String,
+    pub target: String,
+    pub file: String,
+}
+
+/// Payload returned by `incidents` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IncidentsResult {
+    pub schema_version: u32,
+    pub incidents: Vec<IncidentSummary>,
+}
+
 /// Payload returned by `status` (schema v1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusResult {
@@ -395,6 +442,9 @@ pub fn decode_and_validate_request(
         Some("lease_renew") => RpcMethod::LeaseRenew,
         Some("lease_release") => RpcMethod::LeaseRelease,
         Some("lease_list") => RpcMethod::LeaseList,
+        Some("freeze") => RpcMethod::Freeze,
+        Some("thaw") => RpcMethod::Thaw,
+        Some("incidents") => RpcMethod::Incidents,
         Some(other) => {
             return Err(IpcResponse::err(
                 id,

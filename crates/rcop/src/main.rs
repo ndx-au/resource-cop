@@ -8,9 +8,10 @@ use std::time::{Duration, Instant};
 use clap::{Parser, Subcommand, ValueEnum};
 use rcop_ipc::{
     read_frame_line, resolve_client_socket_path, write_frame, BudgetKind, BudgetRequest,
-    BudgetResult, IpcRequest, IpcResponse, LeaseAcquireRequest, LeaseAcquireResult,
-    LeaseAcquireStatus, LeaseActionResult, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest,
-    PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
+    BudgetResult, FreezeThawRequest, FreezeThawResult, IncidentsRequest, IncidentsResult,
+    IpcRequest, IpcResponse, LeaseAcquireRequest, LeaseAcquireResult, LeaseAcquireStatus,
+    LeaseActionResult, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest, PingResult,
+    RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -59,6 +60,31 @@ enum Commands {
     Lease {
         #[command(subcommand)]
         action: LeaseCommands,
+    },
+    /// Atomically freeze an unprotected cgroup scope, slice, or process group.
+    Freeze {
+        /// Target cgroup path, PID, or process name.
+        target: String,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Thaw a previously frozen cgroup scope, slice, or process group.
+    Thaw {
+        /// Target cgroup path, PID, or process name.
+        target: String,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// View recent Black-Box containment incident snapshots.
+    Incidents {
+        /// Maximum number of recent incidents to display.
+        #[arg(long, default_value_t = 10)]
+        last: usize,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Print CLI and IPC schema version information.
     Version {
@@ -312,6 +338,87 @@ fn main() -> ExitCode {
             }
         }
         Commands::Lease { action } => handle_lease_command(cli.socket, action),
+        Commands::Freeze { target, json } => {
+            handle_freeze_thaw_command(cli.socket, target, true, json)
+        }
+        Commands::Thaw { target, json } => {
+            handle_freeze_thaw_command(cli.socket, target, false, json)
+        }
+        Commands::Incidents { last, json } => handle_incidents_command(cli.socket, last, json),
+    }
+}
+
+fn handle_freeze_thaw_command(
+    socket_override: Option<PathBuf>,
+    target: String,
+    is_freeze: bool,
+    json: bool,
+) -> ExitCode {
+    let sock = match resolve_socket(socket_override) {
+        Ok(p) => p,
+        Err(msg) => return print_offline_error(&msg, json),
+    };
+    let method = if is_freeze {
+        RpcMethod::Freeze
+    } else {
+        RpcMethod::Thaw
+    };
+    let req = FreezeThawRequest { target };
+    match send_rpc_with_params::<FreezeThawRequest, FreezeThawResult>(&sock, method, &req) {
+        Ok(res) => {
+            if json {
+                println!("{}", serde_json::to_string(&res).unwrap());
+            } else if res.ok {
+                println!(
+                    "{} ok: {} ({})",
+                    res.action, res.target, res.resolved_cgroup
+                );
+            } else {
+                eprintln!(
+                    "error ({}): {}",
+                    res.action,
+                    res.message.as_deref().unwrap_or("failed")
+                );
+            }
+            if res.ok {
+                ExitCode::SUCCESS
+            } else if res.protected_rejected {
+                ExitCode::from(3)
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(msg) => print_offline_error(&msg, json),
+    }
+}
+
+fn handle_incidents_command(socket_override: Option<PathBuf>, last: usize, json: bool) -> ExitCode {
+    let sock = match resolve_socket(socket_override) {
+        Ok(p) => p,
+        Err(msg) => return print_offline_error(&msg, json),
+    };
+    let req = IncidentsRequest { last };
+    match send_rpc_with_params::<IncidentsRequest, IncidentsResult>(
+        &sock,
+        RpcMethod::Incidents,
+        &req,
+    ) {
+        Ok(res) => {
+            if json {
+                println!("{}", serde_json::to_string(&res).unwrap());
+            } else if res.incidents.is_empty() {
+                println!("no recorded incidents");
+            } else {
+                for inc in &res.incidents {
+                    println!(
+                        "{}  level={}  action={}  target={}  trigger={}",
+                        inc.timestamp_unix_ms, inc.level, inc.action, inc.target, inc.trigger
+                    );
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Err(msg) => print_offline_error(&msg, json),
     }
 }
 
