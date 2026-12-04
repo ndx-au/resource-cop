@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T02:57:41Z",
+  "reconciled_at_utc": "2026-12-04T03:10:15Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "ee7b08a9d4b4c81e3877f776bb72b7711869b4826d79f7a46d7f7c1c0215ec19",
   "phases": [
@@ -248,8 +248,8 @@
       "id": "P02",
       "milestone": "M1",
       "title": "Agent-First CLI, Concurrency Leases, rcop run & Bundled Agent Skill",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P02-S07",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P02-S01",
@@ -368,10 +368,14 @@
             "P02-S05",
             "P02-S06"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:57:33Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:10:11Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/c1154b41a57afb081b5bdeaf4e4053d73642584c",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47256717513",
+            "https://github.com/ndx-au/resource-cop/issues/20#issuecomment-7399766372"
+          ],
           "blocking_links": [],
           "flags": []
         }
