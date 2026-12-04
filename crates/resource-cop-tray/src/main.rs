@@ -80,6 +80,7 @@ pub struct TrayState {
 }
 
 #[cfg(any(target_os = "linux", test))]
+#[allow(dead_code)]
 struct ResourceCopTray {
     cfg: Arc<TrayConfig>,
     state: Arc<Mutex<TrayState>>,
