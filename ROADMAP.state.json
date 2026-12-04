@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T03:51:43Z",
+  "reconciled_at_utc": "2026-12-04T03:54:37Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "fedd3a47cf7c110e19ec2197b5272533643c42c608a70a317e7b8a9cc7881c3c",
+  "roadmap_sha256": "11bc989540518232851690998109530f7b7d058fe839f039bd8319e9a049b5ab",
   "phases": [
     {
       "id": "P00",
@@ -524,11 +524,104 @@
       "id": "P04",
       "milestone": "M2",
       "title": "Systray (ksni), On-Demand Native UI (egui) & TMOG Companion Bridge",
-      "status": "uncomposed",
-      "slices": [],
-      "flags": [
-        "uncomposed_future_phase"
-      ]
+      "status": "in_progress",
+      "earliest_eligible_slice": "P04-S01",
+      "slices": [
+        {
+          "id": "P04-S01",
+          "issue_number": 28,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/28",
+          "title": "[P04-S01] TMOG companion bridge, Polkit policy definitions, and tray/UI IPC extensions",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:53:36Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S02",
+          "issue_number": 29,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/29",
+          "title": "[P04-S02] resource-cop-tray (ksni D-Bus StatusNotifierItem, < 6 MiB RSS, Daemon Offline state)",
+          "dependencies": [
+            "P04-S01"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:53:50Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S03",
+          "issue_number": 30,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/30",
+          "title": "[P04-S03] resource-cop-ui core egui shell, Overview Cockpit & Processes/Agents views (< 30 MiB RSS, 0 MiB closed)",
+          "dependencies": [
+            "P04-S01"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:53:53Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S04",
+          "issue_number": 31,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/31",
+          "title": "[P04-S04] resource-cop-ui Toolchains, Storage/tmpfs Hygiene & Audit/Incidents views with Polkit remediation",
+          "dependencies": [
+            "P04-S03"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:54:06Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S05",
+          "issue_number": 32,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/32",
+          "title": "[P04-S05] Automated D-Bus/Xvfb integration suite & known-bad controls (SIGKILL isolation, Daemon Offline, TMOG missing)",
+          "dependencies": [
+            "P04-S02",
+            "P04-S04"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:54:15Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S06",
+          "issue_number": 33,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/33",
+          "title": "[P04-S06] P04 integrated gate verification (Gates 1-4), Ubuntu 26.04 GNOME Wayland qualification & phase exit review",
+          "dependencies": [
+            "P04-S01",
+            "P04-S02",
+            "P04-S03",
+            "P04-S04",
+            "P04-S05"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:54:25Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        }
+      ],
+      "flags": []
     },
     {
       "id": "P05",

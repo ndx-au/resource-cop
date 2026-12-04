@@ -145,7 +145,16 @@
   2. Clicking "Open Resource Cop UI" launches `resource-cop-ui` (`< 30 MiB` RSS open); closing the window terminates the UI process (`0 MiB` RSS) without affecting `resource-cop-tray` or `resource-copd`.
   3. "Open in TMOG" detects `tmog` when present (or surfaces a clean install link to `https://tmog.org` when absent) and launches it without blocking the tray event loop.
   4. **Known-bad controls:** (a) Killing `resource-cop-ui` or `resource-cop-tray` with `SIGKILL` leaves `resource-copd` uninterrupted with zero lost leases or monitoring gaps; (b) running tray when daemon socket is down displays clear "Daemon Offline" state instead of crashing.
-- **Workslice mappings** — *Uncomposed — compose at P04 entry.*
+- **Workslice mappings** — Composed at P04 entry (`P04-S01` through `P04-S06`). Earliest eligible slice: `P04-S01` ([#28](https://github.com/ndx-au/resource-cop/issues/28)).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P04-S01` | [#28](https://github.com/ndx-au/resource-cop/issues/28) | TMOG companion bridge, Polkit policy definitions, and tray/UI IPC extensions (Gate 3) | — |
+| `P04-S02` | [#29](https://github.com/ndx-au/resource-cop/issues/29) | `resource-cop-tray` (`ksni` D-Bus StatusNotifierItem, `< 6 MiB` RSS, Daemon Offline state) (Gates 1, 3, 4b) | `P04-S01` |
+| `P04-S03` | [#30](https://github.com/ndx-au/resource-cop/issues/30) | `resource-cop-ui` core `egui` shell, Overview Cockpit & Processes/Agents views (`< 30 MiB` RSS, `0 MiB` closed) (Gate 2) | `P04-S01` |
+| `P04-S04` | [#31](https://github.com/ndx-au/resource-cop/issues/31) | `resource-cop-ui` Toolchains, Storage/`tmpfs` Hygiene & Audit/Incidents views with Polkit remediation | `P04-S03` |
+| `P04-S05` | [#32](https://github.com/ndx-au/resource-cop/issues/32) | Automated D-Bus/Xvfb integration suite & known-bad controls (`SIGKILL` isolation, Daemon Offline, TMOG missing) (Gates 1–4) | `P04-S02`, `P04-S04` |
+| `P04-S06` | [#33](https://github.com/ndx-au/resource-cop/issues/33) | P04 integrated gate verification (Gates 1–4), Ubuntu 26.04 GNOME Wayland qualification & phase exit review | `P04-S01`, `P04-S02`, `P04-S03`, `P04-S04`, `P04-S05` |
 
 ---
 
