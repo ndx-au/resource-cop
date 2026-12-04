@@ -182,13 +182,21 @@
 
 ### P06 — macOS Backend & Menu Bar Experience (`rcop-macos`)
 
-- **Milestone and entry conditions** — Parent: `M3`. Predecessor: `M2` (`P05`) complete. External qualification environment: macOS 14+ (Apple Silicon / Intel) host or CI runner.
+- **Milestone and entry conditions** — Parent: `M3`. Predecessor: `M2` (`P05`) code/packaging complete (`P04-S06` [#33](https://github.com/ndx-au/resource-cop/issues/33) and `P05-S06` [#39](https://github.com/ndx-au/resource-cop/issues/39) remain `PARTIAL` solely due to external Ubuntu 26.04 GNOME Wayland / systemd VM qualification environments unavailable on the headless Debian host). External qualification environment: macOS 14+ (Apple Silicon / Intel) host or `macos-latest` CI runner.
 - **Outcome and scope** — Implements `crates/rcop-macos` conforming to `PlatformBackend`: `dispatch_source` memory pressure + `vm_stat` compressor telemetry, `taskpolicy` QoS throttling, `SIGSTOP`/`SIGCONT` process-group freeze/thaw, `launchd` LaunchAgent/Daemon integration, `tray-icon` Menu Bar (`NSStatusItem`), Docker Desktop/OrbStack/Colima VM cap audits, and APFS/dev-cache sweeps with open-FD (`libproc`) verification. Covers PRD Section 5.4 and Section 10 (Phase 3 macOS).
 - **Exit gates** —
   1. `cargo test --workspace` and macOS integration suite pass on `macos-latest` CI.
   2. `rcop status --json` accurately reports macOS capability flags (e.g., hard cgroup memory cap = unsupported; QoS + freeze = supported) and `resource-cop-ui` renders matching capability badges.
   3. **Known-bad controls:** (a) Requesting Linux-only cgroup memory hard-cap enforcement on macOS returns an explicit unsupported-capability diagnostic rather than silently claiming enforcement; (b) open-FD clean test refuses deletion of an open file handle.
-- **Workslice mappings** — *Uncomposed — compose at P06 entry.*
+- **Workslice mappings** — Composed at P06 entry (`P06-S01` through `P06-S05`). Earliest eligible slice: `P06-S01` ([#40](https://github.com/ndx-au/resource-cop/issues/40)).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P06-S01` | [#40](https://github.com/ndx-au/resource-cop/issues/40) | `crates/rcop-macos` `PlatformBackend`, `dispatch_source`/`vm_stat` telemetry, `taskpolicy`/`SIGSTOP`, `launchd` & Gate 3a | — |
+| `P06-S02` | [#41](https://github.com/ndx-au/resource-cop/issues/41) | Docker Desktop/OrbStack/Colima VM cap audits & APFS/dev-cache sweeps with open-FD verification (Gate 3b) | `P06-S01` |
+| `P06-S03` | [#42](https://github.com/ndx-au/resource-cop/issues/42) | `tray-icon` macOS Menu Bar (`NSStatusItem`) integration & `resource-cop-ui` capability badges (Gate 2) | `P06-S01` |
+| `P06-S04` | [#43](https://github.com/ndx-au/resource-cop/issues/43) | `macos-latest` GitHub Actions CI job & macOS integration test suite (Gate 1) | `P06-S01`, `P06-S02`, `P06-S03` |
+| `P06-S05` | [#44](https://github.com/ndx-au/resource-cop/issues/44) | P06 integrated gate verification (Gates 1–3) and independent phase exit review | `P06-S01`, `P06-S02`, `P06-S03`, `P06-S04` |
 
 ---
 
