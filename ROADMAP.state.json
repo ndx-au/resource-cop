@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T01:42:53Z",
+  "reconciled_at_utc": "2026-12-04T01:45:25Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "a8df1d3813b46dabc392897cf3da203794b3d538c84eb35037b8d02e46568de4",
   "phases": [
@@ -9,8 +9,8 @@
       "id": "P00",
       "milestone": "M0",
       "title": "Workspace Bootstrap, IPC Protocol & Hardware-Scaled Config",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P00-S05",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P00-S01",
@@ -80,10 +80,14 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/6",
           "title": "[P00-S05] P00 integrated gate verification and phase exit review",
           "dependencies": ["P00-S01", "P00-S02", "P00-S03", "P00-S04"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:42:35Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:45:22Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/f650bd5b660f5782c27ef9631855b04ba98e66c1",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47245901594",
+            "https://github.com/ndx-au/resource-cop/issues/6#issuecomment-7398190058"
+          ],
           "blocking_links": [],
           "flags": []
         }
