@@ -9,15 +9,19 @@ use std::sync::{
 use std::thread;
 use std::time::Duration;
 
+#[cfg(target_os = "linux")]
 use ksni::blocking::TrayMethods;
+#[cfg(target_os = "linux")]
 use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
+#[cfg(target_os = "linux")]
 use ksni::{Icon, MenuItem, Status, ToolTip, Tray};
 use rcop_core::{launch_tmog, GovernorLevel, ProfileName, TmogLaunchOutcome, TMOG_INSTALL_URL};
 use rcop_ipc::{
-    read_frame_line, resolve_user_socket_path, write_frame, FreezeThawRequest, FreezeThawResult,
-    IpcRequest, IpcResponse, RpcMethod, SetProfileRequest, SetProfileResult, StatusResult,
-    SYSTEM_SOCKET_PATH,
+    read_frame_line, resolve_user_socket_path, write_frame, IpcRequest, IpcResponse, RpcMethod,
+    StatusResult, SYSTEM_SOCKET_PATH,
 };
+#[cfg(target_os = "linux")]
+use rcop_ipc::{FreezeThawRequest, FreezeThawResult, SetProfileRequest, SetProfileResult};
 use serde::de::DeserializeOwned;
 
 const ICON_SIZE: i32 = 22;
@@ -65,12 +69,12 @@ struct TrayConfig {
 }
 
 #[derive(Debug, Clone, Default)]
-struct TrayState {
-    online: bool,
-    status: Option<StatusResult>,
-    pulse_phase: bool,
-    tmog_note: Option<String>,
-    action_note: Option<String>,
+pub struct TrayState {
+    pub online: bool,
+    pub status: Option<StatusResult>,
+    pub pulse_phase: bool,
+    pub tmog_note: Option<String>,
+    pub action_note: Option<String>,
 }
 
 struct ResourceCopTray {
@@ -97,6 +101,7 @@ impl ResourceCopTray {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl Tray for ResourceCopTray {
     fn id(&self) -> String {
         "resource-cop".to_string()
@@ -104,16 +109,7 @@ impl Tray for ResourceCopTray {
 
     fn title(&self) -> String {
         let snap = self.snapshot();
-        if !snap.online {
-            return "Resource Cop — Daemon Offline".to_string();
-        }
-        match snap.status.as_ref().map(|s| s.governor_level) {
-            Some(GovernorLevel::L0Healthy) => "Resource Cop — L0 Healthy".to_string(),
-            Some(GovernorLevel::L1Advisory) => "Resource Cop — L1 Advisory".to_string(),
-            Some(GovernorLevel::L2Containment) => "Resource Cop — L2 Containment".to_string(),
-            Some(GovernorLevel::L3SurgicalEmergency) => "Resource Cop — L3 Emergency".to_string(),
-            None => "Resource Cop — Daemon Offline".to_string(),
-        }
+        tray_title_for_state(&snap)
     }
 
     fn status(&self) -> Status {
@@ -388,6 +384,20 @@ impl Tray for ResourceCopTray {
     }
 }
 
+/// Returns the human-readable tray title for the current [`TrayState`].
+pub fn tray_title_for_state(snap: &TrayState) -> String {
+    if !snap.online {
+        return "Resource Cop — Daemon Offline".to_string();
+    }
+    match snap.status.as_ref().map(|s| s.governor_level) {
+        Some(GovernorLevel::L0Healthy) => "Resource Cop — L0 Healthy".to_string(),
+        Some(GovernorLevel::L1Advisory) => "Resource Cop — L1 Advisory".to_string(),
+        Some(GovernorLevel::L2Containment) => "Resource Cop — L2 Containment".to_string(),
+        Some(GovernorLevel::L3SurgicalEmergency) => "Resource Cop — L3 Emergency".to_string(),
+        None => "Resource Cop — Daemon Offline".to_string(),
+    }
+}
+
 /// Formats the one-line telemetry summary shown at the top of the tray menu.
 pub fn format_summary_line(status: &StatusResult) -> String {
     let Some(ref tel) = status.telemetry else {
@@ -415,8 +425,8 @@ pub fn format_summary_line(status: &StatusResult) -> String {
     )
 }
 
-/// Renders a crisp 22x22 ARGB32 shield icon for the given governor level (`None` = Daemon Offline).
-pub fn render_shield_icon(level: Option<GovernorLevel>, pulse_phase: bool) -> Icon {
+/// Renders a crisp 22x22 RGBA32 shield icon for the given governor level (`None` = Daemon Offline).
+pub fn render_shield_rgba(level: Option<GovernorLevel>, pulse_phase: bool) -> Vec<u8> {
     let (r, g, b) = match level {
         None => (100u8, 116u8, 139u8), // Slate grey: Daemon Offline
         Some(GovernorLevel::L0Healthy) => (16u8, 185u8, 129u8), // Emerald green
@@ -450,15 +460,29 @@ pub fn render_shield_icon(level: Option<GovernorLevel>, pulse_phase: bool) -> Ic
 
             if inside {
                 let idx = (y * w + x) * 4;
-                // ARGB32 in network byte order (big-endian: A, R, G, B)
-                data[idx] = 255;
-                data[idx + 1] = r;
-                data[idx + 2] = g;
-                data[idx + 3] = b;
+                data[idx] = r;
+                data[idx + 1] = g;
+                data[idx + 2] = b;
+                data[idx + 3] = 255;
             }
         }
     }
 
+    data
+}
+
+/// Renders a crisp 22x22 ARGB32 shield icon for `ksni` on Linux.
+#[cfg(target_os = "linux")]
+pub fn render_shield_icon(level: Option<GovernorLevel>, pulse_phase: bool) -> Icon {
+    let rgba = render_shield_rgba(level, pulse_phase);
+    let mut data = Vec::with_capacity(rgba.len());
+    for chunk in rgba.chunks_exact(4) {
+        // ARGB32 in network byte order (big-endian: A, R, G, B)
+        data.push(chunk[3]);
+        data.push(chunk[0]);
+        data.push(chunk[1]);
+        data.push(chunk[2]);
+    }
     Icon {
         width: ICON_SIZE,
         height: ICON_SIZE,
@@ -559,8 +583,215 @@ fn spawn_rcop_clean_dry_run() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+mod macos_tray {
+    use super::*;
+    use rcop_ipc::{FreezeThawRequest, FreezeThawResult, SetProfileRequest, SetProfileResult};
+    use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+    use tray_icon::{Icon, TrayIconBuilder};
+
+    pub fn run(args: Args) -> ExitCode {
+        let cfg = Arc::new(TrayConfig {
+            socket_override: args.socket,
+            ui_bin: args.ui_bin,
+            tmog_path: args.tmog_path,
+        });
+        let state = Arc::new(Mutex::new(TrayState::default()));
+        let shutdown = Arc::new(AtomicBool::new(false));
+
+        let menu = Menu::new();
+        let summary_item = MenuItem::new("Resource Cop — Daemon Offline", false, None);
+        let open_ui_item = MenuItem::new("Open Resource Cop UI", true, None);
+        let open_tmog_item = MenuItem::new("Open in TMOG", true, None);
+        let clean_item = MenuItem::new("Clean Safe Caches (Dry-Run)", true, None);
+        let quit_item = MenuItem::new("Quit", true, None);
+
+        let prof_balanced = CheckMenuItem::new("Balanced", true, true, None);
+        let prof_swarm = CheckMenuItem::new("Agent Swarm", true, false, None);
+        let prof_sprint = CheckMenuItem::new("Build Sprint", true, false, None);
+        let prof_quiet = CheckMenuItem::new("Quiet / Battery", true, false, None);
+        let profile_submenu = Submenu::with_items(
+            "Switch Profile",
+            true,
+            &[&prof_balanced, &prof_swarm, &prof_sprint, &prof_quiet],
+        )
+        .expect("build profile submenu");
+
+        let freeze_item = MenuItem::new("Freeze Top Offender", true, None);
+        let thaw_item = MenuItem::new("Thaw All Frozen", true, None);
+
+        let _ = menu.append_items(&[
+            &summary_item,
+            &PredefinedMenuItem::separator(),
+            &open_ui_item,
+            &open_tmog_item,
+            &PredefinedMenuItem::separator(),
+            &profile_submenu,
+            &freeze_item,
+            &thaw_item,
+            &clean_item,
+            &PredefinedMenuItem::separator(),
+            &quit_item,
+        ]);
+
+        let rgba = render_shield_rgba(None, false);
+        let icon = Icon::from_rgba(rgba, ICON_SIZE as u32, ICON_SIZE as u32)
+            .expect("valid 22x22 RGBA icon");
+        let tray_icon = match TrayIconBuilder::new()
+            .with_menu(Box::new(menu))
+            .with_tooltip("Resource Cop — Daemon Offline")
+            .with_icon(icon)
+            .build()
+        {
+            Ok(t) => t,
+            Err(err) => {
+                eprintln!("error: failed to create macOS NSStatusItem tray icon: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+
+        let poll_interval = Duration::from_millis(args.poll_ms.max(200));
+        let cfg_bg = Arc::clone(&cfg);
+        let state_bg = Arc::clone(&state);
+        let shutdown_bg = Arc::clone(&shutdown);
+        thread::spawn(move || {
+            while !shutdown_bg.load(Ordering::SeqCst) {
+                let req = IpcRequest::new(1, RpcMethod::Status);
+                let status_res =
+                    send_ipc_request::<StatusResult>(cfg_bg.socket_override.as_deref(), &req);
+                if let Ok(mut g) = state_bg.lock() {
+                    g.pulse_phase = !g.pulse_phase;
+                    match status_res {
+                        Ok(st) => {
+                            g.online = true;
+                            g.status = Some(st);
+                        }
+                        Err(_) => {
+                            g.online = false;
+                            g.status = None;
+                        }
+                    }
+                }
+                thread::sleep(poll_interval);
+            }
+        });
+
+        let menu_rx = MenuEvent::receiver();
+        while !shutdown.load(Ordering::SeqCst) {
+            while let Ok(event) = menu_rx.try_recv() {
+                if event.id == quit_item.id() {
+                    shutdown.store(true, Ordering::SeqCst);
+                } else if event.id == open_ui_item.id() {
+                    let _ =
+                        spawn_ui_detached(cfg.ui_bin.as_deref(), cfg.socket_override.as_deref());
+                } else if event.id == open_tmog_item.id() {
+                    let _ = launch_tmog(cfg.tmog_path.as_deref());
+                } else if event.id == clean_item.id() {
+                    let _ = spawn_rcop_clean_dry_run();
+                } else if event.id == thaw_item.id() {
+                    let req = IpcRequest::with_params(
+                        2,
+                        RpcMethod::Thaw,
+                        FreezeThawRequest {
+                            pid: None,
+                            cgroup_path: None,
+                            all: true,
+                        },
+                    );
+                    let _ =
+                        send_ipc_request::<FreezeThawResult>(cfg.socket_override.as_deref(), &req);
+                } else if event.id == freeze_item.id() {
+                    if let Ok(g) = state.lock() {
+                        if let Some(pid) = g
+                            .status
+                            .as_ref()
+                            .and_then(|s| s.top_memory_groups.first())
+                            .and_then(|grp| grp.sample_pids.first().copied())
+                        {
+                            let req = IpcRequest::with_params(
+                                3,
+                                RpcMethod::Freeze,
+                                FreezeThawRequest {
+                                    pid: Some(pid),
+                                    cgroup_path: None,
+                                    all: false,
+                                },
+                            );
+                            let _ = send_ipc_request::<FreezeThawResult>(
+                                cfg.socket_override.as_deref(),
+                                &req,
+                            );
+                        }
+                    }
+                } else {
+                    let selected_profile = if event.id == prof_balanced.id() {
+                        Some(ProfileName::Balanced)
+                    } else if event.id == prof_swarm.id() {
+                        Some(ProfileName::AgentSwarm)
+                    } else if event.id == prof_sprint.id() {
+                        Some(ProfileName::BuildSprint)
+                    } else if event.id == prof_quiet.id() {
+                        Some(ProfileName::QuietBattery)
+                    } else {
+                        None
+                    };
+                    if let Some(p) = selected_profile {
+                        let req = IpcRequest::with_params(
+                            4,
+                            RpcMethod::SetProfile,
+                            SetProfileRequest { profile: p },
+                        );
+                        let _ = send_ipc_request::<SetProfileResult>(
+                            cfg.socket_override.as_deref(),
+                            &req,
+                        );
+                    }
+                }
+            }
+
+            if let Ok(g) = state.lock() {
+                let title = tray_title_for_state(&g);
+                let _ = tray_icon.set_tooltip(Some(&title));
+                let summary = match g.status.as_ref() {
+                    Some(st) if g.online => format_summary_line(st),
+                    _ => "Daemon Offline — waiting for socket".to_string(),
+                };
+                summary_item.set_text(&summary);
+                let level = if g.online {
+                    g.status.as_ref().map(|s| s.governor_level)
+                } else {
+                    None
+                };
+                if let Ok(new_icon) = Icon::from_rgba(
+                    render_shield_rgba(level, g.pulse_phase),
+                    ICON_SIZE as u32,
+                    ICON_SIZE as u32,
+                ) {
+                    let _ = tray_icon.set_icon(Some(new_icon));
+                }
+            }
+
+            thread::sleep(Duration::from_millis(100));
+        }
+
+        ExitCode::SUCCESS
+    }
+}
+
 fn main() -> ExitCode {
     let args = Args::parse();
+    #[cfg(target_os = "macos")]
+    {
+        macos_tray::run(args)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        run_linux_tray(args)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn run_linux_tray(args: Args) -> ExitCode {
     let cfg = Arc::new(TrayConfig {
         socket_override: args.socket,
         ui_bin: args.ui_bin,
@@ -624,12 +855,18 @@ mod tests {
 
     #[test]
     fn shield_icon_has_expected_dimensions_and_distinct_offline_color() {
-        let offline = render_shield_icon(None, false);
-        let healthy = render_shield_icon(Some(GovernorLevel::L0Healthy), false);
-        assert_eq!(offline.width, ICON_SIZE);
-        assert_eq!(offline.height, ICON_SIZE);
-        assert_eq!(offline.data.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);
-        assert_ne!(offline.data, healthy.data);
+        let offline = render_shield_rgba(None, false);
+        let healthy = render_shield_rgba(Some(GovernorLevel::L0Healthy), false);
+        assert_eq!(offline.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);
+        assert_ne!(offline, healthy);
+
+        #[cfg(target_os = "linux")]
+        {
+            let icon = render_shield_icon(None, false);
+            assert_eq!(icon.width, ICON_SIZE);
+            assert_eq!(icon.height, ICON_SIZE);
+            assert_eq!(icon.data.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);
+        }
     }
 
     #[test]
@@ -643,8 +880,15 @@ mod tests {
             state: Arc::new(Mutex::new(TrayState::default())),
             shutdown: Arc::new(AtomicBool::new(false)),
         };
-        assert_eq!(tray.title(), "Resource Cop — Daemon Offline");
-        assert_eq!(tray.status(), Status::Passive);
+        assert_eq!(
+            tray_title_for_state(&tray.snapshot()),
+            "Resource Cop — Daemon Offline"
+        );
+        #[cfg(target_os = "linux")]
+        {
+            assert_eq!(tray.title(), "Resource Cop — Daemon Offline");
+            assert_eq!(tray.status(), Status::Passive);
+        }
     }
 
     #[test]

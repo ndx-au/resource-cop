@@ -5,11 +5,16 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
 rcop-core = { path = "../rcop-core" }
 rcop-ipc = { path = "../rcop-ipc" }
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tray-icon = { version = "0.19", default-features = false }
 
 [dev-dependencies]
 tempfile.workspace = true

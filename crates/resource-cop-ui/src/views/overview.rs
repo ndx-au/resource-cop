@@ -55,7 +55,28 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
             });
         });
 
-    ui.add_space(8.0);
+    ui.add_space(6.0);
+
+    let badges = state.capability_badges();
+    if !badges.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            for badge in badges {
+                let badge_color = if badge.supported {
+                    Color32::from_rgb(16, 185, 129)
+                } else {
+                    Color32::from_rgb(245, 158, 11)
+                };
+                egui::Frame::group(ui.style())
+                    .fill(badge_color.linear_multiply(0.15))
+                    .stroke(Stroke::new(1.0, badge_color))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(&badge.label).small().color(badge_color))
+                            .on_hover_text(&badge.detail);
+                    });
+            }
+        });
+        ui.add_space(6.0);
+    }
 
     // Profile switcher bar
     ui.horizontal(|ui| {

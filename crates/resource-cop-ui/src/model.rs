@@ -2,8 +2,8 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use rcop_core::{
-    aggregate_processes, AuditReport, GovernorLevel, HostHardware, ProcessGroupBy, ProcessReport,
-    ProtectedAllowlist, DEFAULT_MAX_MCP_DUPES,
+    aggregate_processes, AuditReport, GovernorLevel, HostHardware, PlatformCapabilities,
+    ProcessGroupBy, ProcessReport, ProtectedAllowlist, DEFAULT_MAX_MCP_DUPES,
 };
 use rcop_ipc::{IncidentSummary, StatusResult};
 use rcop_linux::audit::{run_audit, AuditRoots};
@@ -59,6 +59,65 @@ impl PsiHistoryRing {
         self.avg10.push_back(v10 as f32);
         self.avg60.push_back(v60 as f32);
     }
+}
+
+/// Explicit platform capability badge rendered in the Overview Cockpit (Gate 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CapabilityBadge {
+    pub label: String,
+    pub supported: bool,
+    pub detail: String,
+}
+
+/// Derives honest capability badges from [`PlatformCapabilities`] (PRD Section 5.4).
+pub fn capability_badges_for(caps: &PlatformCapabilities) -> Vec<CapabilityBadge> {
+    let mut badges = Vec::with_capacity(5);
+    badges.push(CapabilityBadge {
+        label: format!("Platform: {}", caps.platform),
+        supported: true,
+        detail: caps.tray_support.mechanism.clone(),
+    });
+    badges.push(CapabilityBadge {
+        label: if caps.memory_caps.hard_cap {
+            "Hard Cgroup Cap: Supported".to_string()
+        } else {
+            "Hard Cgroup Cap: Unsupported (Advisory)".to_string()
+        },
+        supported: caps.memory_caps.hard_cap,
+        detail: caps.memory_caps.mechanism.clone(),
+    });
+    badges.push(CapabilityBadge {
+        label: if caps.freeze_thaw.cgroup_freeze {
+            "Atomic Freeze: cgroup.freeze".to_string()
+        } else if caps.freeze_thaw.process_group_signal {
+            "QoS & Process-Group Freeze: Supported".to_string()
+        } else {
+            "Freeze: Unsupported".to_string()
+        },
+        supported: caps.freeze_thaw.cgroup_freeze || caps.freeze_thaw.process_group_signal,
+        detail: caps.freeze_thaw.mechanism.clone(),
+    });
+    badges.push(CapabilityBadge {
+        label: if caps.pressure_signals.psi_epoll {
+            "Pressure: PSI epoll".to_string()
+        } else {
+            "Pressure: Native Memory Pressure".to_string()
+        },
+        supported: true,
+        detail: caps.pressure_signals.mechanism.clone(),
+    });
+    badges.push(CapabilityBadge {
+        label: if caps.container_caps.dedicated_slice {
+            "Containers: systemd slice".to_string()
+        } else if caps.container_caps.vm_config_audit {
+            "Containers: VM Config Audit".to_string()
+        } else {
+            "Containers: Unmanaged".to_string()
+        },
+        supported: caps.container_caps.dedicated_slice || caps.container_caps.vm_config_audit,
+        detail: caps.container_caps.mechanism.clone(),
+    });
+    badges
 }
 
 #[derive(Debug, Clone)]
@@ -187,6 +246,13 @@ impl UiState {
             .or_else(|| read_tmpfs_statvfs(Path::new("/tmp")).ok())
     }
 
+    pub fn capability_badges(&self) -> Vec<CapabilityBadge> {
+        self.status
+            .as_ref()
+            .map(|s| capability_badges_for(&s.capabilities))
+            .unwrap_or_default()
+    }
+
     pub fn governor_banner(&self) -> (&'static str, [u8; 3]) {
         if !self.daemon_online {
             return ("DAEMON OFFLINE", [100, 116, 139]);
@@ -274,5 +340,81 @@ mod tests {
     #[test]
     fn all_five_tabs_are_present() {
         assert_eq!(ActiveTab::ALL.len(), 5);
+    }
+
+    #[test]
+    fn gate_2_capability_badges_reflect_linux_and_macos_matrices() {
+        use rcop_core::{
+            ContainerCapability, CpuIoCapability, FreezeCapability, MemoryCapCapability,
+            PressureSignalCapability, TmpfsCapability, TrayCapability,
+        };
+
+        let macos_caps = PlatformCapabilities {
+            platform: "macos".to_string(),
+            pressure_signals: PressureSignalCapability {
+                psi_epoll: false,
+                cgroup_memory_pressure: false,
+                mechanism: "dispatch_source memory pressure + vm_stat compressor ratio".to_string(),
+            },
+            memory_caps: MemoryCapCapability {
+                hard_cap: false,
+                soft_throttle: false,
+                mechanism: "Advisory + setrlimit".to_string(),
+            },
+            cpu_io_restraint: CpuIoCapability {
+                cpu_quota: false,
+                cpu_weight: false,
+                io_weight: false,
+                nice: true,
+                ionice: false,
+                mechanism: "taskpolicy QoS tiers + renice".to_string(),
+            },
+            freeze_thaw: FreezeCapability {
+                cgroup_freeze: false,
+                process_group_signal: true,
+                mechanism: "SIGSTOP/SIGCONT process groups".to_string(),
+            },
+            container_caps: ContainerCapability {
+                dedicated_slice: false,
+                vm_config_audit: true,
+                mechanism: "Docker Desktop / OrbStack / Colima VM config audit".to_string(),
+            },
+            tmpfs_monitoring: TmpfsCapability {
+                statvfs_available: true,
+                open_fd_check: true,
+                mechanism: "APFS purgeable / /Volumes statvfs".to_string(),
+            },
+            tray_support: TrayCapability {
+                status_notifier_item: false,
+                menu_bar: true,
+                notification_area: false,
+                mechanism: "tray-icon (NSStatusItem Menu Bar)".to_string(),
+            },
+        };
+
+        let mac_badges = capability_badges_for(&macos_caps);
+        assert!(mac_badges
+            .iter()
+            .any(|b| b.label == "Hard Cgroup Cap: Unsupported (Advisory)" && !b.supported));
+        assert!(mac_badges
+            .iter()
+            .any(|b| b.label == "QoS & Process-Group Freeze: Supported" && b.supported));
+        assert!(mac_badges
+            .iter()
+            .any(|b| b.label == "Containers: VM Config Audit" && b.supported));
+
+        let mut linux_caps = macos_caps;
+        linux_caps.platform = "linux".to_string();
+        linux_caps.memory_caps.hard_cap = true;
+        linux_caps.freeze_thaw.cgroup_freeze = true;
+        linux_caps.pressure_signals.psi_epoll = true;
+        linux_caps.container_caps.dedicated_slice = true;
+        let linux_badges = capability_badges_for(&linux_caps);
+        assert!(linux_badges
+            .iter()
+            .any(|b| b.label == "Hard Cgroup Cap: Supported" && b.supported));
+        assert!(linux_badges
+            .iter()
+            .any(|b| b.label == "Atomic Freeze: cgroup.freeze" && b.supported));
     }
 }
