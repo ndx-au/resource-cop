@@ -45,6 +45,11 @@ impl LeaseManager {
         before.saturating_sub(self.leases.len())
     }
 
+    /// Returns true if there are no active leases.
+    pub fn is_empty(&self) -> bool {
+        self.leases.is_empty()
+    }
+
     /// Returns raw `pidfd` descriptors for all active leases so `poll()` wakes immediately on exit.
     pub fn active_pidfds(&self) -> Vec<RawFd> {
         self.leases

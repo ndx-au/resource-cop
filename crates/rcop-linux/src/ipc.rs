@@ -65,7 +65,23 @@ pub fn extract_peer_credentials(stream: &UnixStream) -> Result<PeerCredentials, 
         if rc != 0 {
             return Err(std::io::Error::last_os_error());
         }
-        Ok(PeerCredentials { uid, gid, pid: 0 })
+        #[allow(unused_mut)]
+        let mut pid: libc::pid_t = 0;
+        #[cfg(target_os = "macos")]
+        {
+            let mut len = std::mem::size_of::<libc::pid_t>() as libc::socklen_t;
+            // SAFETY: `LOCAL_PEERPID` writes `pid_t` on macOS Unix domain sockets.
+            unsafe {
+                let _ = libc::getsockopt(
+                    stream.as_raw_fd(),
+                    libc::SOL_LOCAL,
+                    libc::LOCAL_PEERPID,
+                    (&mut pid as *mut libc::pid_t).cast::<libc::c_void>(),
+                    &mut len,
+                );
+            }
+        }
+        Ok(PeerCredentials { uid, gid, pid })
     }
 }
 

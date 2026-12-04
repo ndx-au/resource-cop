@@ -588,8 +588,8 @@ fn run_accept_loop(
 
         let elapsed = Instant::now().duration_since(last_sample);
         let mut remaining = sample_interval.saturating_sub(elapsed);
-        if !pidfds.is_empty() {
-            remaining = remaining.min(Duration::from_millis(500));
+        if !pidfds.is_empty() || !state.leases.is_empty() {
+            remaining = remaining.min(Duration::from_millis(250));
         }
         let timeout_ms = (remaining.as_millis().clamp(1, i32::MAX as u128)) as libc::c_int;
 
@@ -614,7 +614,7 @@ fn run_accept_loop(
         let pidfd_triggered = pollfds[pidfd_start..]
             .iter()
             .any(|p| p.revents & (libc::POLLIN | libc::POLLERR | libc::POLLHUP) != 0);
-        if pidfd_triggered || !pidfds.is_empty() {
+        if pidfd_triggered || !pidfds.is_empty() || !state.leases.is_empty() {
             state.leases.reap_dead_and_expired(Instant::now());
         }
 
@@ -672,6 +672,10 @@ fn handle_client(
     backend: &dyn PlatformBackend,
     state: &mut DaemonState,
 ) {
+    // On BSD/macOS, accepted sockets inherit `O_NONBLOCK` from the listening socket.
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
     let creds = match extract_peer_credentials(&stream) {
         Ok(c) => c,
         Err(err) => {
