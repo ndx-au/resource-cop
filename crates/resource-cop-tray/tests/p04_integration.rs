@@ -1,3 +1,5 @@
+#![cfg_attr(not(target_os = "linux"), allow(dead_code, unused_imports))]
+
 use std::ffi::OsString;
 use std::fs;
 use std::io::{BufReader, BufWriter};
@@ -82,6 +84,7 @@ fn list_leases(sock: &Path) -> LeaseListResult {
     resp.result.expect("lease_list result")
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn gate_4a_sigkill_tray_leaves_daemon_and_active_lease_intact() {
     let tmp = tempfile::tempdir().unwrap();
@@ -141,6 +144,7 @@ fn gate_4a_sigkill_tray_leaves_daemon_and_active_lease_intact() {
     );
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn gate_4b_tray_handles_daemon_offline_and_recovers_over_dbus() {
     let tmp = tempfile::tempdir().unwrap();
