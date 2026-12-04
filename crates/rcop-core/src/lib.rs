@@ -14,6 +14,6 @@ pub use platform::{
     TrayCapability,
 };
 pub use telemetry::{
-    MemoryTelemetry, PsiMetric, PsiStall, PsiTelemetry, SwapTelemetry, TelemetrySnapshot,
-    TmpfsTelemetry, ZramTelemetry,
+    HardeningStatus, MemoryTelemetry, MlockStatus, OomScoreStatus, PsiMetric, PsiStall,
+    PsiTelemetry, SwapTelemetry, TelemetrySnapshot, TmpfsTelemetry, ZramTelemetry,
 };

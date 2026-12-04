@@ -1,3 +1,4 @@
+pub mod hardening;
 pub mod ipc;
 pub mod psi;
 pub mod telemetry;

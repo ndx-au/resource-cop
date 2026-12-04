@@ -76,3 +76,27 @@ pub struct TelemetrySnapshot {
     pub psi: PsiTelemetry,
     pub tmpfs: Option<TmpfsTelemetry>,
 }
+
+/// Result of attempting `mlockall(MCL_CURRENT | MCL_FUTURE)` at daemon startup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum MlockStatus {
+    Locked,
+    UnprivilegedFallback { errno: i32, reason: String },
+}
+
+/// Result of attempting to write `/proc/self/oom_score_adj`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum OomScoreStatus {
+    Adjusted { value: i32 },
+    UnprivilegedFallback { errno: i32, reason: String },
+}
+
+/// Combined daemon self-protection status.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HardeningStatus {
+    pub mlockall: MlockStatus,
+    pub oom_score_adj: OomScoreStatus,
+    pub scan_pool_capacity: usize,
+}

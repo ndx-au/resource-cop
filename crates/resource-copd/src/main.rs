@@ -12,6 +12,7 @@ use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
     DaemonMode, IpcErrorCode, IpcResponse, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
 };
+use rcop_linux::hardening::{apply_mlockall, apply_oom_score_adj, HardeningStatus, ProcScanPool};
 use rcop_linux::ipc::{
     authorize_peer, bind_secure_unix_listener, current_uid, extract_peer_credentials,
 };
@@ -100,6 +101,15 @@ fn main() -> ExitCode {
     }
 
     install_signal_handlers();
+
+    let mlockall = apply_mlockall();
+    let oom_score_adj = apply_oom_score_adj(-1000);
+    let scan_pool = ProcScanPool::with_capacity(4096);
+    let _hardening = HardeningStatus {
+        mlockall,
+        oom_score_adj,
+        scan_pool_capacity: scan_pool.capacity(),
+    };
 
     let expected_uid = current_uid();
     run_accept_loop(

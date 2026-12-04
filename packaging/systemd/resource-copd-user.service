@@ -1,0 +1,14 @@
+[Unit]
+Description=Resource Cop User Mode Watchdog Daemon
+Documentation=https://github.com/ndx-au/resource-cop
+After=graphical-session-pre.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/resource-copd
+Restart=on-failure
+RestartSec=3
+MemoryMin=16M
+
+[Install]
+WantedBy=default.target

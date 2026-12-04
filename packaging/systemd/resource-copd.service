@@ -1,0 +1,24 @@
+[Unit]
+Description=Resource Cop System Guard Daemon
+Documentation=https://github.com/ndx-au/resource-cop
+After=local-fs.target systemd-journald.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/resource-copd --socket /run/resource-cop/daemon.sock
+Restart=always
+RestartSec=2
+OOMScoreAdjust=-1000
+LimitMEMLOCK=infinity
+MemoryMin=16M
+MemoryLow=32M
+CPUWeight=10000
+IOWeight=10000
+CapabilityBoundingSet=CAP_SYS_RESOURCE CAP_SYS_NICE CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_SYS_RESOURCE CAP_SYS_NICE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+RuntimeDirectory=resource-cop
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target
