@@ -74,7 +74,28 @@ For interactive emergency inspection over SSH or TTY (`< 5 MiB` RSS):
 rcop tui
 ```
 
-## 5. Installing This Skill
+## 5. Process Hygiene, Safe Storage Sweeper & Drift Audit
+
+Inspect aggregated process memory (`VmRSS + VmSwap`), duplicate MCP/LSP servers, and orphans:
+
+```bash
+rcop processes --group-by mcp --json
+```
+
+Scan reclaimable caches and dev artifacts with open-FD lock status, and preview safe cleanup (defaults to `--dry-run`; requires `--yes` to delete unopened allowlisted entries):
+
+```bash
+rcop disk scan --json
+rcop clean --dry-run --json
+```
+
+Audit OS and toolchain drift (`zram`, `vm.swappiness`, `/tmp` cap, `systemd-oomd`, Cargo `build.jobs`, Docker `/workstation-containers.slice`) with `--dry-run` diffs:
+
+```bash
+rcop audit --dry-run --json
+```
+
+## 6. Installing This Skill
 
 Install `SKILL.md` into an agent harness skill directory:
 
