@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T07:09:00Z",
+  "reconciled_at_utc": "2026-12-04T07:14:59Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "0081cd876f399251ba8d0af3de56888c5361bdc684983419182b19f67790ca37",
   "phases": [
@@ -761,8 +761,8 @@
       "id": "P06",
       "milestone": "M3",
       "title": "macOS Backend & Menu Bar Experience (rcop-macos)",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P06-S05",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P06-S01",
@@ -851,11 +851,14 @@
             "P06-S03",
             "P06-S04"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T07:08:31Z",
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T07:14:52Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/44#issuecomment-7404311057"
+            "https://github.com/ndx-au/resource-cop/issues/44#issuecomment-7404311057",
+            "https://github.com/ndx-au/resource-cop/issues/44#issuecomment-7404444782",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47286174211",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47286984921"
           ],
           "blocking_links": [],
           "flags": []
