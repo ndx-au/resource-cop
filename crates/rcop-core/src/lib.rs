@@ -3,6 +3,7 @@ pub mod blackbox;
 pub mod config;
 pub mod error;
 pub mod governor;
+pub mod hygiene;
 pub mod platform;
 pub mod processes;
 pub mod telemetry;
@@ -22,6 +23,11 @@ pub use config::{
 };
 pub use error::CoreError;
 pub use governor::{GovernorAction, GovernorLevel, GovernorStateMachine, GovernorThresholds};
+pub use hygiene::{
+    contains_forbidden_component, lexical_normalize, validate_allowlisted_candidate, AllowlistRoot,
+    CacheCategory, DeletionOutcome, OpenFdHolder, SafetyGateError, DEV_ARTIFACT_DIR_NAMES,
+    FORBIDDEN_PATH_COMPONENTS,
+};
 pub use platform::{
     ContainerCapability, CpuIoCapability, FreezeCapability, HostHardware, MemoryCapCapability,
     PlatformBackend, PlatformCapabilities, PressureSignalCapability, TmpfsCapability,

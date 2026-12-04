@@ -1,5 +1,6 @@
 pub mod cgroup;
 pub mod hardening;
+pub mod hygiene;
 pub mod ipc;
 pub mod oomd;
 pub mod pidfd;
