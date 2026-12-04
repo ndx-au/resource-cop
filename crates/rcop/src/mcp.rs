@@ -7,9 +7,15 @@ use rcop_ipc::{
     BudgetKind, BudgetRequest, BudgetResult, LeaseAcquireRequest, LeaseAcquireResult,
     LeaseAcquireStatus, LeaseActionResult, LeaseReleaseRequest, RpcMethod,
 };
+#[cfg(not(target_os = "macos"))]
 use rcop_linux::audit::{run_audit, AuditRoots};
 use rcop_linux::disk::{scan_disk, DiskScanOptions};
+#[cfg(not(target_os = "macos"))]
 use rcop_linux::LinuxBackend;
+#[cfg(target_os = "macos")]
+use rcop_macos::audit::{run_macos_container_audit, MacOsAuditRoots};
+#[cfg(target_os = "macos")]
+use rcop_macos::MacOsBackend;
 use serde_json::{json, Value};
 
 use crate::{parse_byte_size, parse_duration_secs, resolve_socket, send_rpc_with_params};
@@ -368,14 +374,21 @@ fn call_tool(
             Ok(tool_ok_json(&report))
         }
         "audit_system" => {
+            #[cfg(not(target_os = "macos"))]
             let backend = LinuxBackend::new();
+            #[cfg(target_os = "macos")]
+            let backend = MacOsBackend::new();
             let hw = backend.host_hardware().map_err(|e| {
                 (
                     JSONRPC_INVALID_PARAMS,
                     format!("failed to read host hardware: {e}"),
                 )
             })?;
+            #[cfg(not(target_os = "macos"))]
             let report = run_audit(&AuditRoots::default(), &hw, false, true)
+                .map_err(|e| (JSONRPC_INVALID_PARAMS, format!("audit failed: {e}")))?;
+            #[cfg(target_os = "macos")]
+            let report = run_macos_container_audit(&MacOsAuditRoots::default(), &hw, false, true)
                 .map_err(|e| (JSONRPC_INVALID_PARAMS, format!("audit failed: {e}")))?;
             Ok(tool_ok_json(&report))
         }

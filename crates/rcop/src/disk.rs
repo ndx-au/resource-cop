@@ -3,7 +3,10 @@ use std::process::ExitCode;
 
 use rcop_core::{AllowlistRoot, CacheCategory, DeletionOutcome, SafetyGateError};
 use rcop_linux::disk::{allowlist_roots_from_options, scan_disk, DiskScanOptions};
+#[cfg(not(target_os = "macos"))]
 use rcop_linux::hygiene::{default_allowlist_roots, safe_delete_path};
+#[cfg(target_os = "macos")]
+use rcop_macos::hygiene::{default_macos_allowlist_roots, safe_delete_macos_path};
 use serde::Serialize;
 
 pub struct DiskScanArgs {
@@ -113,7 +116,17 @@ pub fn execute_clean(args: CleanArgs) -> ExitCode {
 
     let (targets, allowlist_roots): (Vec<PathBuf>, Vec<AllowlistRoot>) = if !args.paths.is_empty() {
         let roots = if args.cache_roots.is_empty() && args.dev_roots.is_empty() {
-            default_allowlist_roots(&args.dev_roots)
+            #[cfg(not(target_os = "macos"))]
+            {
+                default_allowlist_roots(&args.dev_roots)
+            }
+            #[cfg(target_os = "macos")]
+            {
+                let home = std::env::var_os("HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| PathBuf::from("/tmp"));
+                default_macos_allowlist_roots(&home, None)
+            }
         } else {
             let mut r: Vec<AllowlistRoot> =
                 args.dev_roots.iter().map(AllowlistRoot::dev_root).collect();
@@ -140,8 +153,13 @@ pub fn execute_clean(args: CleanArgs) -> ExitCode {
     let mut deleted_bytes = 0u64;
     let mut would_free_bytes = 0u64;
 
+    let _ = &proc_root;
     for target in targets {
-        match safe_delete_path(&target, &allowlist_roots, &proc_root, effective_dry_run) {
+        #[cfg(not(target_os = "macos"))]
+        let res = safe_delete_path(&target, &allowlist_roots, &proc_root, effective_dry_run);
+        #[cfg(target_os = "macos")]
+        let res = safe_delete_macos_path(&target, &allowlist_roots, effective_dry_run);
+        match res {
             Ok(outcome) => {
                 if outcome.deleted {
                     deleted_bytes = deleted_bytes.saturating_add(outcome.bytes);

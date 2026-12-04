@@ -2,8 +2,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use rcop_core::{AuditSeverity, PlatformBackend};
+#[cfg(not(target_os = "macos"))]
 use rcop_linux::audit::{run_audit, AuditRoots};
+#[cfg(not(target_os = "macos"))]
 use rcop_linux::LinuxBackend;
+#[cfg(target_os = "macos")]
+use rcop_macos::audit::{run_macos_container_audit, MacOsAuditRoots};
+#[cfg(target_os = "macos")]
+use rcop_macos::MacOsBackend;
 
 pub struct AuditArgs {
     pub fix: bool,
@@ -17,7 +23,10 @@ pub struct AuditArgs {
 }
 
 pub fn execute_audit(args: AuditArgs) -> ExitCode {
+    #[cfg(not(target_os = "macos"))]
     let backend = LinuxBackend::new();
+    #[cfg(target_os = "macos")]
+    let backend = MacOsBackend::new();
     let hw = match backend.host_hardware() {
         Ok(hw) => hw,
         Err(e) => {
@@ -26,24 +35,39 @@ pub fn execute_audit(args: AuditArgs) -> ExitCode {
         }
     };
 
-    let mut roots = AuditRoots::default();
-    if let Some(p) = args.proc_root {
-        roots.proc_root = p;
-    }
-    if let Some(p) = args.sys_root {
-        roots.sys_root = p;
-    }
-    if let Some(p) = args.etc_root {
-        roots.etc_root = p;
-    }
-    if let Some(p) = args.cargo_config {
-        roots.cargo_config_path = Some(p);
-    }
-    if let Some(p) = args.docker_daemon_json {
-        roots.docker_daemon_json_path = Some(p);
-    }
+    #[cfg(not(target_os = "macos"))]
+    let report = {
+        let mut roots = AuditRoots::default();
+        if let Some(p) = args.proc_root {
+            roots.proc_root = p;
+        }
+        if let Some(p) = args.sys_root {
+            roots.sys_root = p;
+        }
+        if let Some(p) = args.etc_root {
+            roots.etc_root = p;
+        }
+        if let Some(p) = args.cargo_config {
+            roots.cargo_config_path = Some(p);
+        }
+        if let Some(p) = args.docker_daemon_json {
+            roots.docker_daemon_json_path = Some(p);
+        }
+        run_audit(&roots, &hw, args.fix, args.dry_run)
+    };
+    #[cfg(target_os = "macos")]
+    let report = {
+        let _ = (
+            args.proc_root,
+            args.sys_root,
+            args.etc_root,
+            args.cargo_config,
+            args.docker_daemon_json,
+        );
+        run_macos_container_audit(&MacOsAuditRoots::default(), &hw, args.fix, args.dry_run)
+    };
 
-    let report = match run_audit(&roots, &hw, args.fix, args.dry_run) {
+    let report = match report {
         Ok(r) => r,
         Err(e) => {
             if args.json {
