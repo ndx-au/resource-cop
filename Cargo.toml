@@ -6,6 +6,7 @@ members = [
     "crates/rcop-linux",
     "crates/resource-copd",
     "crates/rcop",
+    "crates/resource-cop-tray",
 ]
 
 [workspace.package]

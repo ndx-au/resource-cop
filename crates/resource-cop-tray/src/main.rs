@@ -1,0 +1,745 @@
+use std::io::{BufReader, BufWriter};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
+use std::thread;
+use std::time::Duration;
+
+use clap::Parser;
+use ksni::blocking::TrayMethods;
+use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
+use ksni::{Icon, MenuItem, Status, ToolTip, Tray};
+use rcop_core::{launch_tmog, GovernorLevel, ProfileName, TmogLaunchOutcome, TMOG_INSTALL_URL};
+use rcop_ipc::{
+    read_frame_line, resolve_user_socket_path, write_frame, FreezeThawRequest, FreezeThawResult,
+    IpcRequest, IpcResponse, RpcMethod, SetProfileRequest, SetProfileResult, StatusResult,
+    SYSTEM_SOCKET_PATH,
+};
+use serde::de::DeserializeOwned;
+
+const ICON_SIZE: i32 = 22;
+const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "resource-cop-tray",
+    about = "Lightweight pure-Rust StatusNotifierItem systray for resource-cop"
+)]
+struct Args {
+    /// Override daemon Unix socket path.
+    #[arg(long)]
+    socket: Option<PathBuf>,
+
+    /// Daemon polling interval in milliseconds.
+    #[arg(long, default_value_t = 2000)]
+    poll_ms: u64,
+
+    /// Optional explicit path to `resource-cop-ui` binary.
+    #[arg(long)]
+    ui_bin: Option<PathBuf>,
+
+    /// Optional explicit path to `tmog` binary/AppImage.
+    #[arg(long)]
+    tmog_path: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone)]
+struct TrayConfig {
+    socket_override: Option<PathBuf>,
+    ui_bin: Option<PathBuf>,
+    tmog_path: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct TrayState {
+    online: bool,
+    status: Option<StatusResult>,
+    pulse_phase: bool,
+    tmog_note: Option<String>,
+    action_note: Option<String>,
+}
+
+struct ResourceCopTray {
+    cfg: Arc<TrayConfig>,
+    state: Arc<Mutex<TrayState>>,
+    shutdown: Arc<AtomicBool>,
+}
+
+impl ResourceCopTray {
+    fn snapshot(&self) -> TrayState {
+        self.state.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    fn set_note(&self, note: String) {
+        if let Ok(mut g) = self.state.lock() {
+            g.action_note = Some(note);
+        }
+    }
+
+    fn set_tmog_note(&self, note: String) {
+        if let Ok(mut g) = self.state.lock() {
+            g.tmog_note = Some(note);
+        }
+    }
+}
+
+impl Tray for ResourceCopTray {
+    fn id(&self) -> String {
+        "resource-cop".to_string()
+    }
+
+    fn title(&self) -> String {
+        let snap = self.snapshot();
+        if !snap.online {
+            return "Resource Cop — Daemon Offline".to_string();
+        }
+        match snap.status.as_ref().map(|s| s.governor_level) {
+            Some(GovernorLevel::L0Healthy) => "Resource Cop — L0 Healthy".to_string(),
+            Some(GovernorLevel::L1Advisory) => "Resource Cop — L1 Advisory".to_string(),
+            Some(GovernorLevel::L2Containment) => "Resource Cop — L2 Containment".to_string(),
+            Some(GovernorLevel::L3SurgicalEmergency) => "Resource Cop — L3 Emergency".to_string(),
+            None => "Resource Cop — Daemon Offline".to_string(),
+        }
+    }
+
+    fn status(&self) -> Status {
+        let snap = self.snapshot();
+        if !snap.online {
+            return Status::Passive;
+        }
+        match snap.status.as_ref().map(|s| s.governor_level) {
+            Some(GovernorLevel::L2Containment | GovernorLevel::L3SurgicalEmergency) => {
+                Status::NeedsAttention
+            }
+            _ => Status::Active,
+        }
+    }
+
+    fn icon_pixmap(&self) -> Vec<Icon> {
+        let snap = self.snapshot();
+        let level = if snap.online {
+            snap.status.as_ref().map(|s| s.governor_level)
+        } else {
+            None
+        };
+        vec![render_shield_icon(level, snap.pulse_phase)]
+    }
+
+    fn tool_tip(&self) -> ToolTip {
+        let snap = self.snapshot();
+        let description = if !snap.online {
+            "resource-copd is offline (waiting for socket)".to_string()
+        } else if let Some(ref st) = snap.status {
+            format_summary_line(st)
+        } else {
+            "Waiting for telemetry...".to_string()
+        };
+        ToolTip {
+            title: self.title(),
+            description,
+            icon_name: String::new(),
+            icon_pixmap: Vec::new(),
+        }
+    }
+
+    fn menu(&self) -> Vec<MenuItem<Self>> {
+        let snap = self.snapshot();
+        let mut items: Vec<MenuItem<Self>> = Vec::new();
+
+        if !snap.online {
+            items.push(MenuItem::Standard(StandardItem {
+                label: "Daemon Offline (reconnecting...)".to_string(),
+                enabled: false,
+                ..Default::default()
+            }));
+        } else if let Some(ref st) = snap.status {
+            items.push(MenuItem::Standard(StandardItem {
+                label: format_summary_line(st),
+                enabled: false,
+                ..Default::default()
+            }));
+            items.push(MenuItem::Standard(StandardItem {
+                label: format!("{} build lease(s) active", st.active_leases.len()),
+                enabled: false,
+                ..Default::default()
+            }));
+        }
+
+        if let Some(ref note) = snap.tmog_note {
+            items.push(MenuItem::Standard(StandardItem {
+                label: note.clone(),
+                enabled: false,
+                ..Default::default()
+            }));
+        }
+        if let Some(ref note) = snap.action_note {
+            items.push(MenuItem::Standard(StandardItem {
+                label: note.clone(),
+                enabled: false,
+                ..Default::default()
+            }));
+        }
+
+        items.push(MenuItem::Separator);
+
+        items.push(MenuItem::Standard(StandardItem {
+            label: "Open Resource Cop UI".to_string(),
+            activate: Box::new(|tray: &mut Self| {
+                match spawn_ui_detached(
+                    tray.cfg.ui_bin.as_deref(),
+                    tray.cfg.socket_override.as_deref(),
+                ) {
+                    Ok(path) => tray.set_note(format!("Launched UI ({})", path.display())),
+                    Err(err) => tray.set_note(format!("UI launch failed: {err}")),
+                }
+            }),
+            ..Default::default()
+        }));
+
+        items.push(MenuItem::Standard(StandardItem {
+            label: "Open TMOG".to_string(),
+            activate: Box::new(|tray: &mut Self| {
+                match launch_tmog(tray.cfg.tmog_path.as_deref()) {
+                    TmogLaunchOutcome::Launched { path, .. } => {
+                        tray.set_tmog_note(format!("TMOG launched ({})", path.display()));
+                    }
+                    TmogLaunchOutcome::NotInstalled { install_url } => {
+                        tray.set_tmog_note(format!("TMOG not installed — {install_url}"));
+                    }
+                    TmogLaunchOutcome::SpawnFailed { error, .. } => {
+                        tray.set_tmog_note(format!(
+                            "TMOG launch failed ({error}) — {TMOG_INSTALL_URL}"
+                        ));
+                    }
+                }
+            }),
+            ..Default::default()
+        }));
+
+        items.push(MenuItem::Separator);
+
+        let active_profile = snap.status.as_ref().map(|s| s.active_profile);
+        let profile_items = [
+            (ProfileName::Balanced, "Balanced"),
+            (ProfileName::AgentSwarm, "Agent Swarm"),
+            (ProfileName::BuildSprint, "Build Sprint"),
+            (ProfileName::QuietBattery, "Quiet / Battery"),
+        ]
+        .into_iter()
+        .map(|(profile, label)| {
+            MenuItem::Checkmark(CheckmarkItem {
+                label: label.to_string(),
+                checked: active_profile == Some(profile),
+                enabled: snap.online,
+                activate: Box::new(move |tray: &mut Self| {
+                    let req = match IpcRequest::with_params(
+                        10,
+                        RpcMethod::SetProfile,
+                        &SetProfileRequest { profile },
+                    ) {
+                        Ok(r) => r,
+                        Err(err) => {
+                            tray.set_note(format!("Profile request error: {err}"));
+                            return;
+                        }
+                    };
+                    match send_ipc_request::<SetProfileResult>(
+                        tray.cfg.socket_override.as_deref(),
+                        &req,
+                    ) {
+                        Ok(res) => {
+                            if let Ok(mut g) = tray.state.lock() {
+                                if let Some(ref mut st) = g.status {
+                                    st.active_profile = res.active_profile;
+                                }
+                                g.action_note = Some(format!(
+                                    "Profile switched to {}",
+                                    res.active_profile.as_str()
+                                ));
+                            }
+                        }
+                        Err(err) => tray.set_note(format!("Profile switch failed: {err}")),
+                    }
+                }),
+                ..Default::default()
+            })
+        })
+        .collect();
+
+        items.push(MenuItem::SubMenu(SubMenu {
+            label: "Profile".to_string(),
+            submenu: profile_items,
+            ..Default::default()
+        }));
+
+        let frozen_count = snap
+            .status
+            .as_ref()
+            .map(|s| s.active_frozen_scopes)
+            .unwrap_or(0);
+        let top_target = snap
+            .status
+            .as_ref()
+            .and_then(|s| s.top_memory_groups.first())
+            .map(|g| g.name.clone());
+
+        items.push(MenuItem::SubMenu(SubMenu {
+            label: "Emergency Actions".to_string(),
+            submenu: vec![
+                MenuItem::Standard(StandardItem {
+                    label: "Freeze Idle Agents & MCPs".to_string(),
+                    enabled: snap.online && top_target.is_some(),
+                    activate: Box::new(move |tray: &mut Self| {
+                        let Some(ref target) = top_target else {
+                            tray.set_note("No eligible target group to freeze".to_string());
+                            return;
+                        };
+                        let req = match IpcRequest::with_params(
+                            11,
+                            RpcMethod::Freeze,
+                            &FreezeThawRequest {
+                                target: target.clone(),
+                            },
+                        ) {
+                            Ok(r) => r,
+                            Err(err) => {
+                                tray.set_note(format!("Freeze error: {err}"));
+                                return;
+                            }
+                        };
+                        match send_ipc_request::<FreezeThawResult>(
+                            tray.cfg.socket_override.as_deref(),
+                            &req,
+                        ) {
+                            Ok(res) => {
+                                tray.set_note(res.message.unwrap_or_else(|| {
+                                    format!("Freeze {} ok={}", res.target, res.ok)
+                                }))
+                            }
+                            Err(err) => tray.set_note(format!("Freeze failed: {err}")),
+                        }
+                    }),
+                    ..Default::default()
+                }),
+                MenuItem::Standard(StandardItem {
+                    label: format!("Thaw All ({frozen_count})"),
+                    enabled: snap.online,
+                    activate: Box::new(|tray: &mut Self| {
+                        let req = match IpcRequest::with_params(
+                            12,
+                            RpcMethod::Thaw,
+                            &FreezeThawRequest {
+                                target: "all".to_string(),
+                            },
+                        ) {
+                            Ok(r) => r,
+                            Err(err) => {
+                                tray.set_note(format!("Thaw error: {err}"));
+                                return;
+                            }
+                        };
+                        match send_ipc_request::<FreezeThawResult>(
+                            tray.cfg.socket_override.as_deref(),
+                            &req,
+                        ) {
+                            Ok(_) => tray.set_note("Thawed all scopes".to_string()),
+                            Err(err) => tray.set_note(format!("Thaw failed: {err}")),
+                        }
+                    }),
+                    ..Default::default()
+                }),
+                MenuItem::Standard(StandardItem {
+                    label: "Quick Safe Clean (/tmp & Caches)".to_string(),
+                    activate: Box::new(|tray: &mut Self| match spawn_rcop_clean_dry_run() {
+                        Ok(()) => tray.set_note("Launched safe cache dry-run scan".to_string()),
+                        Err(err) => tray.set_note(format!("Clean launch failed: {err}")),
+                    }),
+                    ..Default::default()
+                }),
+            ],
+            ..Default::default()
+        }));
+
+        items.push(MenuItem::Separator);
+
+        items.push(MenuItem::Standard(StandardItem {
+            label: "Quit".to_string(),
+            activate: Box::new(|tray: &mut Self| {
+                tray.shutdown.store(true, Ordering::SeqCst);
+            }),
+            ..Default::default()
+        }));
+
+        items
+    }
+}
+
+/// Formats the one-line telemetry summary shown at the top of the tray menu.
+pub fn format_summary_line(status: &StatusResult) -> String {
+    let Some(ref tel) = status.telemetry else {
+        return format!(
+            "Profile: {} | Telemetry pending",
+            status.active_profile.as_str()
+        );
+    };
+    let ram_used_g = tel.memory.used_bytes as f64 / GIB;
+    let ram_total_g = tel.memory.total_bytes as f64 / GIB;
+    let (zram_g, zram_ratio) = tel
+        .zram
+        .as_ref()
+        .map(|z| (z.orig_data_bytes as f64 / GIB, z.compression_ratio))
+        .unwrap_or((0.0, 0.0));
+    let psi_pct = tel.psi.memory.as_ref().map(|p| p.some.avg10).unwrap_or(0.0);
+    let root_pct = status
+        .root_fs
+        .as_ref()
+        .map(|fs| fs.used_percent)
+        .unwrap_or(0.0);
+
+    format!(
+        "RAM {ram_used_g:.1}/{ram_total_g:.1}G | Zram {zram_g:.1}G ({zram_ratio:.1}x) | PSI {psi_pct:.1}% | / {root_pct:.0}%"
+    )
+}
+
+/// Renders a crisp 22x22 ARGB32 shield icon for the given governor level (`None` = Daemon Offline).
+pub fn render_shield_icon(level: Option<GovernorLevel>, pulse_phase: bool) -> Icon {
+    let (r, g, b) = match level {
+        None => (100u8, 116u8, 139u8), // Slate grey: Daemon Offline
+        Some(GovernorLevel::L0Healthy) => (16u8, 185u8, 129u8), // Emerald green
+        Some(GovernorLevel::L1Advisory) => (245u8, 158u8, 11u8), // Amber
+        Some(GovernorLevel::L2Containment) => (239u8, 68u8, 68u8), // Red
+        Some(GovernorLevel::L3SurgicalEmergency) => {
+            if pulse_phase {
+                (220u8, 38u8, 38u8)
+            } else {
+                (252u8, 165u8, 165u8)
+            }
+        }
+    };
+
+    let w = ICON_SIZE as usize;
+    let h = ICON_SIZE as usize;
+    let mut data = vec![0u8; w * h * 4];
+
+    for y in 0..h {
+        for x in 0..w {
+            let nx = (x as f32 - 10.5) / 8.5;
+            let ny = y as f32 / (h as f32 - 1.0);
+            let inside = if !(0.12..=0.92).contains(&ny) {
+                false
+            } else if ny < 0.55 {
+                nx.abs() <= 0.82
+            } else {
+                let taper = 0.82 * (1.0 - (ny - 0.55) / 0.37);
+                nx.abs() <= taper
+            };
+
+            if inside {
+                let idx = (y * w + x) * 4;
+                // ARGB32 in network byte order (big-endian: A, R, G, B)
+                data[idx] = 255;
+                data[idx + 1] = r;
+                data[idx + 2] = g;
+                data[idx + 3] = b;
+            }
+        }
+    }
+
+    Icon {
+        width: ICON_SIZE,
+        height: ICON_SIZE,
+        data,
+    }
+}
+
+fn resolve_socket_candidates(override_path: Option<&Path>) -> Vec<PathBuf> {
+    if let Some(p) = override_path {
+        return vec![p.to_path_buf()];
+    }
+    let mut out = Vec::with_capacity(2);
+    if let Ok(user_sock) = resolve_user_socket_path() {
+        out.push(user_sock);
+    }
+    out.push(PathBuf::from(SYSTEM_SOCKET_PATH));
+    out
+}
+
+fn send_ipc_request<T: DeserializeOwned>(
+    socket_override: Option<&Path>,
+    req: &IpcRequest,
+) -> Result<T, String> {
+    let candidates = resolve_socket_candidates(socket_override);
+    let mut last_err = "no socket candidates".to_string();
+    for sock in candidates {
+        match UnixStream::connect(&sock) {
+            Ok(stream) => {
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(800)));
+                let _ = stream.set_write_timeout(Some(Duration::from_millis(800)));
+                let writer_stream = stream.try_clone().map_err(|e| e.to_string())?;
+                let mut reader = BufReader::new(stream);
+                let mut writer = BufWriter::new(writer_stream);
+                write_frame(&mut writer, req).map_err(|e| e.to_string())?;
+                let line = read_frame_line(&mut reader).map_err(|e| e.to_string())?;
+                let resp: IpcResponse<T> =
+                    serde_json::from_str(&line).map_err(|e| e.to_string())?;
+                if let Some(err) = resp.error {
+                    return Err(format!("IPC {}: {}", err.code, err.message));
+                }
+                return resp
+                    .result
+                    .ok_or_else(|| "missing IPC result payload".to_string());
+            }
+            Err(err) => last_err = err.to_string(),
+        }
+    }
+    Err(last_err)
+}
+
+fn spawn_ui_detached(
+    ui_bin: Option<&Path>,
+    socket_override: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let bin = if let Some(explicit) = ui_bin {
+        explicit.to_path_buf()
+    } else if let Ok(exe) = std::env::current_exe() {
+        let sibling = exe.with_file_name("resource-cop-ui");
+        if sibling.is_file() {
+            sibling
+        } else {
+            PathBuf::from("resource-cop-ui")
+        }
+    } else {
+        PathBuf::from("resource-cop-ui")
+    };
+
+    let mut cmd = Command::new(&bin);
+    if let Some(sock) = socket_override {
+        cmd.arg("--socket").arg(sock);
+    }
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(bin)
+}
+
+fn spawn_rcop_clean_dry_run() -> Result<(), String> {
+    let bin = if let Ok(exe) = std::env::current_exe() {
+        let sibling = exe.with_file_name("rcop");
+        if sibling.is_file() {
+            sibling
+        } else {
+            PathBuf::from("rcop")
+        }
+    } else {
+        PathBuf::from("rcop")
+    };
+    Command::new(bin)
+        .args(["clean", "--safe", "--dry-run"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    let cfg = Arc::new(TrayConfig {
+        socket_override: args.socket,
+        ui_bin: args.ui_bin,
+        tmog_path: args.tmog_path,
+    });
+    let state = Arc::new(Mutex::new(TrayState::default()));
+    let shutdown = Arc::new(AtomicBool::new(false));
+
+    let tray = ResourceCopTray {
+        cfg: Arc::clone(&cfg),
+        state: Arc::clone(&state),
+        shutdown: Arc::clone(&shutdown),
+    };
+
+    let handle = match tray.assume_sni_available(true).spawn() {
+        Ok(h) => h,
+        Err(err) => {
+            eprintln!("error: failed to register StatusNotifierItem on D-Bus: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let poll_interval = Duration::from_millis(args.poll_ms.max(200));
+    while !shutdown.load(Ordering::SeqCst) {
+        let req = IpcRequest::new(1, RpcMethod::Status);
+        let status_res = send_ipc_request::<StatusResult>(cfg.socket_override.as_deref(), &req);
+
+        handle.update(|t| {
+            if let Ok(mut g) = t.state.lock() {
+                g.pulse_phase = !g.pulse_phase;
+                match status_res {
+                    Ok(st) => {
+                        g.online = true;
+                        g.status = Some(st);
+                    }
+                    Err(_) => {
+                        g.online = false;
+                        g.status = None;
+                    }
+                }
+            }
+        });
+
+        thread::sleep(poll_interval);
+    }
+
+    handle.shutdown();
+    ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rcop_core::{
+        ContainerCapability, CpuIoCapability, FreezeCapability, HostHardware, MemoryCapCapability,
+        MemoryTelemetry, PlatformCapabilities, PressureSignalCapability, PsiMetric, PsiStall,
+        PsiTelemetry, SwapTelemetry, TelemetrySnapshot, TmpfsCapability, TrayCapability,
+        ZramTelemetry,
+    };
+    use rcop_ipc::{DaemonMode, IPC_SCHEMA_VERSION};
+
+    #[test]
+    fn shield_icon_has_expected_dimensions_and_distinct_offline_color() {
+        let offline = render_shield_icon(None, false);
+        let healthy = render_shield_icon(Some(GovernorLevel::L0Healthy), false);
+        assert_eq!(offline.width, ICON_SIZE);
+        assert_eq!(offline.height, ICON_SIZE);
+        assert_eq!(offline.data.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);
+        assert_ne!(offline.data, healthy.data);
+    }
+
+    #[test]
+    fn tray_reports_daemon_offline_title_when_socket_unreachable() {
+        let tray = ResourceCopTray {
+            cfg: Arc::new(TrayConfig {
+                socket_override: None,
+                ui_bin: None,
+                tmog_path: None,
+            }),
+            state: Arc::new(Mutex::new(TrayState::default())),
+            shutdown: Arc::new(AtomicBool::new(false)),
+        };
+        assert_eq!(tray.title(), "Resource Cop — Daemon Offline");
+        assert_eq!(tray.status(), Status::Passive);
+    }
+
+    #[test]
+    fn format_summary_line_includes_ram_zram_psi_and_root() {
+        let st = StatusResult {
+            schema_version: IPC_SCHEMA_VERSION,
+            daemon_version: "0.1.0".to_string(),
+            mode: DaemonMode::User,
+            active_profile: ProfileName::Balanced,
+            socket_path: "/tmp/test.sock".to_string(),
+            hardware: HostHardware {
+                ram_bytes: 32 * 1024 * 1024 * 1024,
+                cpu_cores: 16,
+            },
+            capabilities: PlatformCapabilities {
+                platform: "linux".to_string(),
+                pressure_signals: PressureSignalCapability {
+                    psi_epoll: true,
+                    cgroup_memory_pressure: true,
+                    mechanism: "PSI epoll".to_string(),
+                },
+                memory_caps: MemoryCapCapability {
+                    hard_cap: true,
+                    soft_throttle: true,
+                    mechanism: "cgroups v2".to_string(),
+                },
+                cpu_io_restraint: CpuIoCapability {
+                    cpu_quota: true,
+                    cpu_weight: true,
+                    io_weight: true,
+                    nice: true,
+                    ionice: true,
+                    mechanism: "cgroups v2".to_string(),
+                },
+                freeze_thaw: FreezeCapability {
+                    cgroup_freeze: true,
+                    process_group_signal: true,
+                    mechanism: "cgroup.freeze".to_string(),
+                },
+                container_caps: ContainerCapability {
+                    dedicated_slice: true,
+                    vm_config_audit: false,
+                    mechanism: "systemd slice".to_string(),
+                },
+                tmpfs_monitoring: TmpfsCapability {
+                    statvfs_available: true,
+                    open_fd_check: true,
+                    mechanism: "statvfs".to_string(),
+                },
+                tray_support: TrayCapability {
+                    status_notifier_item: true,
+                    menu_bar: false,
+                    notification_area: false,
+                    mechanism: "ksni".to_string(),
+                },
+            },
+            governor_level: GovernorLevel::L0Healthy,
+            telemetry: Some(TelemetrySnapshot {
+                timestamp_unix_ms: 0,
+                memory: MemoryTelemetry {
+                    total_bytes: 32 * 1024 * 1024 * 1024,
+                    available_bytes: 16 * 1024 * 1024 * 1024,
+                    free_bytes: 8 * 1024 * 1024 * 1024,
+                    buffers_bytes: 0,
+                    cached_bytes: 0,
+                    swap_total_bytes: 0,
+                    swap_free_bytes: 0,
+                    used_bytes: 16 * 1024 * 1024 * 1024,
+                    used_percent: 50.0,
+                },
+                zram: Some(ZramTelemetry {
+                    orig_data_bytes: 4 * 1024 * 1024 * 1024,
+                    compr_data_bytes: 2 * 1024 * 1024 * 1024,
+                    mem_used_total_bytes: 2 * 1024 * 1024 * 1024,
+                    compression_ratio: 2.0,
+                }),
+                swap: SwapTelemetry::default(),
+                psi: PsiTelemetry {
+                    memory: Some(PsiStall {
+                        some: PsiMetric {
+                            avg10: 1.5,
+                            avg60: 1.0,
+                            avg300: 0.5,
+                            total_us: 0,
+                        },
+                        full: None,
+                    }),
+                    io: None,
+                    cpu: None,
+                    cgroup_memory: None,
+                },
+                tmpfs: None,
+            }),
+            root_fs: None,
+            hardening: None,
+            active_throttled_scopes: 0,
+            active_frozen_scopes: 0,
+            active_leases: Vec::new(),
+            frozen_scopes: Vec::new(),
+            top_memory_groups: Vec::new(),
+            incidents_recorded: 0,
+        };
+        let line = format_summary_line(&st);
+        assert!(line.contains("RAM 16.0/32.0G"));
+        assert!(line.contains("Zram 4.0G (2.0x)"));
+        assert!(line.contains("PSI 1.5%"));
+    }
+}
