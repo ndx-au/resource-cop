@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T08:25:01Z",
+  "reconciled_at_utc": "2026-12-04T08:43:08Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "8947cfbd32a35a1e459e877a79f952658c23bc33a4530131cccecd9f50a29f8a",
   "phases": [
@@ -631,7 +631,7 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T04:59:23Z",
+          "updated_at_utc": "2026-12-04T08:42:50Z",
           "evidence_links": [
             "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401716319"
           ],
@@ -645,8 +645,8 @@
       "id": "P05",
       "milestone": "M2",
       "title": "Deep Multi-Language Toolchains, rcop mcp & Linux Packaging",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P05-S06",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P05-S01",
@@ -745,11 +745,11 @@
             "P05-S04",
             "P05-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T06:07:51Z",
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T08:42:46Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7402981347"
+            "https://github.com/ndx-au/resource-cop/issues/39"
           ],
           "blocking_links": [],
           "flags": []
