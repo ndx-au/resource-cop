@@ -28,3 +28,7 @@ toml = "0.8"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+strip = true
