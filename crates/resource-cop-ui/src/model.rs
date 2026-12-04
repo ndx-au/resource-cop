@@ -2,7 +2,9 @@ use std::collections::{HashMap, VecDeque};
 #[cfg(unix)]
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::mpsc;
 
+use eframe::egui;
 use rcop_core::{
     aggregate_processes, AuditReport, GovernorLevel, HostHardware, PlatformCapabilities,
     ProcessGroupBy, ProcessReport, ProtectedAllowlist, DEFAULT_MAX_MCP_DUPES,
@@ -11,11 +13,15 @@ use rcop_ipc::{IncidentSummary, StatusResult};
 #[cfg(unix)]
 use rcop_linux::audit::{run_audit, AuditRoots};
 #[cfg(unix)]
-use rcop_linux::disk::{scan_disk, DiskScanOptions, DiskScanReport};
+use rcop_linux::disk::{allowlist_roots_from_options, scan_disk, DiskScanOptions, DiskScanReport};
+#[cfg(unix)]
+use rcop_linux::hygiene::safe_delete_path;
 #[cfg(unix)]
 use rcop_linux::processes::scan_proc_processes;
 #[cfg(unix)]
 use rcop_linux::telemetry::read_tmpfs_statvfs;
+
+use crate::prefs::{load_preferences, UiPreferences};
 
 pub const PSI_HISTORY_CAP: usize = 60;
 
@@ -26,6 +32,7 @@ pub enum ActiveTab {
     Toolchains,
     Storage,
     Audit,
+    Preferences,
 }
 
 impl ActiveTab {
@@ -35,6 +42,7 @@ impl ActiveTab {
         ActiveTab::Toolchains,
         ActiveTab::Storage,
         ActiveTab::Audit,
+        ActiveTab::Preferences,
     ];
 
     pub fn label(self) -> &'static str {
@@ -44,6 +52,7 @@ impl ActiveTab {
             Self::Toolchains => "Toolchains & Containers",
             Self::Storage => "Storage & tmpfs",
             Self::Audit => "Audit & Incidents",
+            Self::Preferences => "Preferences",
         }
     }
 }
@@ -199,6 +208,14 @@ pub struct UiState {
     pub incidents: Vec<IncidentSummary>,
     #[cfg(unix)]
     pub disk_report: Option<DiskScanReport>,
+    #[cfg(unix)]
+    pub storage_scanning: bool,
+    #[cfg(unix)]
+    pub storage_cleaning: bool,
+    #[cfg(unix)]
+    storage_scan_rx: Option<mpsc::Receiver<DiskScanReport>>,
+    #[cfg(unix)]
+    storage_clean_rx: Option<mpsc::Receiver<(usize, u64, DiskScanReport)>>,
     #[cfg_attr(not(unix), allow(dead_code))]
     pub clean_preview_lines: Vec<String>,
     #[cfg_attr(not(unix), allow(dead_code))]
@@ -207,6 +224,7 @@ pub struct UiState {
     pub toolchain_cards: Vec<ToolchainCardState>,
     pub action_banner: Option<String>,
     pub allowlist: ProtectedAllowlist,
+    pub prefs: UiPreferences,
 }
 
 impl Default for UiState {
@@ -224,12 +242,21 @@ impl Default for UiState {
             incidents: Vec::new(),
             #[cfg(unix)]
             disk_report: None,
+            #[cfg(unix)]
+            storage_scanning: false,
+            #[cfg(unix)]
+            storage_cleaning: false,
+            #[cfg(unix)]
+            storage_scan_rx: None,
+            #[cfg(unix)]
+            storage_clean_rx: None,
             clean_preview_lines: Vec::new(),
             clean_confirm_armed: false,
             audit_report: None,
             toolchain_cards: default_toolchain_cards(),
             action_banner: None,
             allowlist: ProtectedAllowlist::new(std::process::id()),
+            prefs: load_preferences(),
         }
     }
 }
@@ -281,15 +308,90 @@ impl UiState {
         }
     }
 
-    #[cfg_attr(not(unix), allow(dead_code))]
-    pub fn refresh_storage(&mut self) {
-        #[cfg(unix)]
-        {
-            let opts = DiskScanOptions::default();
-            self.disk_report = Some(scan_disk(&opts));
+    #[cfg(unix)]
+    pub fn start_storage_scan(&mut self, ctx: &egui::Context) {
+        if self.storage_scanning || self.storage_cleaning {
+            return;
         }
+        let (tx, rx) = mpsc::channel();
+        self.storage_scan_rx = Some(rx);
+        self.storage_scanning = true;
         self.clean_preview_lines.clear();
         self.clean_confirm_armed = false;
+        let ctx_clone = ctx.clone();
+        std::thread::spawn(move || {
+            let report = scan_disk(&DiskScanOptions::default());
+            let _ = tx.send(report);
+            ctx_clone.request_repaint();
+        });
+    }
+
+    #[cfg(unix)]
+    pub fn start_storage_clean(&mut self, ctx: &egui::Context) {
+        if self.storage_scanning || self.storage_cleaning {
+            return;
+        }
+        let paths: Vec<String> = self
+            .disk_report
+            .as_ref()
+            .map(|report| {
+                report
+                    .items
+                    .iter()
+                    .filter(|i| i.eligible_for_clean && i.open_fd_holders.is_empty())
+                    .map(|i| i.path.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let (tx, rx) = mpsc::channel();
+        self.storage_clean_rx = Some(rx);
+        self.storage_cleaning = true;
+        self.clean_confirm_armed = false;
+        let ctx_clone = ctx.clone();
+        std::thread::spawn(move || {
+            let opts = DiskScanOptions::default();
+            let roots = allowlist_roots_from_options(&opts);
+            let mut freed_bytes: u64 = 0;
+            let mut deleted_count: usize = 0;
+            for p in paths {
+                if let Ok(outcome) = safe_delete_path(Path::new(&p), &roots, &opts.proc_root, false)
+                {
+                    if outcome.deleted {
+                        freed_bytes += outcome.bytes;
+                        deleted_count += 1;
+                    }
+                }
+            }
+            let report = scan_disk(&opts);
+            let _ = tx.send((deleted_count, freed_bytes, report));
+            ctx_clone.request_repaint();
+        });
+    }
+
+    pub fn poll_background_tasks(&mut self) {
+        #[cfg(unix)]
+        {
+            if let Some(ref rx) = self.storage_scan_rx {
+                if let Ok(report) = rx.try_recv() {
+                    self.disk_report = Some(report);
+                    self.storage_scanning = false;
+                    self.storage_scan_rx = None;
+                }
+            }
+            if let Some(ref rx) = self.storage_clean_rx {
+                if let Ok((deleted_count, freed_bytes, report)) = rx.try_recv() {
+                    self.disk_report = Some(report);
+                    self.clean_preview_lines.clear();
+                    self.storage_cleaning = false;
+                    self.storage_clean_rx = None;
+                    self.action_banner = Some(format!(
+                        "Safe clean completed: removed {deleted_count} item(s), reclaimed {:.2} MiB",
+                        freed_bytes as f64 / (1024.0 * 1024.0)
+                    ));
+                }
+            }
+        }
     }
 
     pub fn refresh_audit(&mut self) {
@@ -427,7 +529,7 @@ mod tests {
 
     #[test]
     fn all_five_tabs_are_present() {
-        assert_eq!(ActiveTab::ALL.len(), 5);
+        assert_eq!(ActiveTab::ALL.len(), 6);
     }
 
     #[test]

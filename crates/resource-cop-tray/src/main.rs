@@ -203,12 +203,28 @@ impl Tray for ResourceCopTray {
         items.push(MenuItem::Standard(StandardItem {
             label: "Open Resource Cop UI".to_string(),
             activate: Box::new(|tray: &mut Self| {
-                match spawn_ui_detached(
+                match spawn_ui_detached_with_tab(
                     tray.cfg.ui_bin.as_deref(),
                     tray.cfg.socket_override.as_deref(),
+                    None,
                 ) {
                     Ok(path) => tray.set_note(format!("Launched UI ({})", path.display())),
                     Err(err) => tray.set_note(format!("UI launch failed: {err}")),
+                }
+            }),
+            ..Default::default()
+        }));
+
+        items.push(MenuItem::Standard(StandardItem {
+            label: "Preferences...".to_string(),
+            activate: Box::new(|tray: &mut Self| {
+                match spawn_ui_detached_with_tab(
+                    tray.cfg.ui_bin.as_deref(),
+                    tray.cfg.socket_override.as_deref(),
+                    Some("preferences"),
+                ) {
+                    Ok(path) => tray.set_note(format!("Launched Preferences ({})", path.display())),
+                    Err(err) => tray.set_note(format!("Preferences launch failed: {err}")),
                 }
             }),
             ..Default::default()
@@ -569,9 +585,10 @@ fn send_ipc_request<T: DeserializeOwned>(
     }
 }
 
-fn spawn_ui_detached(
+fn spawn_ui_detached_with_tab(
     ui_bin: Option<&Path>,
     socket_override: Option<&Path>,
+    tab: Option<&str>,
 ) -> Result<PathBuf, String> {
     let bin = if let Some(explicit) = ui_bin {
         explicit.to_path_buf()
@@ -589,6 +606,9 @@ fn spawn_ui_detached(
     let mut cmd = Command::new(&bin);
     if let Some(sock) = socket_override {
         cmd.arg("--socket").arg(sock);
+    }
+    if let Some(tab_name) = tab {
+        cmd.arg("--tab").arg(tab_name);
     }
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -638,6 +658,7 @@ mod macos_tray {
         let menu = Menu::new();
         let summary_item = MenuItem::new("Resource Cop — Daemon Offline", false, None);
         let open_ui_item = MenuItem::new("Open Resource Cop UI", true, None);
+        let prefs_item = MenuItem::new("Preferences...", true, None);
         let open_tmog_item = MenuItem::new("Open in TMOG", true, None);
         let clean_item = MenuItem::new("Clean Safe Caches (Dry-Run)", true, None);
         let quit_item = MenuItem::new("Quit", true, None);
@@ -660,6 +681,7 @@ mod macos_tray {
             &summary_item,
             &PredefinedMenuItem::separator(),
             &open_ui_item,
+            &prefs_item,
             &open_tmog_item,
             &PredefinedMenuItem::separator(),
             &profile_submenu,
@@ -720,6 +742,12 @@ mod macos_tray {
                 } else if event.id == open_ui_item.id() {
                     let _ =
                         spawn_ui_detached(cfg.ui_bin.as_deref(), cfg.socket_override.as_deref());
+                } else if event.id == prefs_item.id() {
+                    let _ = spawn_ui_detached_with_tab(
+                        cfg.ui_bin.as_deref(),
+                        cfg.socket_override.as_deref(),
+                        Some("preferences"),
+                    );
                 } else if event.id == open_tmog_item.id() {
                     let _ = launch_tmog(cfg.tmog_path.as_deref());
                 } else if event.id == clean_item.id() {

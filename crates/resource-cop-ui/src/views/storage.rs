@@ -1,13 +1,11 @@
 #![cfg_attr(not(unix), allow(unused_imports, unused_variables))]
 
 #[cfg(unix)]
-use std::path::Path;
+use std::time::Duration;
 
 use eframe::egui::{self, Color32, RichText};
 #[cfg(unix)]
-use rcop_linux::disk::{allowlist_roots_from_options, DiskScanItem, DiskScanOptions};
-#[cfg(unix)]
-use rcop_linux::hygiene::safe_delete_path;
+use rcop_linux::disk::DiskScanItem;
 
 use crate::model::UiState;
 
@@ -51,16 +49,27 @@ pub fn render(ui: &mut egui::Ui, _state: &mut UiState) {
 
 #[cfg(unix)]
 pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
+    let busy = state.storage_scanning || state.storage_cleaning;
+    if busy {
+        ui.ctx().request_repaint_after(Duration::from_millis(100));
+    }
+
     ui.horizontal(|ui| {
         ui.heading("Storage & tmpfs Hygiene");
         ui.separator();
-        if ui.button("Scan Now").clicked() {
-            state.refresh_storage();
+        if ui
+            .add_enabled(!busy, egui::Button::new("Scan Now"))
+            .clicked()
+        {
+            state.start_storage_scan(ui.ctx());
         }
-        if ui.button("Preview Safe Clean (--dry-run)").clicked() {
-            if state.disk_report.is_none() {
-                state.refresh_storage();
-            }
+        if ui
+            .add_enabled(
+                !busy && state.disk_report.is_some(),
+                egui::Button::new("Preview Safe Clean (--dry-run)"),
+            )
+            .clicked()
+        {
             if let Some(ref report) = state.disk_report {
                 state.clean_preview_lines = build_dry_run_preview(&report.items);
                 state.clean_confirm_armed = !state.clean_preview_lines.is_empty();
@@ -73,48 +82,35 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
 
         if ui
             .add_enabled(
-                state.clean_confirm_armed,
+                !busy && state.clean_confirm_armed,
                 egui::Button::new(
                     RichText::new("Confirm Safe Clean").color(Color32::from_rgb(245, 158, 11)),
                 ),
             )
             .clicked()
         {
-            let opts = DiskScanOptions::default();
-            let roots = allowlist_roots_from_options(&opts);
-            let mut freed_bytes: u64 = 0;
-            let mut deleted_count: usize = 0;
-            if let Some(ref report) = state.disk_report {
-                for item in report
-                    .items
-                    .iter()
-                    .filter(|i| i.eligible_for_clean && i.open_fd_holders.is_empty())
-                {
-                    if let Ok(outcome) =
-                        safe_delete_path(Path::new(&item.path), &roots, &opts.proc_root, false)
-                    {
-                        if outcome.deleted {
-                            freed_bytes += outcome.bytes;
-                            deleted_count += 1;
-                        }
-                    }
-                }
-            }
-            state.clean_confirm_armed = false;
-            state.refresh_storage();
-            state.action_banner = Some(format!(
-                "Safe clean completed: removed {deleted_count} item(s), reclaimed {:.2} MiB",
-                freed_bytes as f64 / MIB
-            ));
+            state.start_storage_clean(ui.ctx());
+        }
+
+        if state.storage_scanning {
+            ui.spinner();
+            ui.label("Scanning caches & open FDs...");
+        } else if state.storage_cleaning {
+            ui.spinner();
+            ui.label("Running safe clean...");
         }
     });
 
-    if state.disk_report.is_none() {
-        state.refresh_storage();
+    if state.disk_report.is_none() && !state.storage_scanning {
+        state.start_storage_scan(ui.ctx());
     }
 
     let Some(report) = state.disk_report.clone() else {
-        ui.label("Storage scan not available.");
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label("Scanning storage caches in background...");
+        });
         return;
     };
 

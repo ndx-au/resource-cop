@@ -1,5 +1,6 @@
 mod ipc_client;
 mod model;
+mod prefs;
 mod views;
 
 use std::path::PathBuf;
@@ -30,7 +31,7 @@ struct Args {
     #[arg(long)]
     tmog_path: Option<PathBuf>,
 
-    /// Optional initial tab (`overview`, `processes`, `toolchains`, `storage`, `audit`).
+    /// Optional initial tab (`overview`, `processes`, `toolchains`, `storage`, `audit`, `preferences`).
     #[arg(long)]
     tab: Option<String>,
 
@@ -45,21 +46,21 @@ struct ResourceCopApp {
     last_refresh: Instant,
     started_at: Instant,
     smoke_exit_after: Option<Duration>,
+    base_pixels_per_point: Option<f32>,
 }
 
 impl ResourceCopApp {
     fn new(args: &Args) -> Self {
-        let mut state = UiState {
-            socket_override: args.socket.clone(),
-            tmog_path: args.tmog_path.clone(),
-            ..Default::default()
-        };
+        let mut state = UiState::default();
+        state.socket_override = args.socket.clone();
+        state.tmog_path = args.tmog_path.clone();
         if let Some(ref tab) = args.tab {
             state.active_tab = match tab.to_ascii_lowercase().as_str() {
                 "processes" => ActiveTab::Processes,
                 "toolchains" => ActiveTab::Toolchains,
                 "storage" => ActiveTab::Storage,
                 "audit" => ActiveTab::Audit,
+                "preferences" | "prefs" => ActiveTab::Preferences,
                 _ => ActiveTab::Overview,
             };
         }
@@ -73,6 +74,7 @@ impl ResourceCopApp {
             last_refresh: Instant::now(),
             started_at: Instant::now(),
             smoke_exit_after: args.smoke_exit_ms.map(Duration::from_millis),
+            base_pixels_per_point: None,
         }
     }
 
@@ -96,6 +98,15 @@ impl ResourceCopApp {
 
 impl eframe::App for ResourceCopApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let base_ppp = *self
+            .base_pixels_per_point
+            .get_or_insert_with(|| ui.ctx().native_pixels_per_point().unwrap_or(1.0));
+        let desired_ppp = base_ppp * self.state.prefs.clamped_scale();
+        if (ui.ctx().pixels_per_point() - desired_ppp).abs() > 0.01 {
+            ui.ctx().set_pixels_per_point(desired_ppp);
+        }
+
+        self.state.poll_background_tasks();
         self.poll_if_due();
 
         if let Some(limit) = self.smoke_exit_after {
@@ -137,6 +148,7 @@ impl eframe::App for ResourceCopApp {
                 ActiveTab::Toolchains => views::toolchains::render(ui, &mut self.state),
                 ActiveTab::Storage => views::storage::render(ui, &mut self.state),
                 ActiveTab::Audit => views::audit::render(ui, &mut self.state),
+                ActiveTab::Preferences => views::preferences::render(ui, &mut self.state),
             });
         });
     }
@@ -146,8 +158,8 @@ fn main() -> ExitCode {
     let args = Args::parse();
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([960.0, 640.0])
-            .with_min_inner_size([720.0, 480.0]),
+            .with_inner_size([1120.0, 740.0])
+            .with_min_inner_size([760.0, 500.0]),
         ..Default::default()
     };
 
