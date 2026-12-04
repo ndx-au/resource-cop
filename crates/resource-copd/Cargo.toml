@@ -1,0 +1,17 @@
+[package]
+name = "resource-copd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+rcop-core = { path = "../rcop-core" }
+rcop-ipc = { path = "../rcop-ipc" }
+rcop-linux = { path = "../rcop-linux" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

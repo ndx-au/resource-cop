@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rcop-core",
+    "crates/rcop-ipc",
+    "crates/rcop-linux",
+    "crates/resource-copd",
+    "crates/rcop",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/ndx-au/resource-cop"
+rust-version = "1.82"
+
+[workspace.dependencies]
+clap = { version = "4", features = ["derive"] }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+toml = "0.8"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
