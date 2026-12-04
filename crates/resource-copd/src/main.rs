@@ -22,7 +22,8 @@ use rcop_ipc::{
     BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, FreezeThawRequest,
     FreezeThawResult, IncidentSummary, IncidentsRequest, IncidentsResult, IpcErrorCode,
     IpcResponse, LeaseAcquireRequest, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest,
-    LeaseSummary, MemoryGroupSummary, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
+    LeaseSummary, MemoryGroupSummary, PingResult, RpcMethod, SetProfileRequest, SetProfileResult,
+    StatusResult, IPC_SCHEMA_VERSION,
 };
 use rcop_linux::cgroup::{
     freeze_cgroup, restore_memory_high, set_memory_high, surgical_terminate_pid, thaw_cgroup,
@@ -365,7 +366,7 @@ fn main() -> ExitCode {
         }
     };
 
-    let config = match load_config(args.config.as_deref(), hardware) {
+    let mut config = match load_config(args.config.as_deref(), hardware) {
         Ok(cfg) => cfg,
         Err(err) => {
             eprintln!("error: configuration failed: {err}");
@@ -463,7 +464,7 @@ fn main() -> ExitCode {
         &listener,
         &socket_path,
         expected_uid,
-        &config,
+        &mut config,
         hardware,
         &backend,
         &mut state,
@@ -497,7 +498,7 @@ fn run_accept_loop(
     listener: &UnixListener,
     socket_path: &Path,
     expected_uid: u32,
-    config: &Config,
+    config: &mut Config,
     hardware: HostHardware,
     backend: &LinuxBackend,
     state: &mut DaemonState,
@@ -634,7 +635,7 @@ fn handle_client(
     stream: UnixStream,
     socket_path: &Path,
     expected_uid: u32,
-    config: &Config,
+    config: &mut Config,
     hardware: HostHardware,
     backend: &LinuxBackend,
     state: &mut DaemonState,
@@ -903,11 +904,70 @@ fn handle_client(
             );
             let _ = write_frame(&mut writer, &resp);
         }
+        RpcMethod::SetProfile => {
+            let Some(val) = req.params else {
+                let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                    req.id,
+                    IpcErrorCode::InvalidRequest,
+                    "missing set_profile params",
+                );
+                let _ = write_frame(&mut writer, &resp);
+                return;
+            };
+            let sp_req: SetProfileRequest = match serde_json::from_value(val) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                        req.id,
+                        IpcErrorCode::InvalidRequest,
+                        format!("invalid set_profile params: {err}"),
+                    );
+                    let _ = write_frame(&mut writer, &resp);
+                    return;
+                }
+            };
+            let previous_profile = config.profile;
+            match Config::from_profile(sp_req.profile, hardware) {
+                Ok(new_cfg) => {
+                    *config = new_cfg;
+                    let resp = IpcResponse::ok(
+                        req.id,
+                        SetProfileResult {
+                            schema_version: IPC_SCHEMA_VERSION,
+                            previous_profile,
+                            active_profile: config.profile,
+                        },
+                    );
+                    let _ = write_frame(&mut writer, &resp);
+                }
+                Err(err) => {
+                    let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                        req.id,
+                        IpcErrorCode::InternalError,
+                        format!("failed to apply profile: {err}"),
+                    );
+                    let _ = write_frame(&mut writer, &resp);
+                }
+            }
+        }
     }
 }
 
 fn handle_freeze_thaw(state: &mut DaemonState, target: &str, is_freeze: bool) -> FreezeThawResult {
     let action = if is_freeze { "freeze" } else { "thaw" }.to_string();
+    if !is_freeze && target.eq_ignore_ascii_case("all") {
+        state.thaw_all_scopes();
+        return FreezeThawResult {
+            schema_version: IPC_SCHEMA_VERSION,
+            ok: true,
+            action,
+            target: "all".to_string(),
+            resolved_cgroup: "all".to_string(),
+            frozen: false,
+            protected_rejected: false,
+            message: Some("all throttled/frozen scopes thawed".to_string()),
+        };
+    }
     let _ = state.scan_pool.scan_proc_root(Path::new("/proc"));
 
     let resolved = match resolve_target_cgroup(target, state) {

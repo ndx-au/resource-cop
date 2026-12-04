@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>NDX Resource Cop</vendor>
+  <vendor_url>https://github.com/ndx-au/resource-cop</vendor_url>
+  <icon_name>security-high</icon_name>
+
+  <action id="au.ndx.resource-cop.remediate-sysctl">
+    <description>Apply resource-cop sysctl tuning (/etc/sysctl.d/99-resource-cop.conf)</description>
+    <message>Authentication is required to update kernel vm.swappiness sysctl configuration.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/rcop</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="au.ndx.resource-cop.remediate-docker">
+    <description>Configure Docker cgroup parent slice (/etc/docker/daemon.json)</description>
+    <message>Authentication is required to configure Docker cgroup slice limits.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/rcop</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="au.ndx.resource-cop.remediate-systemd-slice">
+    <description>Install workstation-containers.slice (/etc/systemd/system/workstation-containers.slice)</description>
+    <message>Authentication is required to create or update the workstation-containers systemd slice.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/rcop</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="au.ndx.resource-cop.remediate-tmp-mount">
+    <description>Configure /tmp tmpfs size cap (/etc/systemd/system/tmp.mount.d/99-resource-cop.conf)</description>
+    <message>Authentication is required to configure the /tmp tmpfs size cap.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/rcop</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="au.ndx.resource-cop.audit-fix">
+    <description>Run scoped resource-cop system drift remediation (rcop audit --fix)</description>
+    <message>Authentication is required to apply resource-cop system drift remediations.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/rcop</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

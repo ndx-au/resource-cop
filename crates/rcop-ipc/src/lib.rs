@@ -77,6 +77,7 @@ pub enum RpcMethod {
     Freeze,
     Thaw,
     Incidents,
+    SetProfile,
 }
 
 /// Versioned JSON-RPC request envelope.
@@ -359,6 +360,20 @@ pub struct IncidentsResult {
     pub incidents: Vec<IncidentSummary>,
 }
 
+/// Request parameters for `set_profile`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetProfileRequest {
+    pub profile: ProfileName,
+}
+
+/// Payload returned by `set_profile` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetProfileResult {
+    pub schema_version: u32,
+    pub previous_profile: ProfileName,
+    pub active_profile: ProfileName,
+}
+
 /// Payload returned by `status` (schema v1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusResult {
@@ -445,6 +460,7 @@ pub fn decode_and_validate_request(
         Some("freeze") => RpcMethod::Freeze,
         Some("thaw") => RpcMethod::Thaw,
         Some("incidents") => RpcMethod::Incidents,
+        Some("set_profile") => RpcMethod::SetProfile,
         Some(other) => {
             return Err(IpcResponse::err(
                 id,

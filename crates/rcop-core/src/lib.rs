@@ -6,8 +6,10 @@ pub mod error;
 pub mod governor;
 pub mod hygiene;
 pub mod platform;
+pub mod polkit;
 pub mod processes;
 pub mod telemetry;
+pub mod tmog;
 
 pub use allowlist::{
     ProcessCandidate, ProtectedAllowlist, ProtectionError, DEFAULT_PROTECTED_COMMS,
@@ -37,6 +39,7 @@ pub use platform::{
     PlatformBackend, PlatformCapabilities, PressureSignalCapability, TmpfsCapability,
     TrayCapability,
 };
+pub use polkit::{build_pkexec_args, PolkitAction};
 pub use processes::{
     aggregate_processes, detect_mcp_lsp_name, is_idle_high_mem_process, is_orphan_process,
     normalize_process_signature, AggregatedProcessGroup, ProcessGroupBy, ProcessReport,
@@ -46,4 +49,8 @@ pub use processes::{
 pub use telemetry::{
     HardeningStatus, MemoryTelemetry, MlockStatus, OomScoreStatus, PsiMetric, PsiStall,
     PsiTelemetry, SwapTelemetry, TelemetrySnapshot, TmpfsTelemetry, ZramTelemetry,
+};
+pub use tmog::{
+    detect_tmog, detect_tmog_with_path_env, launch_tmog, launch_tmog_with_path_env,
+    TmogAvailability, TmogLaunchOutcome, TMOG_INSTALL_URL,
 };
