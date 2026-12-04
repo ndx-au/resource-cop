@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T02:10:55Z",
+  "reconciled_at_utc": "2026-12-04T02:13:02Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "2f255212039a70cafcc78e1a7aa04e2081223fcfd558d0038a5612c965949ee4",
   "phases": [
@@ -98,8 +98,8 @@
       "id": "P01",
       "milestone": "M0",
       "title": "Hardened Linux Watchdog Daemon, Telemetry & 4-Tier Governor",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P01-S07",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P01-S01",
@@ -199,10 +199,14 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/13",
           "title": "[P01-S07] P01 integrated gate verification (Gates 1-4) and phase exit review",
           "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04", "P01-S05", "P01-S06"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:02:40Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:12:59Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/07c1c7f39b821c332d74dadc98380ae264c6cc3d",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47249649404",
+            "https://github.com/ndx-au/resource-cop/issues/13#issuecomment-7398700932"
+          ],
           "blocking_links": [],
           "flags": []
         }
