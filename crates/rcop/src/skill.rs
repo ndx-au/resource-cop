@@ -61,8 +61,9 @@ fn resolve_destinations(
     }
 
     let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .ok_or_else(|| "HOME is not set; pass --dir <path> explicitly".to_string())?;
+        .ok_or_else(|| "HOME/USERPROFILE is not set; pass --dir <path> explicitly".to_string())?;
 
     let dirs = match selected {
         "agents" => vec![home.join(".agents/skills")],
@@ -106,12 +107,13 @@ mod tests {
 
     #[test]
     fn bundled_skill_has_required_frontmatter_and_clean_hygiene() {
-        assert!(BUNDLED_SKILL_MD.starts_with("---\nname: resource-cop\ndescription:"));
-        assert!(BUNDLED_SKILL_MD.contains("rcop budget"));
-        assert!(BUNDLED_SKILL_MD.contains("rcop lease"));
-        assert!(BUNDLED_SKILL_MD.contains("rcop run"));
-        assert!(!BUNDLED_SKILL_MD.contains("/home/"));
-        assert!(!BUNDLED_SKILL_MD.contains("bilbo"));
+        let normalized = BUNDLED_SKILL_MD.replace("\r\n", "\n");
+        assert!(normalized.starts_with("---\nname: resource-cop\ndescription:"));
+        assert!(normalized.contains("rcop budget"));
+        assert!(normalized.contains("rcop lease"));
+        assert!(normalized.contains("rcop run"));
+        assert!(!normalized.contains("/home/"));
+        assert!(!normalized.contains("bilbo"));
     }
 
     #[test]
