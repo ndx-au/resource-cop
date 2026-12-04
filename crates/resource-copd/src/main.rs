@@ -1064,8 +1064,16 @@ fn collect_incidents(incidents_dir: &Path, last: usize) -> Vec<IncidentSummary> 
         out.push(IncidentSummary {
             timestamp_unix_ms: val["timestamp_unix_ms"].as_u64().unwrap_or(0),
             level: val["level"].as_str().unwrap_or("unknown").to_string(),
-            trigger: val["trigger"].as_str().unwrap_or("").to_string(),
-            action: val["action"].as_str().unwrap_or("").to_string(),
+            trigger: val["trigger_signal"]
+                .as_str()
+                .or_else(|| val["trigger"].as_str())
+                .unwrap_or("")
+                .to_string(),
+            action: val["action_taken"]
+                .as_str()
+                .or_else(|| val["action"].as_str())
+                .unwrap_or("")
+                .to_string(),
             target: val["target"].as_str().unwrap_or("").to_string(),
             file: path
                 .file_name()

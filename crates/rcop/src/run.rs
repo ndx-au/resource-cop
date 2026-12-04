@@ -1,0 +1,538 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use clap::ValueEnum;
+use rcop_core::HostHardware;
+use rcop_ipc::{
+    LeaseAcquireRequest, LeaseAcquireResult, LeaseAcquireStatus, LeaseActionResult,
+    LeaseReleaseRequest, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
+};
+use serde::Serialize;
+
+use crate::{
+    parse_byte_size, print_cli_error, print_offline_error, resolve_socket, send_rpc,
+    send_rpc_with_params,
+};
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum RunProfile {
+    #[value(name = "rust-build")]
+    RustBuild,
+    #[value(name = "node-build")]
+    NodeBuild,
+    #[value(name = "docker-build")]
+    DockerBuild,
+    #[value(name = "test")]
+    Test,
+    #[value(name = "agent-worker")]
+    AgentWorker,
+}
+
+impl RunProfile {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::RustBuild => "rust-build",
+            Self::NodeBuild => "node-build",
+            Self::DockerBuild => "docker-build",
+            Self::Test => "test",
+            Self::AgentWorker => "agent-worker",
+        }
+    }
+
+    pub fn lease_slot(self) -> &'static str {
+        match self {
+            Self::RustBuild | Self::NodeBuild => "build",
+            Self::DockerBuild => "docker",
+            Self::Test => "heavy-test",
+            Self::AgentWorker => "agent",
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct RunReport {
+    pub schema_version: u32,
+    pub profile: String,
+    pub scope_name: String,
+    pub cgroup_path: Option<String>,
+    pub isolation_mode: String,
+    pub memory_high_bytes: u64,
+    pub memory_max_bytes: u64,
+    pub cpu_quota_percent: u32,
+    pub peak_rss_mib: u64,
+    pub memory_events_high: u64,
+    pub oom_killed: bool,
+    pub duration_ms: u64,
+    pub exit_code: i32,
+    pub injected_env: BTreeMap<String, String>,
+}
+
+pub struct RunArgs {
+    pub socket: Option<PathBuf>,
+    pub profile: RunProfile,
+    pub ram: Option<String>,
+    pub cpu: Option<String>,
+    pub wait_lease: bool,
+    pub report_json: bool,
+    pub cmd: Vec<String>,
+}
+
+pub fn execute_run(args: RunArgs) -> ExitCode {
+    if args.cmd.is_empty() {
+        return print_cli_error("no command specified after --", args.report_json);
+    }
+
+    let ram_override = match args.ram.as_deref().map(parse_byte_size).transpose() {
+        Ok(v) => v,
+        Err(msg) => return print_cli_error(&msg, args.report_json),
+    };
+    let cpu_override = match args.cpu.as_deref().map(parse_cpu_percent).transpose() {
+        Ok(v) => v,
+        Err(msg) => return print_cli_error(&msg, args.report_json),
+    };
+
+    let hw = detect_local_hardware();
+
+    let mut recommended_jobs = (hw.ram_gib() as usize / 3).clamp(1, hw.cpu_cores.max(1));
+    let mut default_mem_max_bytes = (hw.ram_bytes / 2).max(256 * 1024 * 1024);
+    let mut default_cpu_pct = (hw.cpu_cores as u32).saturating_mul(80).max(100);
+    let mut io_weight: u16 = 50;
+
+    // Query live daemon if available for profile-tuned limits, without requiring it unless --wait-lease.
+    let sock_opt = resolve_socket(args.socket.clone()).ok();
+    if let Some(ref sock) = sock_opt {
+        if let Ok(status) = send_rpc::<StatusResult>(sock, RpcMethod::Status) {
+            let cfg = rcop_core::Config::from_profile(status.active_profile, status.hardware)
+                .unwrap_or_else(|_| {
+                    rcop_core::Config::from_profile(rcop_core::ProfileName::Balanced, hw)
+                        .expect("balanced profile")
+                });
+            recommended_jobs = cfg.cargo.jobs.max(1);
+            default_mem_max_bytes = cfg.builds.memory_high_bytes.max(256 * 1024 * 1024);
+            default_cpu_pct =
+                ((hw.cpu_cores as u32) * (cfg.builds.cpu_quota_percent as u32)).max(100);
+            io_weight = cfg.builds.io_weight.clamp(1, 10000);
+        }
+    }
+
+    let memory_max_bytes = ram_override.unwrap_or(default_mem_max_bytes);
+    let memory_high_bytes = (memory_max_bytes * 90) / 100;
+    let cpu_quota_percent = cpu_override.unwrap_or(default_cpu_pct);
+
+    // Optional concurrency lease acquisition.
+    let mut held_lease: Option<(PathBuf, String)> = None;
+    if args.wait_lease {
+        let sock = match resolve_socket(args.socket) {
+            Ok(p) => p,
+            Err(msg) => return print_offline_error(&msg, args.report_json),
+        };
+        let req = LeaseAcquireRequest {
+            slot: args.profile.lease_slot().to_string(),
+            owner: format!("rcop-run-{}", args.profile.as_str()),
+            pid: std::process::id(),
+            ttl_s: 900,
+        };
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            match send_rpc_with_params::<LeaseAcquireRequest, LeaseAcquireResult>(
+                &sock,
+                RpcMethod::LeaseAcquire,
+                &req,
+            ) {
+                Ok(res) => match res.status {
+                    LeaseAcquireStatus::Granted => {
+                        if let Some(l) = res.lease {
+                            held_lease = Some((sock.clone(), l.id));
+                        }
+                        break;
+                    }
+                    LeaseAcquireStatus::DeniedSlotFull => {
+                        if Instant::now() >= deadline {
+                            return print_cli_error(
+                                "timed out waiting for concurrency lease",
+                                args.report_json,
+                            );
+                        }
+                        thread::sleep(Duration::from_millis(50));
+                    }
+                },
+                Err(msg) => return print_offline_error(&msg, args.report_json),
+            }
+        }
+    }
+
+    let injected_env = build_injected_env(args.profile, recommended_jobs, memory_max_bytes);
+
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let scope_name = format!("rcop-run-{}-{ts}.scope", std::process::id());
+
+    let started = Instant::now();
+    let outcome = run_in_transient_scope(
+        &scope_name,
+        memory_high_bytes,
+        memory_max_bytes,
+        cpu_quota_percent,
+        io_weight,
+        &injected_env,
+        &args.cmd,
+    );
+    let duration_ms = started.elapsed().as_millis() as u64;
+
+    // Always release acquired lease.
+    if let Some((sock, lease_id)) = held_lease {
+        let _ = send_rpc_with_params::<LeaseReleaseRequest, LeaseActionResult>(
+            &sock,
+            RpcMethod::LeaseRelease,
+            &LeaseReleaseRequest { id: lease_id },
+        );
+    }
+
+    let report = RunReport {
+        schema_version: IPC_SCHEMA_VERSION,
+        profile: args.profile.as_str().to_string(),
+        scope_name,
+        cgroup_path: outcome.cgroup_path,
+        isolation_mode: outcome.isolation_mode,
+        memory_high_bytes,
+        memory_max_bytes,
+        cpu_quota_percent,
+        peak_rss_mib: outcome.peak_bytes / (1024 * 1024),
+        memory_events_high: outcome.memory_events_high,
+        oom_killed: outcome.oom_killed,
+        duration_ms,
+        exit_code: outcome.exit_code,
+        injected_env,
+    };
+
+    if args.report_json {
+        eprintln!("{}", serde_json::to_string(&report).unwrap());
+    } else {
+        eprintln!(
+            "[rcop run] profile={} mode={} exit={} duration={}ms peak_rss={}MiB high_events={} oom_killed={}",
+            report.profile,
+            report.isolation_mode,
+            report.exit_code,
+            report.duration_ms,
+            report.peak_rss_mib,
+            report.memory_events_high,
+            report.oom_killed,
+        );
+    }
+
+    let code = u8::try_from(report.exit_code.clamp(0, 255)).unwrap_or(1);
+    ExitCode::from(code)
+}
+
+struct ScopeOutcome {
+    cgroup_path: Option<String>,
+    isolation_mode: String,
+    peak_bytes: u64,
+    memory_events_high: u64,
+    oom_killed: bool,
+    exit_code: i32,
+}
+
+fn run_in_transient_scope(
+    scope_name: &str,
+    memory_high_bytes: u64,
+    memory_max_bytes: u64,
+    cpu_quota_percent: u32,
+    io_weight: u16,
+    injected_env: &BTreeMap<String, String>,
+    cmd: &[String],
+) -> ScopeOutcome {
+    if systemd_user_scope_available() {
+        let mut command = Command::new("systemd-run");
+        command
+            .arg("--user")
+            .arg("--scope")
+            .arg("--quiet")
+            .arg(format!("--unit={scope_name}"))
+            .arg(format!("-pMemoryHigh={memory_high_bytes}"))
+            .arg(format!("-pMemoryMax={memory_max_bytes}"))
+            .arg("-pMemorySwapMax=0")
+            .arg(format!("-pCPUQuota={cpu_quota_percent}%"))
+            .arg(format!("-pIOWeight={io_weight}"))
+            .arg("-pOOMPolicy=kill")
+            .arg("--");
+        command.args(cmd);
+        for (k, v) in injected_env {
+            command.env(k, v);
+        }
+        command.stdin(Stdio::inherit());
+        command.stdout(Stdio::inherit());
+        command.stderr(Stdio::inherit());
+
+        if let Ok(mut child) = command.spawn() {
+            let mut cg_dir: Option<PathBuf> = None;
+            let mut peak_bytes: u64 = 0;
+            let mut high_events: u64 = 0;
+            let mut oom_kill_events: u64 = 0;
+
+            loop {
+                if cg_dir.is_none() {
+                    cg_dir = find_scope_cgroup_dir(scope_name, child.id());
+                }
+                if let Some(ref dir) = cg_dir {
+                    let (p, h, o) = sample_cgroup_telemetry(dir);
+                    peak_bytes = peak_bytes.max(p);
+                    high_events = high_events.max(h);
+                    oom_kill_events = oom_kill_events.max(o);
+                }
+
+                match child.try_wait() {
+                    Ok(Some(status)) => {
+                        if let Some(ref dir) = cg_dir {
+                            let (p, h, o) = sample_cgroup_telemetry(dir);
+                            peak_bytes = peak_bytes.max(p);
+                            high_events = high_events.max(h);
+                            oom_kill_events = oom_kill_events.max(o);
+                        }
+                        let exit_code = status_to_exit_code(status);
+                        // systemd-run --scope may exit 137 or 1 when OOMPolicy=kill terminates the scope.
+                        let oom_killed = oom_kill_events > 0
+                            || (exit_code == 137 && peak_bytes >= (memory_max_bytes * 80) / 100);
+                        return ScopeOutcome {
+                            cgroup_path: cg_dir.map(|d| d.display().to_string()),
+                            isolation_mode: "systemd-user-scope".to_string(),
+                            peak_bytes,
+                            memory_events_high: high_events,
+                            oom_killed,
+                            exit_code,
+                        };
+                    }
+                    Ok(None) => thread::sleep(Duration::from_millis(15)),
+                    Err(_) => break,
+                }
+            }
+        }
+    }
+
+    // Fallback when systemd --user is unavailable (e.g. minimal container CI).
+    let mut command = Command::new(&cmd[0]);
+    command.args(&cmd[1..]);
+    for (k, v) in injected_env {
+        command.env(k, v);
+    }
+    command.stdin(Stdio::inherit());
+    command.stdout(Stdio::inherit());
+    command.stderr(Stdio::inherit());
+
+    let mut child = match command.spawn() {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("error: failed to spawn '{}': {err}", cmd[0]);
+            return ScopeOutcome {
+                cgroup_path: None,
+                isolation_mode: "direct-fallback".to_string(),
+                peak_bytes: 0,
+                memory_events_high: 0,
+                oom_killed: false,
+                exit_code: 1,
+            };
+        }
+    };
+
+    let mut peak_bytes: u64 = 0;
+    loop {
+        if let Some(rss) = read_proc_rss_bytes(child.id()) {
+            peak_bytes = peak_bytes.max(rss);
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let exit_code = status_to_exit_code(status);
+                return ScopeOutcome {
+                    cgroup_path: None,
+                    isolation_mode: "direct-fallback".to_string(),
+                    peak_bytes,
+                    memory_events_high: 0,
+                    oom_killed: false,
+                    exit_code,
+                };
+            }
+            Ok(None) => thread::sleep(Duration::from_millis(15)),
+            Err(_) => {
+                return ScopeOutcome {
+                    cgroup_path: None,
+                    isolation_mode: "direct-fallback".to_string(),
+                    peak_bytes,
+                    memory_events_high: 0,
+                    oom_killed: false,
+                    exit_code: 1,
+                };
+            }
+        }
+    }
+}
+
+fn systemd_user_scope_available() -> bool {
+    Command::new("systemd-run")
+        .args(["--user", "--scope", "--quiet", "--", "true"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+fn find_scope_cgroup_dir(scope_name: &str, pid: u32) -> Option<PathBuf> {
+    if let Ok(cg) = fs::read_to_string(format!("/proc/{pid}/cgroup")) {
+        for line in cg.lines() {
+            if let Some((_, rel)) = line.rsplit_once("::") {
+                let trimmed = rel.trim();
+                if trimmed.contains(scope_name) {
+                    let candidate =
+                        Path::new("/sys/fs/cgroup").join(trimmed.trim_start_matches('/'));
+                    if candidate.is_dir() {
+                        return Some(candidate);
+                    }
+                }
+            }
+        }
+    }
+    let user_slice = Path::new("/sys/fs/cgroup/user.slice");
+    find_dir_named(user_slice, scope_name, 4)
+}
+
+fn find_dir_named(root: &Path, target: &str, depth: u8) -> Option<PathBuf> {
+    if depth == 0 {
+        return None;
+    }
+    let entries = fs::read_dir(root).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        if path.file_name().and_then(|n| n.to_str()) == Some(target) {
+            return Some(path);
+        }
+        if let Some(found) = find_dir_named(&path, target, depth - 1) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn sample_cgroup_telemetry(cg_dir: &Path) -> (u64, u64, u64) {
+    let peak = fs::read_to_string(cg_dir.join("memory.peak"))
+        .or_else(|_| fs::read_to_string(cg_dir.join("memory.current")))
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .unwrap_or(0);
+
+    let mut high = 0u64;
+    let mut oom_kill = 0u64;
+    if let Ok(events) = fs::read_to_string(cg_dir.join("memory.events")) {
+        for line in events.lines() {
+            let mut parts = line.split_whitespace();
+            let Some(k) = parts.next() else { continue };
+            let Some(v) = parts.next().and_then(|n| n.parse::<u64>().ok()) else {
+                continue;
+            };
+            match k {
+                "high" => high = v,
+                "oom_kill" => oom_kill = v,
+                _ => {}
+            }
+        }
+    }
+    (peak, high, oom_kill)
+}
+
+fn read_proc_rss_bytes(pid: u32) -> Option<u64> {
+    let raw = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    for line in raw.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            let kib = rest.split_whitespace().next()?.parse::<u64>().ok()?;
+            return Some(kib * 1024);
+        }
+    }
+    None
+}
+
+fn status_to_exit_code(status: std::process::ExitStatus) -> i32 {
+    use std::os::unix::process::ExitStatusExt;
+    if let Some(code) = status.code() {
+        code
+    } else if let Some(sig) = status.signal() {
+        128 + sig
+    } else {
+        1
+    }
+}
+
+fn build_injected_env(
+    profile: RunProfile,
+    recommended_jobs: usize,
+    memory_max_bytes: u64,
+) -> BTreeMap<String, String> {
+    let mut env = BTreeMap::new();
+    let mem_mib = (memory_max_bytes / (1024 * 1024)).max(64);
+    let mut insert_if_unset = |k: &str, v: String| {
+        if std::env::var_os(k).is_none() {
+            env.insert(k.to_string(), v);
+        }
+    };
+
+    match profile {
+        RunProfile::RustBuild => {
+            insert_if_unset("CARGO_BUILD_JOBS", recommended_jobs.to_string());
+            insert_if_unset("MAKEFLAGS", format!("-j{recommended_jobs}"));
+        }
+        RunProfile::NodeBuild => {
+            insert_if_unset("NODE_OPTIONS", format!("--max-old-space-size={mem_mib}"));
+        }
+        RunProfile::DockerBuild => {
+            insert_if_unset("GOMEMLIMIT", format!("{mem_mib}MiB"));
+        }
+        RunProfile::Test => {
+            insert_if_unset("RUST_TEST_THREADS", recommended_jobs.to_string());
+            insert_if_unset("CARGO_BUILD_JOBS", recommended_jobs.to_string());
+        }
+        RunProfile::AgentWorker => {
+            insert_if_unset("OMP_NUM_THREADS", "2".to_string());
+            insert_if_unset("GOMEMLIMIT", format!("{mem_mib}MiB"));
+        }
+    }
+    env
+}
+
+fn detect_local_hardware() -> HostHardware {
+    let cpu_cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let ram_bytes = fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|raw| {
+            raw.lines().find_map(|line| {
+                line.strip_prefix("MemTotal:")
+                    .and_then(|rest| rest.split_whitespace().next())
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .map(|kib| kib * 1024)
+            })
+        })
+        .unwrap_or(8 * 1024 * 1024 * 1024);
+    HostHardware {
+        ram_bytes,
+        cpu_cores,
+    }
+}
+
+fn parse_cpu_percent(raw: &str) -> Result<u32, String> {
+    let trimmed = raw.trim().trim_end_matches('%');
+    let val: u32 = trimmed
+        .parse()
+        .map_err(|_| format!("invalid cpu percentage '{raw}'"))?;
+    if val == 0 {
+        return Err("cpu percentage must be > 0".to_string());
+    }
+    Ok(val)
+}

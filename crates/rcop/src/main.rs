@@ -1,3 +1,5 @@
+mod run;
+
 use std::io::{BufReader, BufWriter};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -85,6 +87,27 @@ enum Commands {
         /// Output schema v1 JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// Execute a command inside an isolated transient cgroup v2 scope with profile limits.
+    Run {
+        /// Workload resource profile.
+        #[arg(long, value_enum)]
+        profile: run::RunProfile,
+        /// MemoryMax override (e.g. 4G, 64M).
+        #[arg(long, value_name = "SIZE")]
+        ram: Option<String>,
+        /// CPUQuota override (e.g. 200%, 400%).
+        #[arg(long, value_name = "PCT")]
+        cpu: Option<String>,
+        /// Acquire and hold the matching concurrency lease before running.
+        #[arg(long)]
+        wait_lease: bool,
+        /// Emit schema v1 JSON telemetry report to stderr.
+        #[arg(long)]
+        report_json: bool,
+        /// Command and arguments to execute.
+        #[arg(last = true, required = true)]
+        cmd: Vec<String>,
     },
     /// Print CLI and IPC schema version information.
     Version {
@@ -345,6 +368,22 @@ fn main() -> ExitCode {
             handle_freeze_thaw_command(cli.socket, target, false, json)
         }
         Commands::Incidents { last, json } => handle_incidents_command(cli.socket, last, json),
+        Commands::Run {
+            profile,
+            ram,
+            cpu,
+            wait_lease,
+            report_json,
+            cmd,
+        } => run::execute_run(run::RunArgs {
+            socket: cli.socket,
+            profile,
+            ram,
+            cpu,
+            wait_lease,
+            report_json,
+            cmd,
+        }),
     }
 }
 

@@ -99,12 +99,17 @@ fn status_and_budget_json_and_exit_codes_against_live_daemon() {
     let expected_code = match budget_json["decision"].as_str().unwrap() {
         "allow" => 0,
         "allow_constrained" => 2,
+        "deny" => 3,
         other => panic!("unexpected decision for 64M request: {other}"),
     };
     assert_eq!(budget_ok.status.code(), Some(expected_code));
     assert!(budget_json["headroom_ram_mib"].is_number());
     assert!(budget_json["headroom_disk_mib"].is_number());
-    assert!(budget_json["recommended_jobs"].as_u64().unwrap() >= 1);
+    if expected_code == 3 {
+        assert_eq!(budget_json["recommended_jobs"].as_u64().unwrap(), 0);
+    } else {
+        assert!(budget_json["recommended_jobs"].as_u64().unwrap() >= 1);
+    }
 
     let budget_deny = Command::new(env!("CARGO_BIN_EXE_rcop"))
         .arg("--socket")

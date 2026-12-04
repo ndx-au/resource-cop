@@ -28,6 +28,7 @@ fn spawn_daemon(runtime_dir: &Path, socket_path: &Path, incidents_dir: &Path) ->
             .arg(socket_path)
             .arg("--incidents-dir")
             .arg(incidents_dir)
+            .arg("--disable-governor")
             .env("XDG_RUNTIME_DIR", runtime_dir)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
