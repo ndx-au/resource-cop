@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T02:15:52Z",
+  "reconciled_at_utc": "2026-12-04T02:43:23Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "ee7b08a9d4b4c81e3877f776bb72b7711869b4826d79f7a46d7f7c1c0215ec19",
   "phases": [
@@ -33,7 +33,9 @@
           "issue_number": 3,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/3",
           "title": "[P00-S02] Hardware-proportional TOML config loader and built-in profiles",
-          "dependencies": ["P00-S01"],
+          "dependencies": [
+            "P00-S01"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T01:39:42Z",
@@ -48,7 +50,9 @@
           "issue_number": 4,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/4",
           "title": "[P00-S03] Versioned Unix Domain Socket JSON-RPC IPC and SO_PEERCRED auth",
-          "dependencies": ["P00-S01"],
+          "dependencies": [
+            "P00-S01"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T01:41:06Z",
@@ -63,7 +67,11 @@
           "issue_number": 5,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/5",
           "title": "[P00-S04] resource-copd User Mode daemon and rcop status --json / ping handshake",
-          "dependencies": ["P00-S01", "P00-S02", "P00-S03"],
+          "dependencies": [
+            "P00-S01",
+            "P00-S02",
+            "P00-S03"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T01:42:32Z",
@@ -79,7 +87,12 @@
           "issue_number": 6,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/6",
           "title": "[P00-S05] P00 integrated gate verification and phase exit review",
-          "dependencies": ["P00-S01", "P00-S02", "P00-S03", "P00-S04"],
+          "dependencies": [
+            "P00-S01",
+            "P00-S02",
+            "P00-S03",
+            "P00-S04"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T01:45:22Z",
@@ -121,7 +134,9 @@
           "issue_number": 9,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/9",
           "title": "[P01-S02] Fixed 512 KiB Black-Box ring buffer, incident snapshots, and systemd-oomd journal reader",
-          "dependencies": ["P01-S01"],
+          "dependencies": [
+            "P01-S01"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T01:55:59Z",
@@ -151,7 +166,9 @@
           "issue_number": 10,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/10",
           "title": "[P01-S04] Protected desktop allowlist and cgroup v2 enforcement primitives",
-          "dependencies": ["P01-S03"],
+          "dependencies": [
+            "P01-S03"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T01:57:13Z",
@@ -166,7 +183,12 @@
           "issue_number": 11,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/11",
           "title": "[P01-S05] L0-L3 graduated governor integration in resource-copd and live status IPC",
-          "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04"],
+          "dependencies": [
+            "P01-S01",
+            "P01-S02",
+            "P01-S03",
+            "P01-S04"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T02:10:55Z",
@@ -183,7 +205,9 @@
           "issue_number": 12,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/12",
           "title": "[P01-S06] Synthetic memory-pressure chaos harness and known-bad controls (Gates 2, 4a, 4b)",
-          "dependencies": ["P01-S05"],
+          "dependencies": [
+            "P01-S05"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T02:02:30Z",
@@ -198,7 +222,14 @@
           "issue_number": 13,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/13",
           "title": "[P01-S07] P01 integrated gate verification (Gates 1-4) and phase exit review",
-          "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04", "P01-S05", "P01-S06"],
+          "dependencies": [
+            "P01-S01",
+            "P01-S02",
+            "P01-S03",
+            "P01-S04",
+            "P01-S05",
+            "P01-S06"
+          ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T02:12:59Z",
@@ -217,8 +248,8 @@
       "id": "P02",
       "milestone": "M1",
       "title": "Agent-First CLI, Concurrency Leases, rcop run & Bundled Agent Skill",
-      "status": "composed",
-      "earliest_eligible_slice": "P02-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P02-S05",
       "slices": [
         {
           "id": "P02-S01",
@@ -226,10 +257,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/14",
           "title": "[P02-S01] rcop status, rcop budget --json admission control (0/2/3/1), and < 15 ms p99 benchmark (Gate 1)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:14:48Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:21:30Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/67cfbc602d3126b32453e90240b2c4bf709b3255"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -239,10 +272,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/15",
           "title": "[P02-S02] Daemon-backed rcop lease concurrency semaphores with PIDFD/SO_PEERCRED auto-reap (Gates 3, 5b)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:14:51Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:24:05Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/69bf622e90d0b14eefd75e3efa63095c137cf5f3"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -251,11 +286,15 @@
           "issue_number": 16,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/16",
           "title": "[P02-S03] rcop freeze/thaw and rcop incidents CLI & IPC commands",
-          "dependencies": ["P02-S01"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:15:06Z",
-          "evidence_links": [],
+          "dependencies": [
+            "P02-S01"
+          ],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:25:59Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/c57b67b5cfdf31d3cabfd699c7862c31c23072bb"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -264,11 +303,16 @@
           "issue_number": 17,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/17",
           "title": "[P02-S04] rcop run --profile transient cgroup v2 scope wrapper, env injection & telemetry (Gates 2, 5a)",
-          "dependencies": ["P02-S01", "P02-S02"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:15:09Z",
-          "evidence_links": [],
+          "dependencies": [
+            "P02-S01",
+            "P02-S02"
+          ],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:39:54Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/a74994daf6848f8f05bacab683e607f6bde7ee51"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -277,7 +321,10 @@
           "issue_number": 18,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/18",
           "title": "[P02-S05] rcop tui Ratatui emergency TTY UI (< 5 MiB RSS) (Gate 4)",
-          "dependencies": ["P02-S01", "P02-S03"],
+          "dependencies": [
+            "P02-S01",
+            "P02-S03"
+          ],
           "state": "OPEN",
           "state_reason": null,
           "updated_at_utc": "2026-12-04T02:15:22Z",
@@ -290,7 +337,13 @@
           "issue_number": 19,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/19",
           "title": "[P02-S06] Bundled product skill skills/resource-cop/SKILL.md and rcop skill install (Gate 4)",
-          "dependencies": ["P02-S01", "P02-S02", "P02-S03", "P02-S04", "P02-S05"],
+          "dependencies": [
+            "P02-S01",
+            "P02-S02",
+            "P02-S03",
+            "P02-S04",
+            "P02-S05"
+          ],
           "state": "OPEN",
           "state_reason": null,
           "updated_at_utc": "2026-12-04T02:15:25Z",
@@ -303,7 +356,14 @@
           "issue_number": 20,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/20",
           "title": "[P02-S07] P02 integrated gate verification (Gates 1-5) and phase exit review",
-          "dependencies": ["P02-S01", "P02-S02", "P02-S03", "P02-S04", "P02-S05", "P02-S06"],
+          "dependencies": [
+            "P02-S01",
+            "P02-S02",
+            "P02-S03",
+            "P02-S04",
+            "P02-S05",
+            "P02-S06"
+          ],
           "state": "OPEN",
           "state_reason": null,
           "updated_at_utc": "2026-12-04T02:15:35Z",
@@ -320,7 +380,9 @@
       "title": "Process Hygiene, Open-FD Safe Storage Sweeper & Core Drift Audit (Cargo + Docker)",
       "status": "uncomposed",
       "slices": [],
-      "flags": ["uncomposed_future_phase"]
+      "flags": [
+        "uncomposed_future_phase"
+      ]
     },
     {
       "id": "P04",
@@ -328,7 +390,9 @@
       "title": "Systray (ksni), On-Demand Native UI (egui) & TMOG Companion Bridge",
       "status": "uncomposed",
       "slices": [],
-      "flags": ["uncomposed_future_phase"]
+      "flags": [
+        "uncomposed_future_phase"
+      ]
     },
     {
       "id": "P05",
@@ -336,7 +400,9 @@
       "title": "Deep Multi-Language Toolchains, rcop mcp & Linux Packaging",
       "status": "uncomposed",
       "slices": [],
-      "flags": ["uncomposed_future_phase"]
+      "flags": [
+        "uncomposed_future_phase"
+      ]
     },
     {
       "id": "P06",
@@ -344,7 +410,9 @@
       "title": "macOS Backend & Menu Bar Experience (rcop-macos)",
       "status": "uncomposed",
       "slices": [],
-      "flags": ["uncomposed_future_phase"]
+      "flags": [
+        "uncomposed_future_phase"
+      ]
     },
     {
       "id": "P07",
@@ -352,7 +420,9 @@
       "title": "Windows 11 + WSL2 Backend & Tray (rcop-windows)",
       "status": "uncomposed",
       "slices": [],
-      "flags": ["uncomposed_future_phase"]
+      "flags": [
+        "uncomposed_future_phase"
+      ]
     }
   ]
 }
