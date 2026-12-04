@@ -497,6 +497,7 @@ pub fn render_shield_icon(level: Option<GovernorLevel>, pulse_phase: bool) -> Ic
     }
 }
 
+#[cfg_attr(not(unix), allow(dead_code))]
 fn resolve_socket_candidates(override_path: Option<&Path>) -> Vec<PathBuf> {
     if let Some(p) = override_path {
         return vec![p.to_path_buf()];
