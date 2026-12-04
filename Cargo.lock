@@ -238,7 +238,6 @@ dependencies = [
  "clap",
  "rcop-core",
  "rcop-ipc",
- "rcop-linux",
  "serde",
  "serde_json",
  "tempfile",
