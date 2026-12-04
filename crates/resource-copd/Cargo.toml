@@ -12,6 +12,9 @@ rcop-ipc = { path = "../rcop-ipc" }
 rcop-linux = { path = "../rcop-linux" }
 serde_json.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+rcop-macos = { path = "../rcop-macos" }
+
 [dev-dependencies]
 tempfile.workspace = true
 

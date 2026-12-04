@@ -444,6 +444,7 @@ full avg10=3.10 avg60=1.05 avg300=0.20 total=123456789
         assert_eq!(cpu_stall.some.total_us, 55555);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn live_host_telemetry_and_tmpfs_statvfs_smoke() {
         let mut tracker = SwapRateTracker::new(0);

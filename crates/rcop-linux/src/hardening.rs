@@ -343,6 +343,7 @@ mod tests {
         assert_eq!(fs::read_to_string(&adj_file).unwrap().trim(), "-1000");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn live_proc_scan_succeeds_with_fixed_capacity() {
         let mut pool = ProcScanPool::with_capacity(2048);

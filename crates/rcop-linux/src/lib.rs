@@ -7,6 +7,7 @@ pub mod ipc;
 pub mod oomd;
 pub mod pidfd;
 pub mod processes;
+#[cfg(target_os = "linux")]
 pub mod psi;
 pub mod telemetry;
 
@@ -140,6 +141,7 @@ mod tests {
         assert_eq!(bytes, 32_645_120 * 1024);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn host_hardware_succeeds_on_linux() {
         let backend = LinuxBackend::new();

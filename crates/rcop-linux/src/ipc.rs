@@ -27,32 +27,46 @@ pub fn current_uid() -> u32 {
     unsafe { libc::geteuid() }
 }
 
-/// Extracts `SO_PEERCRED` credentials from a connected Linux Unix domain socket.
+/// Extracts `SO_PEERCRED` (Linux) or `getpeereid` (BSD/macOS) credentials from a connected Unix socket.
 pub fn extract_peer_credentials(stream: &UnixStream) -> Result<PeerCredentials, std::io::Error> {
-    let mut ucred = libc::ucred {
-        pid: 0,
-        uid: 0,
-        gid: 0,
-    };
-    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    // SAFETY: `ucred` is properly initialized and `len` is set to its exact byte size.
-    let rc = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&mut ucred as *mut libc::ucred).cast::<libc::c_void>(),
-            &mut len,
-        )
-    };
-    if rc != 0 {
-        return Err(std::io::Error::last_os_error());
+    #[cfg(target_os = "linux")]
+    {
+        let mut ucred = libc::ucred {
+            pid: 0,
+            uid: 0,
+            gid: 0,
+        };
+        let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+        // SAFETY: `ucred` is properly initialized and `len` is set to its exact byte size.
+        let rc = unsafe {
+            libc::getsockopt(
+                stream.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_PEERCRED,
+                (&mut ucred as *mut libc::ucred).cast::<libc::c_void>(),
+                &mut len,
+            )
+        };
+        if rc != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(PeerCredentials {
+            uid: ucred.uid,
+            gid: ucred.gid,
+            pid: ucred.pid,
+        })
     }
-    Ok(PeerCredentials {
-        uid: ucred.uid,
-        gid: ucred.gid,
-        pid: ucred.pid,
-    })
+    #[cfg(not(target_os = "linux"))]
+    {
+        let mut uid: libc::uid_t = 0;
+        let mut gid: libc::gid_t = 0;
+        // SAFETY: `getpeereid` writes peer effective UID/GID for a connected Unix domain socket.
+        let rc = unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) };
+        if rc != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(PeerCredentials { uid, gid, pid: 0 })
+    }
 }
 
 /// Authorizes a peer based on its `SO_PEERCRED` UID.

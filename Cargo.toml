@@ -4,6 +4,7 @@ members = [
     "crates/rcop-core",
     "crates/rcop-ipc",
     "crates/rcop-linux",
+    "crates/rcop-macos",
     "crates/resource-copd",
     "crates/rcop",
     "crates/resource-cop-tray",

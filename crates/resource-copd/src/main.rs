@@ -32,11 +32,15 @@ use rcop_linux::hardening::{apply_mlockall, apply_oom_score_adj, ProcScanPool};
 use rcop_linux::ipc::{
     authorize_peer, bind_secure_unix_listener, current_uid, extract_peer_credentials,
 };
+#[cfg(target_os = "linux")]
 use rcop_linux::psi::{PsiMonitor, DEFAULT_IO_PSI_TRIGGER, DEFAULT_MEMORY_PSI_TRIGGER};
-use rcop_linux::telemetry::{
-    collect_telemetry_from_proc_root, read_tmpfs_statvfs, SwapRateTracker,
-};
+#[cfg(target_os = "linux")]
+use rcop_linux::telemetry::collect_telemetry_from_proc_root;
+use rcop_linux::telemetry::{read_tmpfs_statvfs, SwapRateTracker};
+#[cfg(not(target_os = "macos"))]
 use rcop_linux::LinuxBackend;
+#[cfg(target_os = "macos")]
+use rcop_macos::MacOsBackend;
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
 static SIGNAL_WAKE_WRITE_FD: AtomicI32 = AtomicI32::new(-1);
@@ -150,17 +154,27 @@ const IDLE_PROC_HYGIENE_INTERVAL: Duration = Duration::from_secs(60);
 
 impl DaemonState {
     fn sample_and_evaluate(&mut self, now: Instant, force_proc_scan: bool) {
-        let cg_psi = self
-            .watch_cgroup
-            .as_ref()
-            .map(|p| p.join("memory.pressure"));
-
-        let Ok(snap) = collect_telemetry_from_proc_root(
-            &self.proc_root,
-            Some(&mut self.swap_tracker),
-            cg_psi.as_deref(),
-        ) else {
-            return;
+        #[cfg(target_os = "linux")]
+        let snap = {
+            let cg_psi = self
+                .watch_cgroup
+                .as_ref()
+                .map(|p| p.join("memory.pressure"));
+            let Ok(snap) = collect_telemetry_from_proc_root(
+                &self.proc_root,
+                Some(&mut self.swap_tracker),
+                cg_psi.as_deref(),
+            ) else {
+                return;
+            };
+            snap
+        };
+        #[cfg(target_os = "macos")]
+        let snap = {
+            let Ok(snap) = rcop_macos::telemetry::live::collect_macos_telemetry() else {
+                return;
+            };
+            snap
         };
 
         let action = self.governor.evaluate(&snap, now);
@@ -356,7 +370,10 @@ fn default_incidents_dir() -> PathBuf {
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    #[cfg(not(target_os = "macos"))]
     let backend = LinuxBackend::new();
+    #[cfg(target_os = "macos")]
+    let backend = MacOsBackend::new();
 
     let hardware = match backend.host_hardware() {
         Ok(hw) => hw,
@@ -426,10 +443,12 @@ fn main() -> ExitCode {
         thresholds.l2_psi_some_avg10 = l2_psi;
     }
 
+    #[cfg(target_os = "linux")]
     let cg_pressure = args
         .watch_cgroup
         .as_ref()
         .map(|p| p.join("memory.pressure"));
+    #[cfg(target_os = "linux")]
     let mut psi_monitor = PsiMonitor::new(
         DEFAULT_MEMORY_PSI_TRIGGER,
         Some(DEFAULT_IO_PSI_TRIGGER),
@@ -468,6 +487,7 @@ fn main() -> ExitCode {
         hardware,
         &backend,
         &mut state,
+        #[cfg(target_os = "linux")]
         psi_monitor.as_mut(),
         signal_wake_read_fd,
     );
@@ -500,9 +520,9 @@ fn run_accept_loop(
     expected_uid: u32,
     config: &mut Config,
     hardware: HostHardware,
-    backend: &LinuxBackend,
+    backend: &dyn PlatformBackend,
     state: &mut DaemonState,
-    mut psi_monitor: Option<&mut PsiMonitor>,
+    #[cfg(target_os = "linux")] mut psi_monitor: Option<&mut PsiMonitor>,
     signal_wake_read_fd: Option<RawFd>,
 ) {
     let mut last_sample = Instant::now();
@@ -532,6 +552,7 @@ fn run_accept_loop(
             idx
         });
 
+        #[cfg(target_os = "linux")]
         let psi_idx = psi_monitor
             .as_ref()
             .filter(|m| m.watched_count() > 0)
@@ -587,6 +608,7 @@ fn run_accept_loop(
             state.leases.reap_dead_and_expired(Instant::now());
         }
 
+        #[cfg(target_os = "linux")]
         if let Some(idx) = psi_idx {
             if pollfds[idx].revents & libc::POLLIN != 0 {
                 if let Some(ref mut monitor) = psi_monitor {
@@ -637,7 +659,7 @@ fn handle_client(
     expected_uid: u32,
     config: &mut Config,
     hardware: HostHardware,
-    backend: &LinuxBackend,
+    backend: &dyn PlatformBackend,
     state: &mut DaemonState,
 ) {
     let creds = match extract_peer_credentials(&stream) {

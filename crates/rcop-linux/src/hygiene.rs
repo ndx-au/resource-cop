@@ -192,6 +192,7 @@ mod tests {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn gate_4a_open_fd_held_by_child_blocks_deletion_and_reports_pid() {
         let sandbox = tempfile::tempdir().unwrap();
