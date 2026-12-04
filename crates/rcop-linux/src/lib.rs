@@ -2,6 +2,7 @@ pub mod cgroup;
 pub mod hardening;
 pub mod ipc;
 pub mod oomd;
+pub mod pidfd;
 pub mod psi;
 pub mod telemetry;
 

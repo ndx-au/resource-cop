@@ -1,3 +1,5 @@
+mod leases;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::{BufReader, BufWriter};
@@ -18,7 +20,8 @@ use rcop_core::{
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
     BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, IpcErrorCode, IpcResponse,
-    LeaseSummary, MemoryGroupSummary, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
+    LeaseAcquireRequest, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest, LeaseSummary,
+    MemoryGroupSummary, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
 };
 use rcop_linux::cgroup::{
     freeze_cgroup, restore_memory_high, set_memory_high, surgical_terminate_pid, thaw_cgroup,
@@ -127,6 +130,7 @@ struct DaemonState {
     incidents_dir: PathBuf,
     watch_cgroup: Option<PathBuf>,
     throttled_scopes: Vec<ThrottledScope>,
+    leases: leases::LeaseManager,
     incidents_recorded: u64,
     last_proc_scan: Instant,
 }
@@ -432,6 +436,7 @@ fn main() -> ExitCode {
         incidents_dir: args.incidents_dir.unwrap_or_else(default_incidents_dir),
         watch_cgroup: args.watch_cgroup,
         throttled_scopes: Vec::new(),
+        leases: leases::LeaseManager::new(),
         incidents_recorded: 0,
         last_proc_scan: Instant::now(),
     };
@@ -492,29 +497,22 @@ fn run_accept_loop(
     };
 
     while !SHUTDOWN.load(Ordering::SeqCst) {
-        let mut pollfds = [libc::pollfd {
-            fd: -1,
-            events: 0,
-            revents: 0,
-        }; 3];
-        let mut nfds: usize = 0;
+        let mut pollfds: Vec<libc::pollfd> = Vec::with_capacity(8);
 
-        let listener_idx = nfds;
-        pollfds[nfds] = libc::pollfd {
+        let listener_idx = pollfds.len();
+        pollfds.push(libc::pollfd {
             fd: listener.as_raw_fd(),
             events: libc::POLLIN,
             revents: 0,
-        };
-        nfds += 1;
+        });
 
         let wake_idx = signal_wake_read_fd.map(|fd| {
-            let idx = nfds;
-            pollfds[nfds] = libc::pollfd {
+            let idx = pollfds.len();
+            pollfds.push(libc::pollfd {
                 fd,
                 events: libc::POLLIN,
                 revents: 0,
-            };
-            nfds += 1;
+            });
             idx
         });
 
@@ -522,22 +520,40 @@ fn run_accept_loop(
             .as_ref()
             .filter(|m| m.watched_count() > 0)
             .map(|m| {
-                let idx = nfds;
-                pollfds[nfds] = libc::pollfd {
+                let idx = pollfds.len();
+                pollfds.push(libc::pollfd {
                     fd: m.epoll_raw_fd(),
                     events: libc::POLLIN,
                     revents: 0,
-                };
-                nfds += 1;
+                });
                 idx
             });
 
+        let pidfd_start = pollfds.len();
+        let pidfds = state.leases.active_pidfds();
+        for fd in &pidfds {
+            pollfds.push(libc::pollfd {
+                fd: *fd,
+                events: libc::POLLIN,
+                revents: 0,
+            });
+        }
+
         let elapsed = Instant::now().duration_since(last_sample);
-        let remaining = sample_interval.saturating_sub(elapsed);
+        let mut remaining = sample_interval.saturating_sub(elapsed);
+        if !pidfds.is_empty() {
+            remaining = remaining.min(Duration::from_millis(500));
+        }
         let timeout_ms = (remaining.as_millis().clamp(1, i32::MAX as u128)) as libc::c_int;
 
-        // SAFETY: `pollfds` points to `nfds` valid `pollfd` structs (`nfds <= 3`).
-        let ready = unsafe { libc::poll(pollfds.as_mut_ptr(), nfds as libc::nfds_t, timeout_ms) };
+        // SAFETY: `pollfds` points to `pollfds.len()` valid `pollfd` structs.
+        let ready = unsafe {
+            libc::poll(
+                pollfds.as_mut_ptr(),
+                pollfds.len() as libc::nfds_t,
+                timeout_ms,
+            )
+        };
 
         if SHUTDOWN.load(Ordering::SeqCst) {
             break;
@@ -546,6 +562,13 @@ fn run_accept_loop(
             if pollfds[idx].revents & libc::POLLIN != 0 {
                 break;
             }
+        }
+
+        let pidfd_triggered = pollfds[pidfd_start..]
+            .iter()
+            .any(|p| p.revents & (libc::POLLIN | libc::POLLERR | libc::POLLHUP) != 0);
+        if pidfd_triggered || !pidfds.is_empty() {
+            state.leases.reap_dead_and_expired(Instant::now());
         }
 
         if let Some(idx) = psi_idx {
@@ -599,7 +622,7 @@ fn handle_client(
     config: &Config,
     hardware: HostHardware,
     backend: &LinuxBackend,
-    state: &DaemonState,
+    state: &mut DaemonState,
 ) {
     let creds = match extract_peer_credentials(&stream) {
         Ok(c) => c,
@@ -651,6 +674,8 @@ fn handle_client(
             let _ = write_frame(&mut writer, &resp);
         }
         RpcMethod::Status => {
+            let now = Instant::now();
+            let active_leases = state.leases.summaries(now);
             let active_throttled_scopes = state.throttled_scopes.len();
             let frozen_scopes: Vec<String> = state
                 .throttled_scopes
@@ -675,7 +700,7 @@ fn handle_client(
                     hardening: Some(state.hardening.clone()),
                     active_throttled_scopes,
                     active_frozen_scopes,
-                    active_leases: Vec::new(),
+                    active_leases,
                     frozen_scopes,
                     top_memory_groups: state.latest_top_groups.clone(),
                     incidents_recorded: state.incidents_recorded,
@@ -699,15 +724,119 @@ fn handle_client(
                 },
                 None => BudgetRequest::default(),
             };
+            let active_leases = state.leases.summaries(Instant::now());
             let result = evaluate_budget(
                 &budget_req,
                 config,
                 state.governor.level(),
                 state.latest_telemetry.as_ref(),
                 state.latest_root_fs.as_ref(),
-                &[],
+                &active_leases,
             );
             let resp = IpcResponse::ok(req.id, result);
+            let _ = write_frame(&mut writer, &resp);
+        }
+        RpcMethod::LeaseAcquire => {
+            let Some(val) = req.params else {
+                let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                    req.id,
+                    IpcErrorCode::InvalidRequest,
+                    "missing lease_acquire params",
+                );
+                let _ = write_frame(&mut writer, &resp);
+                return;
+            };
+            let lease_req: LeaseAcquireRequest = match serde_json::from_value(val) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                        req.id,
+                        IpcErrorCode::InvalidRequest,
+                        format!("invalid lease_acquire params: {err}"),
+                    );
+                    let _ = write_frame(&mut writer, &resp);
+                    return;
+                }
+            };
+            let holder_pid = if lease_req.pid == 0 {
+                creds.pid.max(0) as u32
+            } else {
+                lease_req.pid
+            };
+            let res = state.leases.acquire(
+                &lease_req.slot,
+                &lease_req.owner,
+                holder_pid,
+                lease_req.ttl_s,
+                config,
+                Instant::now(),
+            );
+            let resp = IpcResponse::ok(req.id, res);
+            let _ = write_frame(&mut writer, &resp);
+        }
+        RpcMethod::LeaseRenew => {
+            let Some(val) = req.params else {
+                let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                    req.id,
+                    IpcErrorCode::InvalidRequest,
+                    "missing lease_renew params",
+                );
+                let _ = write_frame(&mut writer, &resp);
+                return;
+            };
+            let renew_req: LeaseRenewRequest = match serde_json::from_value(val) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                        req.id,
+                        IpcErrorCode::InvalidRequest,
+                        format!("invalid lease_renew params: {err}"),
+                    );
+                    let _ = write_frame(&mut writer, &resp);
+                    return;
+                }
+            };
+            let res = state
+                .leases
+                .renew(&renew_req.id, renew_req.ttl_s, Instant::now());
+            let resp = IpcResponse::ok(req.id, res);
+            let _ = write_frame(&mut writer, &resp);
+        }
+        RpcMethod::LeaseRelease => {
+            let Some(val) = req.params else {
+                let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                    req.id,
+                    IpcErrorCode::InvalidRequest,
+                    "missing lease_release params",
+                );
+                let _ = write_frame(&mut writer, &resp);
+                return;
+            };
+            let rel_req: LeaseReleaseRequest = match serde_json::from_value(val) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                        req.id,
+                        IpcErrorCode::InvalidRequest,
+                        format!("invalid lease_release params: {err}"),
+                    );
+                    let _ = write_frame(&mut writer, &resp);
+                    return;
+                }
+            };
+            let res = state.leases.release(&rel_req.id, Instant::now());
+            let resp = IpcResponse::ok(req.id, res);
+            let _ = write_frame(&mut writer, &resp);
+        }
+        RpcMethod::LeaseList => {
+            let leases = state.leases.summaries(Instant::now());
+            let resp = IpcResponse::ok(
+                req.id,
+                LeaseListResult {
+                    schema_version: IPC_SCHEMA_VERSION,
+                    leases,
+                },
+            );
             let _ = write_frame(&mut writer, &resp);
         }
     }

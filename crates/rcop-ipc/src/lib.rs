@@ -70,6 +70,10 @@ pub enum RpcMethod {
     Ping,
     Status,
     Budget,
+    LeaseAcquire,
+    LeaseRenew,
+    LeaseRelease,
+    LeaseList,
 }
 
 /// Versioned JSON-RPC request envelope.
@@ -249,6 +253,65 @@ pub struct BudgetResult {
     pub reasons: Vec<String>,
 }
 
+/// Request parameters for `lease_acquire`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeaseAcquireRequest {
+    pub slot: String,
+    pub owner: String,
+    pub pid: u32,
+    pub ttl_s: u64,
+}
+
+/// Outcome status for `lease_acquire`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeaseAcquireStatus {
+    Granted,
+    DeniedSlotFull,
+}
+
+/// Payload returned by `lease_acquire` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeaseAcquireResult {
+    pub schema_version: u32,
+    pub status: LeaseAcquireStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lease: Option<LeaseSummary>,
+    pub active_in_slot: usize,
+    pub capacity: usize,
+}
+
+/// Request parameters for `lease_renew`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeaseRenewRequest {
+    pub id: String,
+    pub ttl_s: u64,
+}
+
+/// Request parameters for `lease_release`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeaseReleaseRequest {
+    pub id: String,
+}
+
+/// Payload returned by `lease_renew` and `lease_release` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeaseActionResult {
+    pub schema_version: u32,
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lease: Option<LeaseSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+/// Payload returned by `lease_list` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeaseListResult {
+    pub schema_version: u32,
+    pub leases: Vec<LeaseSummary>,
+}
+
 /// Payload returned by `status` (schema v1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusResult {
@@ -328,6 +391,10 @@ pub fn decode_and_validate_request(
         Some("ping") => RpcMethod::Ping,
         Some("status") => RpcMethod::Status,
         Some("budget") => RpcMethod::Budget,
+        Some("lease_acquire") => RpcMethod::LeaseAcquire,
+        Some("lease_renew") => RpcMethod::LeaseRenew,
+        Some("lease_release") => RpcMethod::LeaseRelease,
+        Some("lease_list") => RpcMethod::LeaseList,
         Some(other) => {
             return Err(IpcResponse::err(
                 id,

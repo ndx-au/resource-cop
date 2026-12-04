@@ -3,10 +3,14 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use std::time::{Duration, Instant};
+
 use clap::{Parser, Subcommand, ValueEnum};
 use rcop_ipc::{
     read_frame_line, resolve_client_socket_path, write_frame, BudgetKind, BudgetRequest,
-    BudgetResult, IpcRequest, IpcResponse, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
+    BudgetResult, IpcRequest, IpcResponse, LeaseAcquireRequest, LeaseAcquireResult,
+    LeaseAcquireStatus, LeaseActionResult, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest,
+    PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -51,9 +55,72 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Manage daemon-backed concurrency leases (acquire, renew, release, list).
+    Lease {
+        #[command(subcommand)]
+        action: LeaseCommands,
+    },
     /// Print CLI and IPC schema version information.
     Version {
         /// Output structured JSON.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum LeaseCommands {
+    /// Acquire a concurrency lease for a named slot (e.g. build, docker, heavy-test).
+    Acquire {
+        /// Slot name.
+        #[arg(long, default_value = "build")]
+        slot: String,
+        /// Lease time-to-live (e.g. 15m, 60s, 1h).
+        #[arg(long, default_value = "15m")]
+        ttl: String,
+        /// Human-readable owner label.
+        #[arg(long, default_value = "rcop-caller")]
+        owner: String,
+        /// Holder PID monitored for auto-reap (defaults to parent PID).
+        #[arg(long)]
+        pid: Option<u32>,
+        /// Poll until the lease is granted or --wait-timeout expires.
+        #[arg(long)]
+        wait: bool,
+        /// Maximum time to wait when --wait is passed (e.g. 30s, 2m).
+        #[arg(long, default_value = "30s")]
+        wait_timeout: String,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Renew an existing lease's TTL.
+    Renew {
+        /// Lease ID to renew.
+        #[arg(long)]
+        id: String,
+        /// New TTL (e.g. 15m, 60s).
+        #[arg(long, default_value = "15m")]
+        ttl: String,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Release an active lease immediately.
+    Release {
+        /// Lease ID to release.
+        #[arg(long)]
+        id: String,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List active leases.
+    List {
+        /// Optional slot filter.
+        #[arg(long)]
+        slot: Option<String>,
+        /// Output schema v1 JSON.
         #[arg(long)]
         json: bool,
     },
@@ -244,7 +311,210 @@ fn main() -> ExitCode {
                 Err(msg) => print_offline_error(&msg, json),
             }
         }
+        Commands::Lease { action } => handle_lease_command(cli.socket, action),
     }
+}
+
+fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands) -> ExitCode {
+    match action {
+        LeaseCommands::Acquire {
+            slot,
+            ttl,
+            owner,
+            pid,
+            wait,
+            wait_timeout,
+            json,
+        } => {
+            let ttl_s = match parse_duration_secs(&ttl) {
+                Ok(s) => s,
+                Err(msg) => return print_cli_error(&msg, json),
+            };
+            let wait_secs = match parse_duration_secs(&wait_timeout) {
+                Ok(s) => s,
+                Err(msg) => return print_cli_error(&msg, json),
+            };
+            let sock = match resolve_socket(socket_override) {
+                Ok(p) => p,
+                Err(msg) => return print_offline_error(&msg, json),
+            };
+            let holder_pid = pid.unwrap_or_else(std::os::unix::process::parent_id);
+            let req = LeaseAcquireRequest {
+                slot,
+                owner,
+                pid: holder_pid,
+                ttl_s,
+            };
+            let deadline = Instant::now() + Duration::from_secs(wait_secs);
+            loop {
+                match send_rpc_with_params::<LeaseAcquireRequest, LeaseAcquireResult>(
+                    &sock,
+                    RpcMethod::LeaseAcquire,
+                    &req,
+                ) {
+                    Ok(res) => match res.status {
+                        LeaseAcquireStatus::Granted => {
+                            if json {
+                                println!("{}", serde_json::to_string(&res).unwrap());
+                            } else if let Some(ref l) = res.lease {
+                                println!(
+                                    "granted lease {} (slot={}, owner={}, pid={}, ttl={}s)",
+                                    l.id, l.slot, l.owner, l.pid, l.ttl_s
+                                );
+                            }
+                            return ExitCode::SUCCESS;
+                        }
+                        LeaseAcquireStatus::DeniedSlotFull => {
+                            if !wait {
+                                if json {
+                                    println!("{}", serde_json::to_string(&res).unwrap());
+                                } else {
+                                    eprintln!(
+                                        "denied: slot '{}' full ({}/{})",
+                                        req.slot, res.active_in_slot, res.capacity
+                                    );
+                                }
+                                return ExitCode::from(3);
+                            }
+                            if Instant::now() >= deadline {
+                                if json {
+                                    println!("{}", serde_json::to_string(&res).unwrap());
+                                } else {
+                                    eprintln!(
+                                        "timed out waiting for slot '{}' ({}/{})",
+                                        req.slot, res.active_in_slot, res.capacity
+                                    );
+                                }
+                                return ExitCode::from(2);
+                            }
+                            std::thread::sleep(Duration::from_millis(50));
+                        }
+                    },
+                    Err(msg) => return print_offline_error(&msg, json),
+                }
+            }
+        }
+        LeaseCommands::Renew { id, ttl, json } => {
+            let ttl_s = match parse_duration_secs(&ttl) {
+                Ok(s) => s,
+                Err(msg) => return print_cli_error(&msg, json),
+            };
+            let sock = match resolve_socket(socket_override) {
+                Ok(p) => p,
+                Err(msg) => return print_offline_error(&msg, json),
+            };
+            let req = LeaseRenewRequest { id, ttl_s };
+            match send_rpc_with_params::<LeaseRenewRequest, LeaseActionResult>(
+                &sock,
+                RpcMethod::LeaseRenew,
+                &req,
+            ) {
+                Ok(res) => {
+                    if json {
+                        println!("{}", serde_json::to_string(&res).unwrap());
+                    } else if res.ok {
+                        if let Some(ref l) = res.lease {
+                            println!("renewed lease {} (ttl={}s)", l.id, l.ttl_s);
+                        }
+                    } else {
+                        eprintln!(
+                            "error: {}",
+                            res.message.as_deref().unwrap_or("renew failed")
+                        );
+                    }
+                    if res.ok {
+                        ExitCode::SUCCESS
+                    } else {
+                        ExitCode::FAILURE
+                    }
+                }
+                Err(msg) => print_offline_error(&msg, json),
+            }
+        }
+        LeaseCommands::Release { id, json } => {
+            let sock = match resolve_socket(socket_override) {
+                Ok(p) => p,
+                Err(msg) => return print_offline_error(&msg, json),
+            };
+            let req = LeaseReleaseRequest { id };
+            match send_rpc_with_params::<LeaseReleaseRequest, LeaseActionResult>(
+                &sock,
+                RpcMethod::LeaseRelease,
+                &req,
+            ) {
+                Ok(res) => {
+                    if json {
+                        println!("{}", serde_json::to_string(&res).unwrap());
+                    } else if res.ok {
+                        if let Some(ref l) = res.lease {
+                            println!("released lease {} (slot={})", l.id, l.slot);
+                        }
+                    } else {
+                        eprintln!(
+                            "error: {}",
+                            res.message.as_deref().unwrap_or("release failed")
+                        );
+                    }
+                    if res.ok {
+                        ExitCode::SUCCESS
+                    } else {
+                        ExitCode::FAILURE
+                    }
+                }
+                Err(msg) => print_offline_error(&msg, json),
+            }
+        }
+        LeaseCommands::List { slot, json } => {
+            let sock = match resolve_socket(socket_override) {
+                Ok(p) => p,
+                Err(msg) => return print_offline_error(&msg, json),
+            };
+            match send_rpc::<LeaseListResult>(&sock, RpcMethod::LeaseList) {
+                Ok(mut res) => {
+                    if let Some(ref filter) = slot {
+                        res.leases.retain(|l| l.slot == *filter);
+                    }
+                    if json {
+                        println!("{}", serde_json::to_string(&res).unwrap());
+                    } else if res.leases.is_empty() {
+                        println!("no active leases");
+                    } else {
+                        for l in &res.leases {
+                            println!(
+                                "{}  slot={}  owner={}  pid={}  ttl={}s",
+                                l.id, l.slot, l.owner, l.pid, l.ttl_s
+                            );
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(msg) => print_offline_error(&msg, json),
+            }
+        }
+    }
+}
+
+fn parse_duration_secs(raw: &str) -> Result<u64, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("empty duration value".to_string());
+    }
+    let split_idx = trimmed
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(trimmed.len());
+    let (num_part, unit_part) = trimmed.split_at(split_idx);
+    let num: u64 = num_part
+        .parse()
+        .map_err(|_| format!("invalid duration '{raw}'"))?;
+    let mult: u64 = match unit_part.trim().to_ascii_lowercase().as_str() {
+        "" | "s" | "sec" | "secs" => 1,
+        "m" | "min" | "mins" => 60,
+        "h" | "hr" | "hrs" => 3600,
+        other => return Err(format!("unsupported duration unit '{other}' in '{raw}'")),
+    };
+    num.checked_mul(mult)
+        .filter(|v| *v > 0)
+        .ok_or_else(|| format!("duration must be > 0 in '{raw}'"))
 }
 
 fn resolve_socket(override_path: Option<PathBuf>) -> Result<PathBuf, String> {
