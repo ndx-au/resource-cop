@@ -7,6 +7,7 @@ members = [
     "crates/resource-copd",
     "crates/rcop",
     "crates/resource-cop-tray",
+    "crates/resource-cop-ui",
 ]
 
 [workspace.package]

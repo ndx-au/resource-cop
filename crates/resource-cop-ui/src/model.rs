@@ -1,0 +1,281 @@
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+
+use rcop_core::{
+    aggregate_processes, AuditReport, GovernorLevel, HostHardware, ProcessGroupBy, ProcessReport,
+    ProtectedAllowlist, DEFAULT_MAX_MCP_DUPES,
+};
+use rcop_ipc::{IncidentSummary, StatusResult};
+use rcop_linux::audit::{run_audit, AuditRoots};
+use rcop_linux::disk::{scan_disk, DiskScanOptions, DiskScanReport};
+use rcop_linux::processes::scan_proc_processes;
+use rcop_linux::telemetry::read_tmpfs_statvfs;
+
+pub const PSI_HISTORY_CAP: usize = 60;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActiveTab {
+    Overview,
+    Processes,
+    Toolchains,
+    Storage,
+    Audit,
+}
+
+impl ActiveTab {
+    pub const ALL: &'static [ActiveTab] = &[
+        ActiveTab::Overview,
+        ActiveTab::Processes,
+        ActiveTab::Toolchains,
+        ActiveTab::Storage,
+        ActiveTab::Audit,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Overview => "Overview",
+            Self::Processes => "Processes & Agents",
+            Self::Toolchains => "Toolchains & Containers",
+            Self::Storage => "Storage & tmpfs",
+            Self::Audit => "Audit & Incidents",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct PsiHistoryRing {
+    pub avg10: VecDeque<f32>,
+    pub avg60: VecDeque<f32>,
+}
+
+impl PsiHistoryRing {
+    pub fn push(&mut self, v10: f64, v60: f64) {
+        if self.avg10.len() >= PSI_HISTORY_CAP {
+            self.avg10.pop_front();
+        }
+        if self.avg60.len() >= PSI_HISTORY_CAP {
+            self.avg60.pop_front();
+        }
+        self.avg10.push_back(v10 as f32);
+        self.avg60.push_back(v60 as f32);
+    }
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Clone)]
+pub struct ToolchainCardState {
+    pub name: &'static str,
+    pub memory_high_gib: f32,
+    pub memory_max_gib: f32,
+    pub cpu_quota_pct: u8,
+    pub jobs: usize,
+    pub notes: &'static str,
+}
+
+#[allow(dead_code)]
+pub struct UiState {
+    pub active_tab: ActiveTab,
+    pub socket_override: Option<PathBuf>,
+    pub tmog_path: Option<PathBuf>,
+    pub daemon_online: bool,
+    pub daemon_error: Option<String>,
+    pub status: Option<StatusResult>,
+    pub psi_history: PsiHistoryRing,
+    pub process_report: Option<ProcessReport>,
+    pub process_filter_mcp_only: bool,
+    pub incidents: Vec<IncidentSummary>,
+    pub disk_report: Option<DiskScanReport>,
+    pub clean_preview_lines: Vec<String>,
+    pub clean_confirm_armed: bool,
+    pub audit_report: Option<AuditReport>,
+    pub toolchain_cards: Vec<ToolchainCardState>,
+    pub action_banner: Option<String>,
+    pub allowlist: ProtectedAllowlist,
+}
+
+impl Default for UiState {
+    fn default() -> Self {
+        Self {
+            active_tab: ActiveTab::Overview,
+            socket_override: None,
+            tmog_path: None,
+            daemon_online: false,
+            daemon_error: None,
+            status: None,
+            psi_history: PsiHistoryRing::default(),
+            process_report: None,
+            process_filter_mcp_only: false,
+            incidents: Vec::new(),
+            disk_report: None,
+            clean_preview_lines: Vec::new(),
+            clean_confirm_armed: false,
+            audit_report: None,
+            toolchain_cards: default_toolchain_cards(),
+            action_banner: None,
+            allowlist: ProtectedAllowlist::new(std::process::id()),
+        }
+    }
+}
+
+#[allow(dead_code)]
+impl UiState {
+    pub fn apply_status(&mut self, res: Result<StatusResult, String>) {
+        match res {
+            Ok(st) => {
+                if let Some(ref tel) = st.telemetry {
+                    let (v10, v60) = tel
+                        .psi
+                        .memory
+                        .as_ref()
+                        .map(|m| (m.some.avg10, m.some.avg60))
+                        .unwrap_or((0.0, 0.0));
+                    self.psi_history.push(v10, v60);
+                }
+                self.daemon_online = true;
+                self.daemon_error = None;
+                self.status = Some(st);
+            }
+            Err(err) => {
+                self.daemon_online = false;
+                self.daemon_error = Some(err);
+                self.status = None;
+            }
+        }
+    }
+
+    pub fn refresh_processes(&mut self) {
+        if let Ok(samples) = scan_proc_processes(Path::new("/proc")) {
+            let group_by = if self.process_filter_mcp_only {
+                ProcessGroupBy::Mcp
+            } else {
+                ProcessGroupBy::Signature
+            };
+            let empty_deltas = HashMap::new();
+            self.process_report = Some(aggregate_processes(
+                &samples,
+                &empty_deltas,
+                group_by,
+                DEFAULT_MAX_MCP_DUPES,
+                &self.allowlist,
+            ));
+        }
+    }
+
+    pub fn refresh_storage(&mut self) {
+        let opts = DiskScanOptions::default();
+        self.disk_report = Some(scan_disk(&opts));
+        self.clean_preview_lines.clear();
+        self.clean_confirm_armed = false;
+    }
+
+    pub fn refresh_audit(&mut self) {
+        let hw = self
+            .status
+            .as_ref()
+            .map(|s| s.hardware)
+            .unwrap_or(HostHardware {
+                ram_bytes: 16 * 1024 * 1024 * 1024,
+                cpu_cores: 8,
+            });
+        let roots = AuditRoots::default();
+        if let Ok(report) = run_audit(&roots, &hw, false, true) {
+            self.audit_report = Some(report);
+        }
+    }
+
+    pub fn local_tmp_telemetry(&self) -> Option<rcop_core::TmpfsTelemetry> {
+        self.status
+            .as_ref()
+            .and_then(|s| s.telemetry.as_ref().and_then(|t| t.tmpfs.clone()))
+            .or_else(|| read_tmpfs_statvfs(Path::new("/tmp")).ok())
+    }
+
+    pub fn governor_banner(&self) -> (&'static str, [u8; 3]) {
+        if !self.daemon_online {
+            return ("DAEMON OFFLINE", [100, 116, 139]);
+        }
+        match self.status.as_ref().map(|s| s.governor_level) {
+            Some(GovernorLevel::L0Healthy) => ("L0 HEALTHY", [16, 185, 129]),
+            Some(GovernorLevel::L1Advisory) => ("L1 ADVISORY", [245, 158, 11]),
+            Some(GovernorLevel::L2Containment) => ("L2 CONTAINMENT", [239, 68, 68]),
+            Some(GovernorLevel::L3SurgicalEmergency) => ("L3 EMERGENCY", [220, 38, 38]),
+            None => ("DAEMON OFFLINE", [100, 116, 139]),
+        }
+    }
+}
+
+fn default_toolchain_cards() -> Vec<ToolchainCardState> {
+    vec![
+        ToolchainCardState {
+            name: "Cargo / Rust",
+            memory_high_gib: 8.0,
+            memory_max_gib: 12.0,
+            cpu_quota_pct: 80,
+            jobs: 4,
+            notes: "Sets CARGO_BUILD_JOBS & transient cgroup v2 scope via `rcop run --profile rust-build`",
+        },
+        ToolchainCardState {
+            name: "Docker / BuildKit",
+            memory_high_gib: 8.0,
+            memory_max_gib: 12.0,
+            cpu_quota_pct: 75,
+            jobs: 4,
+            notes: "Capped via `/workstation-containers.slice` and `/etc/docker/daemon.json`",
+        },
+        ToolchainCardState {
+            name: "Node.js / TS",
+            memory_high_gib: 4.0,
+            memory_max_gib: 6.0,
+            cpu_quota_pct: 70,
+            jobs: 2,
+            notes: "Caps `NODE_OPTIONS=--max-old-space-size` inside guarded scopes",
+        },
+        ToolchainCardState {
+            name: "Python / JVM / Go",
+            memory_high_gib: 4.0,
+            memory_max_gib: 6.0,
+            cpu_quota_pct: 70,
+            jobs: 4,
+            notes: "Caps `GOMEMLIMIT`, Gradle/Maven heap, and uv/pip build concurrency",
+        },
+        ToolchainCardState {
+            name: "Ollama / Local LLM",
+            memory_high_gib: 10.0,
+            memory_max_gib: 14.0,
+            cpu_quota_pct: 85,
+            jobs: 1,
+            notes: "Monitors idle model weight residency and supports 1-click freeze/unload",
+        },
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn psi_history_ring_is_bounded_at_capacity() {
+        let mut ring = PsiHistoryRing::default();
+        for i in 0..(PSI_HISTORY_CAP + 25) {
+            ring.push(i as f64, (i * 2) as f64);
+        }
+        assert_eq!(ring.avg10.len(), PSI_HISTORY_CAP);
+        assert_eq!(ring.avg60.len(), PSI_HISTORY_CAP);
+        assert_eq!(*ring.avg10.front().unwrap(), 25.0);
+        assert_eq!(*ring.avg10.back().unwrap(), (PSI_HISTORY_CAP + 24) as f32);
+    }
+
+    #[test]
+    fn daemon_offline_state_sets_offline_banner_without_panic() {
+        let mut state = UiState::default();
+        state.apply_status(Err("connection refused".to_string()));
+        assert!(!state.daemon_online);
+        let (label, _) = state.governor_banner();
+        assert_eq!(label, "DAEMON OFFLINE");
+    }
+
+    #[test]
+    fn all_five_tabs_are_present() {
+        assert_eq!(ActiveTab::ALL.len(), 5);
+    }
+}
