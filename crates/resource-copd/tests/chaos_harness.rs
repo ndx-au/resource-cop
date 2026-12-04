@@ -70,13 +70,40 @@ fn setup_cgroup_fixture(cg_dir: &Path) {
     .unwrap();
 }
 
+fn setup_proc_fixture(proc_dir: &Path) {
+    let pressure_dir = proc_dir.join("pressure");
+    fs::create_dir_all(&pressure_dir).unwrap();
+    fs::write(
+        proc_dir.join("meminfo"),
+        "MemTotal:       16384000 kB\n\
+         MemFree:        12288000 kB\n\
+         MemAvailable:   12288000 kB\n\
+         Buffers:          512000 kB\n\
+         Cached:          1024000 kB\n\
+         SwapTotal:             0 kB\n\
+         SwapFree:              0 kB\n",
+    )
+    .unwrap();
+    fs::write(
+        proc_dir.join("swaps"),
+        "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n",
+    )
+    .unwrap();
+    let zero_psi = "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n";
+    fs::write(pressure_dir.join("memory"), zero_psi).unwrap();
+    fs::write(pressure_dir.join("io"), zero_psi).unwrap();
+    fs::write(pressure_dir.join("cpu"), zero_psi).unwrap();
+}
+
 #[test]
 fn chaos_harness_l1_to_l2_containment_under_500ms_and_auto_thaw() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let sock = tmp.path().join("daemon.sock");
     let cg_dir = tmp.path().join("cgroup-hog.scope");
+    let proc_dir = tmp.path().join("proc");
     let inc_dir = tmp.path().join("incidents");
     setup_cgroup_fixture(&cg_dir);
+    setup_proc_fixture(&proc_dir);
 
     let daemon = Command::new(daemon_bin())
         .args([
@@ -84,6 +111,8 @@ fn chaos_harness_l1_to_l2_containment_under_500ms_and_auto_thaw() {
             sock.to_str().unwrap(),
             "--watch-cgroup",
             cg_dir.to_str().unwrap(),
+            "--proc-root",
+            proc_dir.to_str().unwrap(),
             "--incidents-dir",
             inc_dir.to_str().unwrap(),
             "--thaw-cooldown-ms",
@@ -174,8 +203,10 @@ fn known_bad_4a_governor_disabled_leaves_pressure_unmitigated() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let sock = tmp.path().join("daemon.sock");
     let cg_dir = tmp.path().join("cgroup-hog.scope");
+    let proc_dir = tmp.path().join("proc");
     let inc_dir = tmp.path().join("incidents");
     setup_cgroup_fixture(&cg_dir);
+    setup_proc_fixture(&proc_dir);
 
     let daemon = Command::new(daemon_bin())
         .args([
@@ -183,6 +214,8 @@ fn known_bad_4a_governor_disabled_leaves_pressure_unmitigated() {
             sock.to_str().unwrap(),
             "--watch-cgroup",
             cg_dir.to_str().unwrap(),
+            "--proc-root",
+            proc_dir.to_str().unwrap(),
             "--incidents-dir",
             inc_dir.to_str().unwrap(),
             "--disable-governor",

@@ -32,7 +32,9 @@ use rcop_linux::ipc::{
     authorize_peer, bind_secure_unix_listener, current_uid, extract_peer_credentials,
 };
 use rcop_linux::psi::{PsiMonitor, DEFAULT_IO_PSI_TRIGGER, DEFAULT_MEMORY_PSI_TRIGGER};
-use rcop_linux::telemetry::{collect_telemetry, read_tmpfs_statvfs, SwapRateTracker};
+use rcop_linux::telemetry::{
+    collect_telemetry_from_proc_root, read_tmpfs_statvfs, SwapRateTracker,
+};
 use rcop_linux::LinuxBackend;
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
@@ -99,6 +101,10 @@ struct Args {
     #[arg(long, value_name = "PATH")]
     watch_cgroup: Option<PathBuf>,
 
+    /// Optional `/proc` root override for deterministic telemetry/chaos testing.
+    #[arg(long, value_name = "PATH")]
+    proc_root: Option<PathBuf>,
+
     /// Disable governor containment actions (known-bad control 4a).
     #[arg(long)]
     disable_governor: bool,
@@ -130,6 +136,7 @@ struct DaemonState {
     latest_top_groups: Vec<MemoryGroupSummary>,
     incidents_dir: PathBuf,
     watch_cgroup: Option<PathBuf>,
+    proc_root: PathBuf,
     throttled_scopes: Vec<ThrottledScope>,
     manually_frozen_scopes: Vec<PathBuf>,
     leases: leases::LeaseManager,
@@ -147,7 +154,11 @@ impl DaemonState {
             .as_ref()
             .map(|p| p.join("memory.pressure"));
 
-        let Ok(snap) = collect_telemetry(Some(&mut self.swap_tracker), cg_psi.as_deref()) else {
+        let Ok(snap) = collect_telemetry_from_proc_root(
+            &self.proc_root,
+            Some(&mut self.swap_tracker),
+            cg_psi.as_deref(),
+        ) else {
             return;
         };
 
@@ -159,7 +170,7 @@ impl DaemonState {
             || now.duration_since(self.last_proc_scan) >= IDLE_PROC_HYGIENE_INTERVAL;
 
         let (top_groups, top_five) = if need_proc_scan {
-            let _ = self.scan_pool.scan_proc_root(Path::new("/proc"));
+            let _ = self.scan_pool.scan_proc_root(&self.proc_root);
             self.last_proc_scan = now;
             (
                 build_top_groups(self.scan_pool.entries()),
@@ -437,6 +448,7 @@ fn main() -> ExitCode {
         latest_top_groups: Vec::new(),
         incidents_dir: args.incidents_dir.unwrap_or_else(default_incidents_dir),
         watch_cgroup: args.watch_cgroup,
+        proc_root: args.proc_root.unwrap_or_else(|| PathBuf::from("/proc")),
         throttled_scopes: Vec::new(),
         manually_frozen_scopes: Vec::new(),
         leases: leases::LeaseManager::new(),

@@ -262,18 +262,30 @@ pub fn collect_telemetry(
     swap_tracker: Option<&mut SwapRateTracker>,
     cgroup_pressure_path: Option<&Path>,
 ) -> Result<TelemetrySnapshot, CoreError> {
-    let meminfo_raw = fs::read_to_string("/proc/meminfo").map_err(|source| CoreError::Io {
-        path: "/proc/meminfo".to_string(),
+    collect_telemetry_from_proc_root(Path::new("/proc"), swap_tracker, cgroup_pressure_path)
+}
+
+/// Collects a [`TelemetrySnapshot`] using a custom `proc_root` (e.g. `/proc` in production
+/// or a deterministic fixture directory in tests).
+pub fn collect_telemetry_from_proc_root(
+    proc_root: &Path,
+    swap_tracker: Option<&mut SwapRateTracker>,
+    cgroup_pressure_path: Option<&Path>,
+) -> Result<TelemetrySnapshot, CoreError> {
+    let meminfo_path = proc_root.join("meminfo");
+    let meminfo_raw = fs::read_to_string(&meminfo_path).map_err(|source| CoreError::Io {
+        path: meminfo_path.display().to_string(),
         source,
     })?;
     let memory = parse_meminfo(&meminfo_raw)?;
 
-    let (swap_total, swap_used) = match fs::read_to_string("/proc/swaps") {
+    let swaps_path = proc_root.join("swaps");
+    let (swap_total, swap_used) = match fs::read_to_string(&swaps_path) {
         Ok(raw) => parse_proc_swaps(&raw)?,
         Err(err) if err.kind() == io::ErrorKind::NotFound => (0, 0),
         Err(source) => {
             return Err(CoreError::Io {
-                path: "/proc/swaps".to_string(),
+                path: swaps_path.display().to_string(),
                 source,
             });
         }
@@ -285,10 +297,11 @@ pub fn collect_telemetry(
 
     let zram = read_first_zram_stat();
 
+    let pressure_dir = proc_root.join("pressure");
     let psi = PsiTelemetry {
-        memory: read_optional_psi(Path::new("/proc/pressure/memory")),
-        io: read_optional_psi(Path::new("/proc/pressure/io")),
-        cpu: read_optional_psi(Path::new("/proc/pressure/cpu")),
+        memory: read_optional_psi(&pressure_dir.join("memory")),
+        io: read_optional_psi(&pressure_dir.join("io")),
+        cpu: read_optional_psi(&pressure_dir.join("cpu")),
         cgroup_memory: cgroup_pressure_path.and_then(read_optional_psi),
     };
 
