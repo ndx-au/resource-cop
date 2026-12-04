@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T03:36:23Z",
+  "reconciled_at_utc": "2026-12-04T03:51:43Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "fedd3a47cf7c110e19ec2197b5272533643c42c608a70a317e7b8a9cc7881c3c",
   "phases": [
@@ -386,8 +386,8 @@
       "id": "P03",
       "milestone": "M1",
       "title": "Process Hygiene, Open-FD Safe Storage Sweeper & Core Drift Audit (Cargo + Docker)",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P03-S07",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P03-S01",
@@ -506,10 +506,14 @@
             "P03-S05",
             "P03-S06"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:36:06Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:51:39Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/9ea5a115763efb07e1fd8213d71fe1f58261945c",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47261694651",
+            "https://github.com/ndx-au/resource-cop/issues/27#issuecomment-7400539550"
+          ],
           "blocking_links": [],
           "flags": []
         }
