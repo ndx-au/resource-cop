@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T02:02:51Z",
+  "reconciled_at_utc": "2026-12-04T02:06:15Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "2f255212039a70cafcc78e1a7aa04e2081223fcfd558d0038a5612c965949ee4",
   "phases": [
@@ -99,7 +99,7 @@
       "milestone": "M0",
       "title": "Hardened Linux Watchdog Daemon, Telemetry & 4-Tier Governor",
       "status": "in_progress",
-      "earliest_eligible_slice": "P01-S07",
+      "earliest_eligible_slice": "P01-S05",
       "slices": [
         {
           "id": "P01-S01",
@@ -167,14 +167,16 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/11",
           "title": "[P01-S05] L0-L3 graduated governor integration in resource-copd and live status IPC",
           "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04"],
-          "state": "CLOSED",
-          "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-04T01:59:26Z",
+          "state": "OPEN",
+          "state_reason": "REOPENED",
+          "updated_at_utc": "2026-12-04T02:06:12Z",
           "evidence_links": [
             "https://github.com/ndx-au/resource-cop/commit/fd68cf006a9ddf33314a94d3919cb19cba172201"
           ],
-          "blocking_links": [],
-          "flags": []
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/actions/runs/47248605994"
+          ],
+          "flags": ["reopened_by_verify_phase"]
         },
         {
           "id": "P01-S06",
