@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T05:01:39Z",
+  "reconciled_at_utc": "2026-12-04T06:01:24Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "ee5e476ff99f4d6b0befe26ea7c13d7658d8db3ed967221d21d6c5e95851ba7e",
   "phases": [
@@ -645,8 +645,8 @@
       "id": "P05",
       "milestone": "M2",
       "title": "Deep Multi-Language Toolchains, rcop mcp & Linux Packaging",
-      "status": "composed",
-      "earliest_eligible_slice": "P05-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P05-S06",
       "slices": [
         {
           "id": "P05-S01",
@@ -654,10 +654,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/34",
           "title": "[P05-S01] Expanded toolchain auditors & wrappers: Node/JS/TS, Python, Go, and JVM (Gradle/Maven) (Gate 1)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T05:00:46Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T06:00:46Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/49f5f50bcea5776d769fbe74504d67e9d8375650",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -667,10 +670,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/35",
           "title": "[P05-S02] Expanded toolchain auditors & wrappers: C/C++/Bazel/Nix, Podman, and Local LLMs (Ollama/llama.cpp) + idle daemon detection (Gate 1)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T05:00:48Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T06:00:50Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/f2a4dc8650f7e1551483b6bbc20a52835c34527d",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -680,10 +686,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/36",
           "title": "[P05-S03] rcop mcp thin stdio JSON-RPC MCP server (get_budget, acquire_lease, release_lease, scan_disk, audit_system) (Gates 2, 4a)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T05:00:51Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T06:00:53Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/88923ab932d43b1fb4a89f6b8f86114fcc567481",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -693,10 +702,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/37",
           "title": "[P05-S04] sudo rcop install-system / uninstall-system workflow, systemd unit/slice packaging & --dry-run control (Gates 3, 4b)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T05:00:54Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T06:01:16Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/795208ecbed3bee87a155073dba2fdf7387fb762",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -711,10 +723,13 @@
             "P05-S03",
             "P05-S04"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T05:01:09Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T06:00:57Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/d8cfb2c421558e3efe011bd71dc4d1ebe349aae2",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -732,8 +747,10 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T05:01:21Z",
-          "evidence_links": [],
+          "updated_at_utc": "2026-12-04T06:00:59Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7402981347"
+          ],
           "blocking_links": [],
           "flags": []
         }
