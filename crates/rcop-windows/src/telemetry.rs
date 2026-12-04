@@ -247,10 +247,14 @@ pub mod live {
                 pid,
                 ppid: entry.th32ParentProcessID,
                 comm: comm.clone(),
-                cmdline: comm,
-                rss_bytes,
-                cpu_time_ns: 0,
-                cgroup_path: None,
+                exe_path: comm.clone(),
+                cmdline: vec![comm],
+                cgroup_path: String::new(),
+                vm_rss_bytes: rss_bytes,
+                vm_swap_bytes: 0,
+                cpu_ticks: 0,
+                state: 'R',
+                oom_score_adj: 0,
             });
             has_entry = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
         }

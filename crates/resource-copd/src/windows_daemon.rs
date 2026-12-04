@@ -10,7 +10,7 @@ use clap::Parser;
 use rcop_core::{
     aggregate_processes, Config, GovernorLevel, GovernorStateMachine, GovernorThresholds,
     HardeningStatus, HostHardware, MlockStatus, OomScoreStatus, PlatformBackend, ProcessGroupBy,
-    TelemetrySnapshot,
+    ProtectedAllowlist, TelemetrySnapshot, DEFAULT_MAX_MCP_DUPES,
 };
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, write_frame, BudgetDecision, BudgetResult,
@@ -107,14 +107,23 @@ impl WindowsDaemonState {
             self.latest_telemetry = snap;
         }
         let samples = win_telemetry::sample_windows_processes();
-        let groups = aggregate_processes(&samples, ProcessGroupBy::Name);
-        self.top_groups = groups
+        let deltas = HashMap::new();
+        let core_allowlist = ProtectedAllowlist::new(std::process::id());
+        let report = aggregate_processes(
+            &samples,
+            &deltas,
+            ProcessGroupBy::Signature,
+            DEFAULT_MAX_MCP_DUPES,
+            &core_allowlist,
+        );
+        self.top_groups = report
+            .groups
             .into_iter()
             .take(5)
             .map(|g| MemoryGroupSummary {
                 name: g.key,
                 total_bytes: g.total_rss_bytes,
-                process_count: g.process_count as u32,
+                process_count: g.instance_count as u32,
             })
             .collect();
         let now = Instant::now();

@@ -113,10 +113,17 @@ pub mod live {
         ACL, SECURITY_ATTRIBUTES, SECURITY_DESCRIPTOR, TOKEN_QUERY, TOKEN_USER,
     };
     use windows_sys::Win32::System::Pipes::{
-        ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_ACCESS_DUPLEX,
-        PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+        CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE,
+        PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
     };
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    const PIPE_ACCESS_DUPLEX: u32 = 0x0000_0003;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn ConnectNamedPipe(hNamedPipe: HANDLE, lpOverlapped: *mut c_void) -> i32;
+    }
 
     /// Returns the current process owner SID string (e.g. `S-1-5-21-...`) via `OpenProcessToken`.
     pub fn current_user_sid_string() -> Result<String, std::io::Error> {
