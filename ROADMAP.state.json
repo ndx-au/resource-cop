@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T03:12:46Z",
+  "reconciled_at_utc": "2026-12-04T03:36:23Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "fedd3a47cf7c110e19ec2197b5272533643c42c608a70a317e7b8a9cc7881c3c",
   "phases": [
@@ -386,8 +386,8 @@
       "id": "P03",
       "milestone": "M1",
       "title": "Process Hygiene, Open-FD Safe Storage Sweeper & Core Drift Audit (Cargo + Docker)",
-      "status": "composed",
-      "earliest_eligible_slice": "P03-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P03-S07",
       "slices": [
         {
           "id": "P03-S01",
@@ -395,10 +395,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/21",
           "title": "[P03-S01] rcop processes signature aggregation (VmRSS + VmSwap), duplicate MCP/orphan detector, and safe freeze/reap (Gate 2)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:11:54Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:35:29Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/2fa35d6cb2be1952a5d7b5d12c515bf4fa12c11e",
+            "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -408,10 +411,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/22",
           "title": "[P03-S02] Open-FD (/proc/*/fd) safety gate, strict allowlist taxonomy, and symlink-escape protection (Gates 4a, 4b)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:11:57Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:35:33Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/7ae7dc566b54eded34b90d9541eff696dc0766f7",
+            "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -423,10 +429,13 @@
           "dependencies": [
             "P03-S02"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:12:13Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:35:37Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/934a49cd41cdee38bf2f799e6b35ddf730837b53",
+            "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -436,10 +445,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/23",
           "title": "[P03-S04] OS drift auditor and --fix/--dry-run remediation (zram, swappiness, /tmp cap, systemd-oomd, scope concentration) (Gate 3)",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:12:00Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:35:53Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/ab5e87f5587460fce25ef59f11834b5c004c79ef",
+            "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -451,10 +463,13 @@
           "dependencies": [
             "P03-S04"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:12:16Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:35:58Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/57d67470774608f831447931f530294acba84195",
+            "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -468,10 +483,13 @@
             "P03-S03",
             "P03-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:12:25Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T03:36:00Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/49b846178c40b00c12278aafaf6cf8d2e20c20cc",
+            "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -490,7 +508,7 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:12:34Z",
+          "updated_at_utc": "2026-12-04T03:36:06Z",
           "evidence_links": [],
           "blocking_links": [],
           "flags": []
