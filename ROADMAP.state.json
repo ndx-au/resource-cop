@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T02:43:23Z",
+  "reconciled_at_utc": "2026-12-04T02:57:41Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "ee7b08a9d4b4c81e3877f776bb72b7711869b4826d79f7a46d7f7c1c0215ec19",
   "phases": [
@@ -249,7 +249,7 @@
       "milestone": "M1",
       "title": "Agent-First CLI, Concurrency Leases, rcop run & Bundled Agent Skill",
       "status": "in_progress",
-      "earliest_eligible_slice": "P02-S05",
+      "earliest_eligible_slice": "P02-S07",
       "slices": [
         {
           "id": "P02-S01",
@@ -325,10 +325,12 @@
             "P02-S01",
             "P02-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:15:22Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:57:29Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/1ceec8be7fbeec342c838e8b14c3d4f543c678e8"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -344,10 +346,12 @@
             "P02-S04",
             "P02-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:15:25Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T02:57:31Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/1ceec8be7fbeec342c838e8b14c3d4f543c678e8"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -366,7 +370,7 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T02:15:35Z",
+          "updated_at_utc": "2026-12-04T02:57:33Z",
           "evidence_links": [],
           "blocking_links": [],
           "flags": []
