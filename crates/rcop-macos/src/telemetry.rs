@@ -486,9 +486,9 @@ pub mod live {
             .map(|v| v as usize)
             .unwrap_or(DISPATCH_MEMORYPRESSURE_NORMAL);
         let pressure = MacOsPressureLevel::from_dispatch_flag(pressure_raw);
-        Ok(build_telemetry_snapshot(
-            total_ram, &vm_stat, &swap, pressure,
-        ))
+        let mut snap = build_telemetry_snapshot(total_ram, &vm_stat, &swap, pressure);
+        snap.tmpfs = crate::hygiene::read_statvfs(std::path::Path::new("/tmp")).ok();
+        Ok(snap)
     }
 }
 
