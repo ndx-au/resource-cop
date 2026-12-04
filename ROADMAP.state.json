@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T07:17:38Z",
+  "reconciled_at_utc": "2026-12-04T08:19:53Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "8947cfbd32a35a1e459e877a79f952658c23bc33a4530131cccecd9f50a29f8a",
   "phases": [
@@ -873,7 +873,7 @@
       "milestone": "M3",
       "title": "Windows 11 + WSL2 Backend & Tray (rcop-windows)",
       "status": "in_progress",
-      "earliest_eligible_slice": "P07-S01",
+      "earliest_eligible_slice": "P07-S05",
       "slices": [
         {
           "id": "P07-S01",
@@ -881,10 +881,15 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/45",
           "title": "[P07-S01] crates/rcop-windows PlatformBackend, Windows Service/IPC, Job Objects, EcoQoS & Gates 2, 4a",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T07:16:44Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T08:19:26Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/1b2afa6",
+            "https://github.com/ndx-au/resource-cop/commit/cfebdad",
+            "https://github.com/ndx-au/resource-cop/commit/62eee81",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -896,10 +901,14 @@
           "dependencies": [
             "P07-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T07:16:57Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T08:19:30Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/b07a9d4",
+            "https://github.com/ndx-au/resource-cop/commit/62eee81",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -911,10 +920,15 @@
           "dependencies": [
             "P07-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T07:17:00Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T08:19:36Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/3e860e2",
+            "https://github.com/ndx-au/resource-cop/commit/ae318b5",
+            "https://github.com/ndx-au/resource-cop/commit/62eee81",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -928,10 +942,14 @@
             "P07-S02",
             "P07-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T07:17:09Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T08:19:41Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/224ade0",
+            "https://github.com/ndx-au/resource-cop/commit/62eee81",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
+          ],
           "blocking_links": [],
           "flags": []
         },
