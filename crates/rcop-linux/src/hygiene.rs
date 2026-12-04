@@ -188,8 +188,11 @@ pub fn default_allowlist_roots(dev_roots: &[PathBuf]) -> Vec<AllowlistRoot> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "linux")]
     use rcop_core::CacheCategory;
+    #[cfg(target_os = "linux")]
     use std::io::Write;
+    #[cfg(target_os = "linux")]
     use std::process::{Command, Stdio};
 
     #[cfg(target_os = "linux")]
