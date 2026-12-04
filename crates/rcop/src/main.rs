@@ -1,5 +1,6 @@
 mod audit;
 mod disk;
+mod mcp;
 mod processes;
 mod run;
 mod skill;
@@ -208,6 +209,8 @@ enum Commands {
         #[command(subcommand)]
         action: SkillCommands,
     },
+    /// Run thin stdio JSON-RPC 2.0 MCP server for AI coding agents.
+    Mcp,
     /// Print CLI and IPC schema version information.
     Version {
         /// Output structured JSON.
@@ -587,6 +590,7 @@ fn main() -> ExitCode {
             docker_daemon_json,
         }),
         Commands::Tui { interval_ms } => tui::run_tui(cli.socket, interval_ms),
+        Commands::Mcp => mcp::run_mcp(cli.socket),
         Commands::Skill { action } => match action {
             SkillCommands::Install { target, dir, json } => {
                 skill::execute_skill_install(target, dir, json)
