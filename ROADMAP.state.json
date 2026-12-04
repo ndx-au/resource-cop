@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T03:54:37Z",
+  "reconciled_at_utc": "2026-12-04T04:51:55Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "11bc989540518232851690998109530f7b7d058fe839f039bd8319e9a049b5ab",
   "phases": [
@@ -525,7 +525,7 @@
       "milestone": "M2",
       "title": "Systray (ksni), On-Demand Native UI (egui) & TMOG Companion Bridge",
       "status": "in_progress",
-      "earliest_eligible_slice": "P04-S01",
+      "earliest_eligible_slice": "P04-S06",
       "slices": [
         {
           "id": "P04-S01",
@@ -533,10 +533,12 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/28",
           "title": "[P04-S01] TMOG companion bridge, Polkit policy definitions, and tray/UI IPC extensions",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:53:36Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T04:00:00Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/fac2c4b2b2489aeb62143ad7a8942eba4c215fd6"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -548,10 +550,14 @@
           "dependencies": [
             "P04-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:53:50Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T04:04:51Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/9767f9d576e0e47ddd1e16c5af1ac3acd5fe0ae9",
+            "https://github.com/ndx-au/resource-cop/commit/de7ed9d",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -563,10 +569,13 @@
           "dependencies": [
             "P04-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:53:53Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T04:51:12Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/8b50815d2c86be1935749e4ac29e4ac225ac3ff4",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -578,10 +587,13 @@
           "dependencies": [
             "P04-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:54:06Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T04:51:18Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/4c38193ffbbf5fa60eceeb442f1ab5e73b8c061b",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -594,10 +606,14 @@
             "P04-S02",
             "P04-S04"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:54:15Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T04:51:23Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/d8497e7b53e91f510e33572d370b3ea4c92ca29b",
+            "https://github.com/ndx-au/resource-cop/commit/de7ed9d",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -615,8 +631,10 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T03:54:25Z",
-          "evidence_links": [],
+          "updated_at_utc": "2026-12-04T04:51:44Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401716319"
+          ],
           "blocking_links": [],
           "flags": []
         }
