@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T08:43:08Z",
+  "reconciled_at_utc": "2026-12-04T09:13:18Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "8947cfbd32a35a1e459e877a79f952658c23bc33a4530131cccecd9f50a29f8a",
+  "roadmap_sha256": "5f25f1dd389182bb2f44e0b4b16848793e42c10a3bfb7d2af29c392573cf88fa",
   "phases": [
     {
       "id": "P00",
@@ -524,8 +524,8 @@
       "id": "P04",
       "milestone": "M2",
       "title": "Systray (ksni), On-Demand Native UI (egui) & TMOG Companion Bridge",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P04-S06",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P04-S01",
@@ -629,11 +629,12 @@
             "P04-S04",
             "P04-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T08:42:50Z",
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T09:13:16Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401716319"
+            "https://github.com/ndx-au/resource-cop/commit/55dbd3ddb943319179cad21c8a77804a2bd40474",
+            "https://github.com/ndx-au/resource-cop/issues/33"
           ],
           "blocking_links": [],
           "flags": []
