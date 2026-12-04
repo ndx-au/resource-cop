@@ -9,7 +9,6 @@ use std::sync::{
 use std::thread;
 use std::time::Duration;
 
-use clap::Parser;
 use ksni::blocking::TrayMethods;
 use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
 use ksni::{Icon, MenuItem, Status, ToolTip, Tray};
@@ -24,27 +23,38 @@ use serde::de::DeserializeOwned;
 const ICON_SIZE: i32 = 22;
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
-#[derive(Debug, Parser)]
-#[command(
-    name = "resource-cop-tray",
-    about = "Lightweight pure-Rust StatusNotifierItem systray for resource-cop"
-)]
+#[derive(Debug)]
 struct Args {
-    /// Override daemon Unix socket path.
-    #[arg(long)]
     socket: Option<PathBuf>,
-
-    /// Daemon polling interval in milliseconds.
-    #[arg(long, default_value_t = 2000)]
     poll_ms: u64,
-
-    /// Optional explicit path to `resource-cop-ui` binary.
-    #[arg(long)]
     ui_bin: Option<PathBuf>,
-
-    /// Optional explicit path to `tmog` binary/AppImage.
-    #[arg(long)]
     tmog_path: Option<PathBuf>,
+}
+
+impl Args {
+    fn parse() -> Self {
+        let mut args = Self {
+            socket: None,
+            poll_ms: 2000,
+            ui_bin: None,
+            tmog_path: None,
+        };
+        let mut it = std::env::args().skip(1);
+        while let Some(flag) = it.next() {
+            match flag.as_str() {
+                "--socket" => args.socket = it.next().map(PathBuf::from),
+                "--poll-ms" => {
+                    if let Some(v) = it.next().and_then(|s| s.parse::<u64>().ok()) {
+                        args.poll_ms = v;
+                    }
+                }
+                "--ui-bin" => args.ui_bin = it.next().map(PathBuf::from),
+                "--tmog-path" => args.tmog_path = it.next().map(PathBuf::from),
+                _ => {}
+            }
+        }
+        args
+    }
 }
 
 #[derive(Debug, Clone)]
