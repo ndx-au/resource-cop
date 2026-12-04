@@ -30,12 +30,31 @@ impl Drop for DaemonGuard {
 
 fn start_daemon(runtime_dir: &Path, socket: &Path, config_path: &Path) -> DaemonGuard {
     let incidents_dir = runtime_dir.join("incidents");
+    let proc_dir = runtime_dir.join("proc");
+    fs::create_dir_all(proc_dir.join("pressure")).unwrap();
+    fs::write(
+        proc_dir.join("meminfo"),
+        "MemTotal:       16384000 kB\nMemFree:        12000000 kB\nMemAvailable:   12000000 kB\nBuffers:          100000 kB\nCached:          1000000 kB\nSwapTotal:             0 kB\nSwapFree:              0 kB\n",
+    )
+    .unwrap();
+    fs::write(
+        proc_dir.join("swaps"),
+        "Filename\t\t\t\tType\t\tSize\tUsed\tPriority\n",
+    )
+    .unwrap();
+    let zero_psi = "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n";
+    fs::write(proc_dir.join("pressure/memory"), zero_psi).unwrap();
+    fs::write(proc_dir.join("pressure/cpu"), zero_psi).unwrap();
+    fs::write(proc_dir.join("pressure/io"), zero_psi).unwrap();
+
     let child = Command::new(daemon_bin())
         .args([
             "--socket",
             socket.to_str().unwrap(),
             "--incidents-dir",
             incidents_dir.to_str().unwrap(),
+            "--proc-root",
+            proc_dir.to_str().unwrap(),
             "--config",
             config_path.to_str().unwrap(),
         ])
