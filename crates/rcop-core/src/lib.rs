@@ -1,7 +1,13 @@
+pub mod blackbox;
 pub mod config;
 pub mod error;
 pub mod platform;
 pub mod telemetry;
+
+pub use blackbox::{
+    write_incident_snapshot, BlackBoxFrame, BlackBoxFrameRecord, BlackBoxRingBuffer,
+    IncidentSnapshot, TopMemoryGroup, TopMemoryGroupRecord, BLACKBOX_MAX_BYTES,
+};
 
 pub use config::{
     AgentsConfig, BuildsConfig, CargoConfig, Config, ContainersConfig, ProfileName, TmpfsConfig,

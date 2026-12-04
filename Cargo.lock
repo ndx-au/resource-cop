@@ -249,6 +249,7 @@ name = "rcop-core"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "toml",
@@ -271,6 +272,8 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "rcop-core",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
 ]
