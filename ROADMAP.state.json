@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T01:34:29Z",
+  "reconciled_at_utc": "2026-12-04T01:42:53Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "a8df1d3813b46dabc392897cf3da203794b3d538c84eb35037b8d02e46568de4",
   "phases": [
@@ -10,7 +10,7 @@
       "milestone": "M0",
       "title": "Workspace Bootstrap, IPC Protocol & Hardware-Scaled Config",
       "status": "in_progress",
-      "earliest_eligible_slice": "P00-S01",
+      "earliest_eligible_slice": "P00-S05",
       "slices": [
         {
           "id": "P00-S01",
@@ -18,10 +18,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/2",
           "title": "[P00-S01] Rust workspace bootstrap, PlatformBackend trait, and CI",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:33:43Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:38:25Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/e3ea746c979c97f59f28b7117a983cc2b93cc0e2",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47245122214"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -31,11 +34,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/3",
           "title": "[P00-S02] Hardware-proportional TOML config loader and built-in profiles",
           "dependencies": ["P00-S01"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:33:56Z",
-          "evidence_links": [],
-          "blocking_links": ["https://github.com/ndx-au/resource-cop/issues/2"],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:39:42Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/7f36bb72c1c50eeab8414cf70951b966f4807a0a"
+          ],
+          "blocking_links": [],
           "flags": []
         },
         {
@@ -44,11 +49,13 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/4",
           "title": "[P00-S03] Versioned Unix Domain Socket JSON-RPC IPC and SO_PEERCRED auth",
           "dependencies": ["P00-S01"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:33:58Z",
-          "evidence_links": [],
-          "blocking_links": ["https://github.com/ndx-au/resource-cop/issues/2"],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:41:06Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/0e9368aafcaf17d9ab7e2772c4954938571a6d9f"
+          ],
+          "blocking_links": [],
           "flags": []
         },
         {
@@ -57,15 +64,14 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/5",
           "title": "[P00-S04] resource-copd User Mode daemon and rcop status --json / ping handshake",
           "dependencies": ["P00-S01", "P00-S02", "P00-S03"],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:34:08Z",
-          "evidence_links": [],
-          "blocking_links": [
-            "https://github.com/ndx-au/resource-cop/issues/2",
-            "https://github.com/ndx-au/resource-cop/issues/3",
-            "https://github.com/ndx-au/resource-cop/issues/4"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T01:42:32Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/a34a3b1760202b23672569b011fe170e956764d3",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47245728279"
           ],
+          "blocking_links": [],
           "flags": []
         },
         {
@@ -76,14 +82,9 @@
           "dependencies": ["P00-S01", "P00-S02", "P00-S03", "P00-S04"],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T01:34:16Z",
+          "updated_at_utc": "2026-12-04T01:42:35Z",
           "evidence_links": [],
-          "blocking_links": [
-            "https://github.com/ndx-au/resource-cop/issues/2",
-            "https://github.com/ndx-au/resource-cop/issues/3",
-            "https://github.com/ndx-au/resource-cop/issues/4",
-            "https://github.com/ndx-au/resource-cop/issues/5"
-          ],
+          "blocking_links": [],
           "flags": []
         }
       ],
