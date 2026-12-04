@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T07:14:59Z",
+  "reconciled_at_utc": "2026-12-04T07:17:38Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "0081cd876f399251ba8d0af3de56888c5361bdc684983419182b19f67790ca37",
+  "roadmap_sha256": "8947cfbd32a35a1e459e877a79f952658c23bc33a4530131cccecd9f50a29f8a",
   "phases": [
     {
       "id": "P00",
@@ -872,10 +872,90 @@
       "id": "P07",
       "milestone": "M3",
       "title": "Windows 11 + WSL2 Backend & Tray (rcop-windows)",
-      "status": "uncomposed",
-      "slices": [],
+      "status": "in_progress",
+      "earliest_eligible_slice": "P07-S01",
+      "slices": [
+        {
+          "id": "P07-S01",
+          "issue_number": 45,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/45",
+          "title": "[P07-S01] crates/rcop-windows PlatformBackend, Windows Service/IPC, Job Objects, EcoQoS & Gates 2, 4a",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T07:16:44Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P07-S02",
+          "issue_number": 46,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/46",
+          "title": "[P07-S02] .wslconfig & Docker Desktop guardrail audit and Windows handle-locked safe cache sweeping (Gates 3, 4b)",
+          "dependencies": [
+            "P07-S01"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T07:16:57Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P07-S03",
+          "issue_number": 47,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/47",
+          "title": "[P07-S03] Windows Notification Area tray (tray-icon) & resource-cop-ui capability badges",
+          "dependencies": [
+            "P07-S01"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T07:17:00Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P07-S04",
+          "issue_number": 48,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/48",
+          "title": "[P07-S04] windows-latest GitHub Actions CI job & Windows integration test suite (Gate 1)",
+          "dependencies": [
+            "P07-S01",
+            "P07-S02",
+            "P07-S03"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T07:17:09Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P07-S05",
+          "issue_number": 49,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/49",
+          "title": "[P07-S05] P07 integrated gate verification (Gates 1-4) and independent phase exit review",
+          "dependencies": [
+            "P07-S01",
+            "P07-S02",
+            "P07-S03",
+            "P07-S04"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T07:17:20Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        }
+      ],
       "flags": [
-        "uncomposed_future_phase"
+        "upstream_m2_external_qualification_partial"
       ]
     }
   ]

@@ -202,11 +202,19 @@
 
 ### P07 — Windows 11 + WSL2 Backend & Tray (`rcop-windows`)
 
-- **Milestone and entry conditions** — Parent: `M3`. Predecessor: `M2` (`P05`) complete (independent of `P06`). External qualification environment: Windows 11 + WSL2 host or CI runner.
-- **Outcome and scope** — Implements `crates/rcop-windows` conforming to `PlatformBackend`: Windows Service + Named Pipe / AF_UNIX IPC, Job Objects (`JobMemoryLimit`, `CpuRateControl`) for `rcop run`, `EcoQoS` / ProBalance-style dynamic priority restraint, `.wslconfig` & Docker Desktop memory/swap/CPU guardrail auditing, Windows handle-locked safe cache sweeping, and Notification Area tray (`tray-icon`). Covers PRD Section 5.4 and Section 10 (Phase 3 Windows).
+- **Milestone and entry conditions** — Parent: `M3`. Predecessor: `M2` (`P05`) code/packaging complete (`P04-S06` [#33](https://github.com/ndx-au/resource-cop/issues/33) and `P05-S06` [#39](https://github.com/ndx-au/resource-cop/issues/39) remain `PARTIAL` solely due to external Ubuntu 26.04 GNOME Wayland / systemd VM qualification environments unavailable on the headless Debian host); independent of `P06` (`PHASE_CLEAN`). External qualification environment: Windows 11 + WSL2 host or `windows-latest` CI runner.
+- **Outcome and scope** — Implements `crates/rcop-windows` conforming to `PlatformBackend`: Windows Service + Named Pipe / AF_UNIX IPC, Job Objects (`JobMemoryLimit`, `CpuRateControl`) for `rcop run`, `EcoQoS` / ProBalance-style dynamic priority restraint, `.wslconfig` & Docker Desktop memory/swap/CPU guardrail auditing, Windows handle-locked safe cache sweeping, and Notification Area tray (`tray-icon`) + `resource-cop-ui` capability badges. Covers PRD Section 5.4 and Section 10 (Phase 3 Windows).
 - **Exit gates** —
   1. `cargo test --workspace` and Windows integration suite pass on `windows-latest` CI.
   2. `rcop run` enforces Job Object memory and CPU rate ceilings on a synthetic stress child process and terminates cleanly on breach without affecting the host desktop.
   3. `.wslconfig` drift audit detects missing/unbounded memory or swap limits and outputs valid remediation.
   4. **Known-bad controls:** (a) Synthetic allocator breaching Job Object memory limit fails inside the Job Object while parent shell stays healthy; (b) locked-handle cleanup test fails closed with zero partial corruption.
-- **Workslice mappings** — *Uncomposed — compose at P07 entry.*
+- **Workslice mappings** — Composed at P07 entry (`P07-S01` through `P07-S05`). Earliest eligible slice: `P07-S01` ([#45](https://github.com/ndx-au/resource-cop/issues/45)).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P07-S01` | [#45](https://github.com/ndx-au/resource-cop/issues/45) | `crates/rcop-windows` `PlatformBackend`, Windows Service/IPC, Job Objects, `EcoQoS` & Gates 2, 4a | — |
+| `P07-S02` | [#46](https://github.com/ndx-au/resource-cop/issues/46) | `.wslconfig` & Docker Desktop guardrail audit and Windows handle-locked safe cache sweeping (Gates 3, 4b) | `P07-S01` |
+| `P07-S03` | [#47](https://github.com/ndx-au/resource-cop/issues/47) | Windows Notification Area tray (`tray-icon`) & `resource-cop-ui` capability badges | `P07-S01` |
+| `P07-S04` | [#48](https://github.com/ndx-au/resource-cop/issues/48) | `windows-latest` GitHub Actions CI job & Windows integration test suite (Gate 1) | `P07-S01`, `P07-S02`, `P07-S03` |
+| `P07-S05` | [#49](https://github.com/ndx-au/resource-cop/issues/49) | P07 integrated gate verification (Gates 1–4) and independent phase exit review | `P07-S01`, `P07-S02`, `P07-S03`, `P07-S04` |
