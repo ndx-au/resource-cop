@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T06:09:54Z",
+  "reconciled_at_utc": "2026-12-04T07:09:00Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "0081cd876f399251ba8d0af3de56888c5361bdc684983419182b19f67790ca37",
   "phases": [
@@ -762,7 +762,7 @@
       "milestone": "M3",
       "title": "macOS Backend & Menu Bar Experience (rcop-macos)",
       "status": "in_progress",
-      "earliest_eligible_slice": "P06-S01",
+      "earliest_eligible_slice": "P06-S05",
       "slices": [
         {
           "id": "P06-S01",
@@ -770,10 +770,14 @@
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/40",
           "title": "[P06-S01] crates/rcop-macos PlatformBackend, dispatch_source/vm_stat telemetry, taskpolicy/SIGSTOP, launchd & Gate 3a",
           "dependencies": [],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T06:09:03Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T07:08:00Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/57bfbe6",
+            "https://github.com/ndx-au/resource-cop/commit/043d030",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -785,10 +789,14 @@
           "dependencies": [
             "P06-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T06:09:16Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T07:08:07Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/bfea8d9",
+            "https://github.com/ndx-au/resource-cop/commit/043d030",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -800,10 +808,14 @@
           "dependencies": [
             "P06-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T06:09:19Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T07:08:18Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/fd9dcee",
+            "https://github.com/ndx-au/resource-cop/commit/043d030",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -817,10 +829,14 @@
             "P06-S02",
             "P06-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T06:09:28Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T07:08:26Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/1fba2ae",
+            "https://github.com/ndx-au/resource-cop/commit/043d030",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -837,8 +853,10 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T06:09:37Z",
-          "evidence_links": [],
+          "updated_at_utc": "2026-12-04T07:08:31Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/44#issuecomment-7404311057"
+          ],
           "blocking_links": [],
           "flags": []
         }
