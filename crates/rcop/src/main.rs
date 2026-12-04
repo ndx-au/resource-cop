@@ -1,3 +1,4 @@
+mod audit;
 mod disk;
 mod processes;
 mod run;
@@ -174,6 +175,33 @@ enum Commands {
         /// Output schema v1 JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// Audit OS and developer toolchain drift (`--fix`, `--dry-run`, `--json`).
+    Audit {
+        /// Apply recommended remediations with backups (unless `--dry-run` is also passed).
+        #[arg(long)]
+        fix: bool,
+        /// Preview remediation diffs without mutating any files.
+        #[arg(long)]
+        dry_run: bool,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+        /// Optional `/proc` root override for testing/fixtures.
+        #[arg(long, value_name = "PATH", hide = true)]
+        proc_root: Option<PathBuf>,
+        /// Optional `/sys` root override for testing/fixtures.
+        #[arg(long, value_name = "PATH", hide = true)]
+        sys_root: Option<PathBuf>,
+        /// Optional `/etc` root override for testing/fixtures.
+        #[arg(long, value_name = "PATH", hide = true)]
+        etc_root: Option<PathBuf>,
+        /// Optional Cargo config path override for testing/fixtures.
+        #[arg(long, value_name = "PATH", hide = true)]
+        cargo_config: Option<PathBuf>,
+        /// Optional Docker daemon.json path override for testing/fixtures.
+        #[arg(long, value_name = "PATH", hide = true)]
+        docker_daemon_json: Option<PathBuf>,
     },
     /// Manage or install the bundled workstation-agent skill.
     Skill {
@@ -538,6 +566,25 @@ fn main() -> ExitCode {
             allowlist_only,
             yes,
             json,
+        }),
+        Commands::Audit {
+            fix,
+            dry_run,
+            json,
+            proc_root,
+            sys_root,
+            etc_root,
+            cargo_config,
+            docker_daemon_json,
+        } => audit::execute_audit(audit::AuditArgs {
+            fix,
+            dry_run,
+            json,
+            proc_root,
+            sys_root,
+            etc_root,
+            cargo_config,
+            docker_daemon_json,
         }),
         Commands::Tui { interval_ms } => tui::run_tui(cli.socket, interval_ms),
         Commands::Skill { action } => match action {

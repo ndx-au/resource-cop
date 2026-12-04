@@ -1,4 +1,5 @@
 pub mod allowlist;
+pub mod audit;
 pub mod blackbox;
 pub mod config;
 pub mod error;
@@ -10,6 +11,9 @@ pub mod telemetry;
 
 pub use allowlist::{
     ProcessCandidate, ProtectedAllowlist, ProtectionError, DEFAULT_PROTECTED_COMMS,
+};
+pub use audit::{
+    build_unified_diff, AppliedFix, AuditFinding, AuditRemediation, AuditReport, AuditSeverity,
 };
 
 pub use blackbox::{

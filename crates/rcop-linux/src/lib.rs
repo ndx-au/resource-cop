@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod cgroup;
 pub mod disk;
 pub mod hardening;
