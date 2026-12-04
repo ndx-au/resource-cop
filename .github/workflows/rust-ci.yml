@@ -125,3 +125,57 @@ jobs:
         run: |
           chmod +x scripts/p06-macos-smoke.sh
           ./scripts/p06-macos-smoke.sh
+
+  windows-check:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check workspace lockfile sync
+        run: cargo check --workspace --locked
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --workspace --locked
+
+      - name: Verify dependency isolation boundaries (Windows)
+        shell: pwsh
+        run: |
+          if (cargo tree -p resource-copd | Select-String -Pattern '(egui|eframe|ratatui|ksni|tray-icon|gtk|webkit|tauri|electron)') {
+            Write-Error "Forbidden GUI/desktop crate found in resource-copd dependency tree!"
+            exit 1
+          }
+          if (cargo tree -p resource-cop-tray | Select-String -Pattern '(gtk|webkit|libadwaita|egui|eframe)') {
+            Write-Error "Forbidden GTK/WebView/egui crate found in resource-cop-tray dependency tree!"
+            exit 1
+          }
+          if (cargo tree -p resource-cop-ui | Select-String -Pattern '(electron|tauri|webkit)') {
+            Write-Error "Forbidden WebView/Electron crate found in resource-cop-ui dependency tree!"
+            exit 1
+          }
+
+      - name: Build release binaries and run Windows smoke check
+        shell: pwsh
+        run: |
+          cargo build --release --locked -p resource-copd -p rcop -p resource-cop-tray -p resource-cop-ui
+          ./target/release/rcop.exe --version
+          ./target/release/rcop.exe audit --json > $null
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 2) { exit $LASTEXITCODE }
