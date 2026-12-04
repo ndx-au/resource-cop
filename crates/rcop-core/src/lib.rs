@@ -2,6 +2,7 @@ pub mod allowlist;
 pub mod blackbox;
 pub mod config;
 pub mod error;
+pub mod governor;
 pub mod platform;
 pub mod telemetry;
 
@@ -19,6 +20,7 @@ pub use config::{
     SYSTEM_POLICY_PATH, USER_CONFIG_REL_PATH,
 };
 pub use error::CoreError;
+pub use governor::{GovernorAction, GovernorLevel, GovernorStateMachine, GovernorThresholds};
 pub use platform::{
     ContainerCapability, CpuIoCapability, FreezeCapability, HostHardware, MemoryCapCapability,
     PlatformBackend, PlatformCapabilities, PressureSignalCapability, TmpfsCapability,

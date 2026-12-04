@@ -3,7 +3,10 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 
-use rcop_core::{HostHardware, PlatformCapabilities, ProfileName};
+use rcop_core::{
+    GovernorLevel, HardeningStatus, HostHardware, PlatformCapabilities, ProfileName,
+    TelemetrySnapshot,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -153,7 +156,7 @@ pub struct PingResult {
 }
 
 /// Payload returned by `status` (schema v1).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusResult {
     pub schema_version: u32,
     pub daemon_version: String,
@@ -162,6 +165,18 @@ pub struct StatusResult {
     pub socket_path: String,
     pub hardware: HostHardware,
     pub capabilities: PlatformCapabilities,
+    #[serde(default)]
+    pub governor_level: GovernorLevel,
+    #[serde(default)]
+    pub telemetry: Option<TelemetrySnapshot>,
+    #[serde(default)]
+    pub hardening: Option<HardeningStatus>,
+    #[serde(default)]
+    pub active_throttled_scopes: usize,
+    #[serde(default)]
+    pub active_frozen_scopes: usize,
+    #[serde(default)]
+    pub incidents_recorded: u64,
 }
 
 /// Validates and decodes an incoming JSON-RPC request line.
@@ -364,6 +379,12 @@ mod tests {
                 cpu_cores: 8,
             },
             capabilities: caps,
+            governor_level: GovernorLevel::L0Healthy,
+            telemetry: None,
+            hardening: None,
+            active_throttled_scopes: 0,
+            active_frozen_scopes: 0,
+            incidents_recorded: 0,
         };
         let resp = IpcResponse::ok(7, status.clone());
         let resp_json = serde_json::to_string(&resp).unwrap();

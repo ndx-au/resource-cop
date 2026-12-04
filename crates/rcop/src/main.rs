@@ -106,6 +106,14 @@ fn main() -> ExitCode {
                             res.hardware.cpu_cores
                         );
                         println!("platform: {}", res.capabilities.platform);
+                        println!("governor: {:?}", res.governor_level);
+                        if let Some(ref tel) = res.telemetry {
+                            println!(
+                                "memory:   {:.1}% used ({} MiB avail)",
+                                tel.memory.used_percent,
+                                tel.memory.available_bytes / (1024 * 1024)
+                            );
+                        }
                     }
                     ExitCode::SUCCESS
                 }
