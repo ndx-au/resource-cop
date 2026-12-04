@@ -99,7 +99,17 @@
   3. Killing a lease-holding process (`SIGKILL`) automatically releases its lease within `< 2 s` so waiting agents unblock without manual intervention.
   4. `rcop tui` renders live telemetry in `< 5 MiB` RSS; `rcop skill install --target <tmp>` installs `skills/resource-cop/SKILL.md` cleanly and all CLI invocations documented in the skill execute without error.
   5. **Known-bad controls:** (a) Exceeding `MemoryMax` inside `rcop run` OOM-kills *only* the child scope while leaving the caller shell and daemon intact; (b) requesting a second `build` lease when `max_concurrent_builds=1` blocks/denies with exit code `2`/`3`.
-- **Workslice mappings** — *Uncomposed — compose at P02 entry.*
+- **Workslice mappings** — Composed at P02 entry (`P02-S01` through `P02-S07`). Earliest eligible slice: `P02-S01` ([#14](https://github.com/ndx-au/resource-cop/issues/14)) (with `P02-S02` ([#15](https://github.com/ndx-au/resource-cop/issues/15)) also unblocked in parallel).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P02-S01` | [#14](https://github.com/ndx-au/resource-cop/issues/14) | `rcop status`, `rcop budget --json` admission control (`0`/`2`/`3`/`1`), and `< 15 ms` p99 benchmark (Gate 1) | — |
+| `P02-S02` | [#15](https://github.com/ndx-au/resource-cop/issues/15) | Daemon-backed `rcop lease` concurrency semaphores with PIDFD/`SO_PEERCRED` auto-reap (Gates 3, 5b) | — |
+| `P02-S03` | [#16](https://github.com/ndx-au/resource-cop/issues/16) | `rcop freeze`/`thaw` and `rcop incidents` CLI & IPC commands | `P02-S01` |
+| `P02-S04` | [#17](https://github.com/ndx-au/resource-cop/issues/17) | `rcop run --profile` transient cgroup v2 scope wrapper, env injection & telemetry (Gates 2, 5a) | `P02-S01`, `P02-S02` |
+| `P02-S05` | [#18](https://github.com/ndx-au/resource-cop/issues/18) | `rcop tui` Ratatui emergency TTY UI (`< 5 MiB` RSS) (Gate 4) | `P02-S01`, `P02-S03` |
+| `P02-S06` | [#19](https://github.com/ndx-au/resource-cop/issues/19) | Bundled product skill `skills/resource-cop/SKILL.md` and `rcop skill install` (Gate 4) | `P02-S01`, `P02-S02`, `P02-S03`, `P02-S04`, `P02-S05` |
+| `P02-S07` | [#20](https://github.com/ndx-au/resource-cop/issues/20) | P02 integrated gate verification (Gates 1–5) and phase exit review | `P02-S01`, `P02-S02`, `P02-S03`, `P02-S04`, `P02-S05`, `P02-S06` |
 
 ---
 
