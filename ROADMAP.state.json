@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T08:19:53Z",
+  "reconciled_at_utc": "2026-12-04T08:25:01Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "8947cfbd32a35a1e459e877a79f952658c23bc33a4530131cccecd9f50a29f8a",
   "phases": [
@@ -872,8 +872,8 @@
       "id": "P07",
       "milestone": "M3",
       "title": "Windows 11 + WSL2 Backend & Tray (rcop-windows)",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P07-S05",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P07-S01",
@@ -964,10 +964,14 @@
             "P07-S03",
             "P07-S04"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-04T07:17:20Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-04T08:24:53Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/49#issuecomment-7405902490",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47295405802",
+            "https://github.com/ndx-au/resource-cop/actions/runs/47296781045"
+          ],
           "blocking_links": [],
           "flags": []
         }
