@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T03:10:15Z",
+  "reconciled_at_utc": "2026-12-04T03:12:46Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "ee7b08a9d4b4c81e3877f776bb72b7711869b4826d79f7a46d7f7c1c0215ec19",
+  "roadmap_sha256": "fedd3a47cf7c110e19ec2197b5272533643c42c608a70a317e7b8a9cc7881c3c",
   "phases": [
     {
       "id": "P00",
@@ -386,11 +386,117 @@
       "id": "P03",
       "milestone": "M1",
       "title": "Process Hygiene, Open-FD Safe Storage Sweeper & Core Drift Audit (Cargo + Docker)",
-      "status": "uncomposed",
-      "slices": [],
-      "flags": [
-        "uncomposed_future_phase"
-      ]
+      "status": "composed",
+      "earliest_eligible_slice": "P03-S01",
+      "slices": [
+        {
+          "id": "P03-S01",
+          "issue_number": 21,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/21",
+          "title": "[P03-S01] rcop processes signature aggregation (VmRSS + VmSwap), duplicate MCP/orphan detector, and safe freeze/reap (Gate 2)",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:11:54Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P03-S02",
+          "issue_number": 22,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/22",
+          "title": "[P03-S02] Open-FD (/proc/*/fd) safety gate, strict allowlist taxonomy, and symlink-escape protection (Gates 4a, 4b)",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:11:57Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P03-S03",
+          "issue_number": 24,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/24",
+          "title": "[P03-S03] rcop disk scan and rcop clean (/tmp, /var/tmp, dev artifacts, caches, Docker, journald) (Gates 4a, 4b)",
+          "dependencies": [
+            "P03-S02"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:12:13Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P03-S04",
+          "issue_number": 23,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/23",
+          "title": "[P03-S04] OS drift auditor and --fix/--dry-run remediation (zram, swappiness, /tmp cap, systemd-oomd, scope concentration) (Gate 3)",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:12:00Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P03-S05",
+          "issue_number": 25,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/25",
+          "title": "[P03-S05] Cargo and Docker (/workstation-containers.slice + daemon.json) guardrails and drift audit integration (Gate 3)",
+          "dependencies": [
+            "P03-S04"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:12:16Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P03-S06",
+          "issue_number": 26,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/26",
+          "title": "[P03-S06] Multi-agent + parallel cargo build stress harness (0 systemd-oomd terminal-scope wipes) (Gate 1)",
+          "dependencies": [
+            "P03-S01",
+            "P03-S03",
+            "P03-S05"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:12:25Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P03-S07",
+          "issue_number": 27,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/27",
+          "title": "[P03-S07] P03 integrated gate verification (Gates 1-4) and independent phase exit review",
+          "dependencies": [
+            "P03-S01",
+            "P03-S02",
+            "P03-S03",
+            "P03-S04",
+            "P03-S05",
+            "P03-S06"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T03:12:34Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        }
+      ],
+      "flags": []
     },
     {
       "id": "P04",

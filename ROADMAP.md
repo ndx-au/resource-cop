@@ -122,7 +122,17 @@
   2. `rcop processes --group-by mcp --json` accurately reports duplicate instance counts and combined `VmRSS + VmSwap` (verifying zram/swap inclusion).
   3. `rcop audit --json` accurately detects intentionally drifted `vm.swappiness`, uncapped `/tmp`, missing Cargo `build.jobs`, and unconfigured Docker slice, and generates valid, idempotent `--dry-run` remediation diffs.
   4. **Known-bad controls:** (a) `rcop clean` targeting a file held open by a live child process MUST refuse deletion and report the holding PID; (b) `rcop clean` targeting a symlink pointing outside allowlisted cache roots or inside a `.git` working tree MUST fail closed with `0` bytes removed.
-- **Workslice mappings** — *Uncomposed — compose at P03 entry.*
+- **Workslice mappings** — Composed at P03 entry (`P03-S01` through `P03-S07`). Earliest eligible slice: `P03-S01` ([#21](https://github.com/ndx-au/resource-cop/issues/21)) (with `P03-S02` ([#22](https://github.com/ndx-au/resource-cop/issues/22)) and `P03-S04` ([#23](https://github.com/ndx-au/resource-cop/issues/23)) also unblocked in parallel).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P03-S01` | [#21](https://github.com/ndx-au/resource-cop/issues/21) | `rcop processes` signature aggregation (`VmRSS + VmSwap`), duplicate MCP/orphan detector, and safe freeze/reap (Gate 2) | — |
+| `P03-S02` | [#22](https://github.com/ndx-au/resource-cop/issues/22) | Open-FD (`/proc/*/fd`) safety gate, strict allowlist taxonomy, and symlink-escape protection (Gates 4a, 4b) | — |
+| `P03-S03` | [#24](https://github.com/ndx-au/resource-cop/issues/24) | `rcop disk scan` and `rcop clean` (`/tmp`, `/var/tmp`, dev artifacts, caches, Docker, journald) (Gates 4a, 4b) | `P03-S02` |
+| `P03-S04` | [#23](https://github.com/ndx-au/resource-cop/issues/23) | OS drift auditor and `--fix`/`--dry-run` remediation (`zram`, `swappiness`, `/tmp` cap, `systemd-oomd`, scope concentration) (Gate 3) | — |
+| `P03-S05` | [#25](https://github.com/ndx-au/resource-cop/issues/25) | Cargo and Docker (`/workstation-containers.slice` + `daemon.json`) guardrails and drift audit integration (Gate 3) | `P03-S04` |
+| `P03-S06` | [#26](https://github.com/ndx-au/resource-cop/issues/26) | Multi-agent + parallel `cargo build` stress harness (`0` `systemd-oomd` terminal-scope wipes) (Gate 1) | `P03-S01`, `P03-S03`, `P03-S05` |
+| `P03-S07` | [#27](https://github.com/ndx-au/resource-cop/issues/27) | P03 integrated gate verification (Gates 1–4) and independent phase exit review | `P03-S01`, `P03-S02`, `P03-S03`, `P03-S04`, `P03-S05`, `P03-S06` |
 
 ---
 
