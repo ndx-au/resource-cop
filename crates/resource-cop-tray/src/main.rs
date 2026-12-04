@@ -1,4 +1,5 @@
 use std::io::{BufReader, BufWriter};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -512,31 +513,58 @@ fn send_ipc_request<T: DeserializeOwned>(
     socket_override: Option<&Path>,
     req: &IpcRequest,
 ) -> Result<T, String> {
-    let candidates = resolve_socket_candidates(socket_override);
-    let mut last_err = "no socket candidates".to_string();
-    for sock in candidates {
-        match UnixStream::connect(&sock) {
-            Ok(stream) => {
-                let _ = stream.set_read_timeout(Some(Duration::from_millis(800)));
-                let _ = stream.set_write_timeout(Some(Duration::from_millis(800)));
-                let writer_stream = stream.try_clone().map_err(|e| e.to_string())?;
-                let mut reader = BufReader::new(stream);
-                let mut writer = BufWriter::new(writer_stream);
-                write_frame(&mut writer, req).map_err(|e| e.to_string())?;
-                let line = read_frame_line(&mut reader).map_err(|e| e.to_string())?;
-                let resp: IpcResponse<T> =
-                    serde_json::from_str(&line).map_err(|e| e.to_string())?;
-                if let Some(err) = resp.error {
-                    return Err(format!("IPC {}: {}", err.code, err.message));
+    #[cfg(unix)]
+    {
+        let candidates = resolve_socket_candidates(socket_override);
+        let mut last_err = "no socket candidates".to_string();
+        for sock in candidates {
+            match UnixStream::connect(&sock) {
+                Ok(stream) => {
+                    let _ = stream.set_read_timeout(Some(Duration::from_millis(800)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_millis(800)));
+                    let writer_stream = stream.try_clone().map_err(|e| e.to_string())?;
+                    let mut reader = BufReader::new(stream);
+                    let mut writer = BufWriter::new(writer_stream);
+                    write_frame(&mut writer, req).map_err(|e| e.to_string())?;
+                    let line = read_frame_line(&mut reader).map_err(|e| e.to_string())?;
+                    let resp: IpcResponse<T> =
+                        serde_json::from_str(&line).map_err(|e| e.to_string())?;
+                    if let Some(err) = resp.error {
+                        return Err(format!("IPC {}: {}", err.code, err.message));
+                    }
+                    return resp
+                        .result
+                        .ok_or_else(|| "missing IPC result payload".to_string());
                 }
-                return resp
-                    .result
-                    .ok_or_else(|| "missing IPC result payload".to_string());
+                Err(err) => last_err = err.to_string(),
             }
-            Err(err) => last_err = err.to_string(),
         }
+        Err(last_err)
     }
-    Err(last_err)
+    #[cfg(target_os = "windows")]
+    {
+        let pipe_name = socket_override
+            .map(|p| p.to_string_lossy().to_string())
+            .filter(|s| s.starts_with(r"\\.\pipe\"))
+            .unwrap_or_else(|| {
+                rcop_windows::service::live::current_user_sid_string()
+                    .map(|sid| rcop_windows::service::resolve_windows_pipe_name(Some(&sid)))
+                    .unwrap_or_else(|_| rcop_windows::service::WINDOWS_NAMED_PIPE_PATH.to_string())
+            });
+        let pipe_file = rcop_windows::service::live::connect_named_pipe_client(&pipe_name)
+            .map_err(|e| e.to_string())?;
+        let writer_file = pipe_file.try_clone().map_err(|e| e.to_string())?;
+        let mut reader = BufReader::new(pipe_file);
+        let mut writer = BufWriter::new(writer_file);
+        write_frame(&mut writer, req).map_err(|e| e.to_string())?;
+        let line = read_frame_line(&mut reader).map_err(|e| e.to_string())?;
+        let resp: IpcResponse<T> = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+        if let Some(err) = resp.error {
+            return Err(format!("IPC {}: {}", err.code, err.message));
+        }
+        resp.result
+            .ok_or_else(|| "missing IPC result payload".to_string())
+    }
 }
 
 fn spawn_ui_detached(
@@ -589,7 +617,7 @@ fn spawn_rcop_clean_dry_run() -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod macos_tray {
     use super::*;
     use rcop_ipc::{FreezeThawRequest, FreezeThawResult, SetProfileRequest, SetProfileResult};
@@ -785,17 +813,17 @@ mod macos_tray {
 
 fn main() -> ExitCode {
     let args = Args::parse();
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         macos_tray::run(args)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
     {
         run_linux_tray(args)
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn run_linux_tray(args: Args) -> ExitCode {
     let cfg = Arc::new(TrayConfig {
         socket_override: args.socket,

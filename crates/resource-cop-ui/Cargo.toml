@@ -9,9 +9,14 @@ clap.workspace = true
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 rcop-core = { path = "../rcop-core" }
 rcop-ipc = { path = "../rcop-ipc" }
-rcop-linux = { path = "../rcop-linux" }
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rcop-linux = { path = "../rcop-linux" }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+rcop-windows = { path = "../rcop-windows" }
 
 [lints]
 workspace = true

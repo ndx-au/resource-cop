@@ -2,6 +2,7 @@ use std::process::{Command, Stdio};
 
 use eframe::egui::{self, Color32, RichText};
 use rcop_core::{build_pkexec_args, AuditSeverity, PolkitAction};
+#[cfg(unix)]
 use rcop_linux::oomd::read_recent_oomd_events;
 
 use crate::ipc_client::fetch_incidents;
@@ -117,12 +118,15 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
         }
     }
 
-    let oomd_events = read_recent_oomd_events(60, 5);
-    if !oomd_events.is_empty() {
-        ui.add_space(4.0);
-        ui.strong("Recent systemd-oomd journal events (last 60m):");
-        for ev in oomd_events {
-            ui.label(format!("{} | {}", ev.timestamp_usec, ev.message));
+    #[cfg(unix)]
+    {
+        let oomd_events = read_recent_oomd_events(60, 5);
+        if !oomd_events.is_empty() {
+            ui.add_space(4.0);
+            ui.strong("Recent systemd-oomd journal events (last 60m):");
+            for ev in oomd_events {
+                ui.label(format!("{} | {}", ev.timestamp_usec, ev.message));
+            }
         }
     }
 }

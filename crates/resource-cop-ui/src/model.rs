@@ -1,14 +1,20 @@
 use std::collections::{HashMap, VecDeque};
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 
 use rcop_core::{
     aggregate_processes, AuditReport, GovernorLevel, HostHardware, PlatformCapabilities,
     ProcessGroupBy, ProcessReport, ProtectedAllowlist, DEFAULT_MAX_MCP_DUPES,
 };
 use rcop_ipc::{IncidentSummary, StatusResult};
+#[cfg(unix)]
 use rcop_linux::audit::{run_audit, AuditRoots};
+#[cfg(unix)]
 use rcop_linux::disk::{scan_disk, DiskScanOptions, DiskScanReport};
+#[cfg(unix)]
 use rcop_linux::processes::scan_proc_processes;
+#[cfg(unix)]
 use rcop_linux::telemetry::read_tmpfs_statvfs;
 
 pub const PSI_HISTORY_CAP: usize = 60;
@@ -71,6 +77,56 @@ pub struct CapabilityBadge {
 
 /// Derives honest capability badges from [`PlatformCapabilities`] (PRD Section 5.4).
 pub fn capability_badges_for(caps: &PlatformCapabilities) -> Vec<CapabilityBadge> {
+    if caps.platform == "windows" {
+        return vec![
+            CapabilityBadge {
+                label: if caps.memory_caps.hard_cap {
+                    "Job Object Hard Cap".to_string()
+                } else {
+                    "Job Object Hard Cap: Unsupported".to_string()
+                },
+                supported: caps.memory_caps.hard_cap,
+                detail: caps.memory_caps.mechanism.clone(),
+            },
+            CapabilityBadge {
+                label: if caps.cpu_io_restraint.cpu_quota {
+                    "EcoQoS / ProBalance".to_string()
+                } else {
+                    "EcoQoS / ProBalance: Unsupported".to_string()
+                },
+                supported: caps.cpu_io_restraint.cpu_quota,
+                detail: caps.cpu_io_restraint.mechanism.clone(),
+            },
+            CapabilityBadge {
+                label: if caps.freeze_thaw.process_group_signal {
+                    "NtSuspendProcess".to_string()
+                } else {
+                    "NtSuspendProcess: Unsupported".to_string()
+                },
+                supported: caps.freeze_thaw.process_group_signal,
+                detail: caps.freeze_thaw.mechanism.clone(),
+            },
+            CapabilityBadge {
+                label: if caps.container_caps.vm_config_audit {
+                    ".wslconfig / Docker Audit".to_string()
+                } else {
+                    ".wslconfig / Docker Audit: Unsupported".to_string()
+                },
+                supported: caps.container_caps.vm_config_audit,
+                detail: caps.container_caps.mechanism.clone(),
+            },
+            CapabilityBadge {
+                label: if caps.tray_support.notification_area {
+                    "Notification Area Tray".to_string()
+                } else {
+                    "Notification Area Tray: Unsupported".to_string()
+                },
+                supported: caps.tray_support.notification_area,
+                detail: caps.tray_support.mechanism.clone(),
+            },
+        ];
+    }
+
     let mut badges = Vec::with_capacity(5);
     badges.push(CapabilityBadge {
         label: format!("Platform: {}", caps.platform),
@@ -141,6 +197,7 @@ pub struct UiState {
     pub process_report: Option<ProcessReport>,
     pub process_filter_mcp_only: bool,
     pub incidents: Vec<IncidentSummary>,
+    #[cfg(unix)]
     pub disk_report: Option<DiskScanReport>,
     pub clean_preview_lines: Vec<String>,
     pub clean_confirm_armed: bool,
@@ -163,6 +220,7 @@ impl Default for UiState {
             process_report: None,
             process_filter_mcp_only: false,
             incidents: Vec::new(),
+            #[cfg(unix)]
             disk_report: None,
             clean_preview_lines: Vec::new(),
             clean_confirm_armed: false,
@@ -200,7 +258,11 @@ impl UiState {
     }
 
     pub fn refresh_processes(&mut self) {
-        if let Ok(samples) = scan_proc_processes(Path::new("/proc")) {
+        #[cfg(unix)]
+        let samples_opt = scan_proc_processes(Path::new("/proc")).ok();
+        #[cfg(target_os = "windows")]
+        let samples_opt = Some(rcop_windows::telemetry::live::sample_windows_processes());
+        if let Some(samples) = samples_opt {
             let group_by = if self.process_filter_mcp_only {
                 ProcessGroupBy::Mcp
             } else {
@@ -218,8 +280,11 @@ impl UiState {
     }
 
     pub fn refresh_storage(&mut self) {
-        let opts = DiskScanOptions::default();
-        self.disk_report = Some(scan_disk(&opts));
+        #[cfg(unix)]
+        {
+            let opts = DiskScanOptions::default();
+            self.disk_report = Some(scan_disk(&opts));
+        }
         self.clean_preview_lines.clear();
         self.clean_confirm_armed = false;
     }
@@ -233,17 +298,37 @@ impl UiState {
                 ram_bytes: 16 * 1024 * 1024 * 1024,
                 cpu_cores: 8,
             });
-        let roots = AuditRoots::default();
-        if let Ok(report) = run_audit(&roots, &hw, false, true) {
-            self.audit_report = Some(report);
+        #[cfg(unix)]
+        {
+            let roots = AuditRoots::default();
+            if let Ok(report) = run_audit(&roots, &hw, false, true) {
+                self.audit_report = Some(report);
+            }
+        }
+        #[cfg(target_os = "windows")]
+        {
+            let roots = rcop_windows::audit::WindowsAuditRoots::default();
+            if let Ok(report) =
+                rcop_windows::audit::run_windows_container_audit(&roots, &hw, false, true)
+            {
+                self.audit_report = Some(report);
+            }
         }
     }
 
     pub fn local_tmp_telemetry(&self) -> Option<rcop_core::TmpfsTelemetry> {
-        self.status
+        let from_status = self
+            .status
             .as_ref()
-            .and_then(|s| s.telemetry.as_ref().and_then(|t| t.tmpfs.clone()))
-            .or_else(|| read_tmpfs_statvfs(Path::new("/tmp")).ok())
+            .and_then(|s| s.telemetry.as_ref().and_then(|t| t.tmpfs.clone()));
+        #[cfg(unix)]
+        {
+            from_status.or_else(|| read_tmpfs_statvfs(Path::new("/tmp")).ok())
+        }
+        #[cfg(not(unix))]
+        {
+            from_status
+        }
     }
 
     pub fn capability_badges(&self) -> Vec<CapabilityBadge> {
@@ -416,5 +501,72 @@ mod tests {
         assert!(linux_badges
             .iter()
             .any(|b| b.label == "Atomic Freeze: cgroup.freeze" && b.supported));
+    }
+
+    #[test]
+    fn gate_2_capability_badges_reflect_windows_matrix() {
+        use rcop_core::{
+            ContainerCapability, CpuIoCapability, FreezeCapability, MemoryCapCapability,
+            PressureSignalCapability, TmpfsCapability, TrayCapability,
+        };
+        let win_caps = PlatformCapabilities {
+            platform: "windows".to_string(),
+            pressure_signals: PressureSignalCapability {
+                psi_epoll: false,
+                cgroup_memory_pressure: false,
+                mechanism: "GlobalMemoryStatusEx, pagefile commit delta, ETW".to_string(),
+            },
+            memory_caps: MemoryCapCapability {
+                hard_cap: true,
+                soft_throttle: true,
+                mechanism: "Job Objects (JobMemoryLimit / ProcessMemoryLimit)".to_string(),
+            },
+            cpu_io_restraint: CpuIoCapability {
+                cpu_quota: true,
+                cpu_weight: false,
+                io_weight: false,
+                nice: true,
+                ionice: false,
+                mechanism: "Job Objects CpuRateControl + EcoQoS / ProBalance".to_string(),
+            },
+            freeze_thaw: FreezeCapability {
+                cgroup_freeze: false,
+                process_group_signal: true,
+                mechanism: "NtSuspendProcess / Job suspend".to_string(),
+            },
+            container_caps: ContainerCapability {
+                dedicated_slice: false,
+                vm_config_audit: true,
+                mechanism: ".wslconfig + Docker Desktop VM config audit".to_string(),
+            },
+            tmpfs_monitoring: TmpfsCapability {
+                statvfs_available: false,
+                open_fd_check: true,
+                mechanism: "Temp dir / pagefile growth + Windows handle lock probe".to_string(),
+            },
+            tray_support: TrayCapability {
+                status_notifier_item: false,
+                menu_bar: false,
+                notification_area: true,
+                mechanism: "tray-icon (Notification Area)".to_string(),
+            },
+        };
+
+        let badges = capability_badges_for(&win_caps);
+        assert!(badges
+            .iter()
+            .any(|b| b.label == "Job Object Hard Cap" && b.supported));
+        assert!(badges
+            .iter()
+            .any(|b| b.label == "EcoQoS / ProBalance" && b.supported));
+        assert!(badges
+            .iter()
+            .any(|b| b.label == "NtSuspendProcess" && b.supported));
+        assert!(badges
+            .iter()
+            .any(|b| b.label == ".wslconfig / Docker Audit" && b.supported));
+        assert!(badges
+            .iter()
+            .any(|b| b.label == "Notification Area Tray" && b.supported));
     }
 }

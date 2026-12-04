@@ -1,7 +1,10 @@
+#[cfg(unix)]
 use std::path::Path;
+#[cfg(unix)]
 use std::time::Duration;
 
 use eframe::egui::{self, Color32, RichText};
+#[cfg(unix)]
 use rcop_linux::processes::{safe_freeze_pid, safe_reap_pid};
 
 use crate::ipc_client::freeze_or_thaw;
@@ -102,6 +105,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
                                     }
                                 }
                             } else if let Some(pid) = first_pid {
+                                #[cfg(unix)]
                                 match safe_freeze_pid(pid, Path::new("/proc"), &state.allowlist) {
                                     Ok(()) => {
                                         state.action_banner = Some(format!("Frozen PID {pid}"))
@@ -109,6 +113,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
                                     Err(e) => {
                                         state.action_banner = Some(format!("Freeze blocked: {e}"))
                                     }
+                                }
+                                #[cfg(not(unix))]
+                                {
+                                    state.action_banner =
+                                        Some(format!("Freeze PID {pid} requires running daemon"));
                                 }
                             }
                         }
@@ -138,6 +147,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
 
                         if ui.small_button("Terminate").clicked() {
                             if let Some(pid) = first_pid {
+                                #[cfg(unix)]
                                 match safe_reap_pid(
                                     pid,
                                     Path::new("/proc"),
@@ -153,6 +163,12 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
                                         state.action_banner =
                                             Some(format!("Terminate blocked: {e}"))
                                     }
+                                }
+                                #[cfg(not(unix))]
+                                {
+                                    state.action_banner = Some(format!(
+                                        "Terminate PID {pid} via Job Object or Freeze on Windows"
+                                    ));
                                 }
                             }
                         }

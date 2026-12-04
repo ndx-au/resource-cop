@@ -1,13 +1,19 @@
+#![cfg_attr(not(unix), allow(unused_imports, unused_variables))]
+
+#[cfg(unix)]
 use std::path::Path;
 
 use eframe::egui::{self, Color32, RichText};
+#[cfg(unix)]
 use rcop_linux::disk::{allowlist_roots_from_options, DiskScanItem, DiskScanOptions};
+#[cfg(unix)]
 use rcop_linux::hygiene::safe_delete_path;
 
 use crate::model::UiState;
 
 const MIB: f64 = 1024.0 * 1024.0;
 
+#[cfg(unix)]
 pub fn format_lock_badge(item: &DiskScanItem) -> (String, Color32) {
     if item.open_fd_holders.is_empty() {
         ("Safe".to_string(), Color32::from_rgb(16, 185, 129))
@@ -20,6 +26,7 @@ pub fn format_lock_badge(item: &DiskScanItem) -> (String, Color32) {
     }
 }
 
+#[cfg(unix)]
 pub fn build_dry_run_preview(items: &[DiskScanItem]) -> Vec<String> {
     items
         .iter()
@@ -35,6 +42,13 @@ pub fn build_dry_run_preview(items: &[DiskScanItem]) -> Vec<String> {
         .collect()
 }
 
+#[cfg(not(unix))]
+pub fn render(ui: &mut egui::Ui, _state: &mut UiState) {
+    ui.heading("Storage & Temp Hygiene");
+    ui.label("Use `rcop clean --paths <PATH>` on Windows for handle-locked safe cache sweeping.");
+}
+
+#[cfg(unix)]
 pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
     ui.horizontal(|ui| {
         ui.heading("Storage & tmpfs Hygiene");
@@ -146,7 +160,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use rcop_core::{CacheCategory, OpenFdHolder};
