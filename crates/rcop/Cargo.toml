@@ -10,12 +10,17 @@ crossterm = "0.28"
 ratatui = { version = "0.29", default-features = false, features = ["crossterm"] }
 rcop-core = { path = "../rcop-core" }
 rcop-ipc = { path = "../rcop-ipc" }
-rcop-linux = { path = "../rcop-linux" }
 serde.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rcop-linux = { path = "../rcop-linux" }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 rcop-macos = { path = "../rcop-macos" }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+rcop-windows = { path = "../rcop-windows" }
 
 [dev-dependencies]
 tempfile.workspace = true

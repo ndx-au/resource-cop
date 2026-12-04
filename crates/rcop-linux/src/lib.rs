@@ -1,14 +1,24 @@
+#[cfg(unix)]
 pub mod audit;
+#[cfg(unix)]
 pub mod cgroup;
+#[cfg(unix)]
 pub mod disk;
+#[cfg(unix)]
 pub mod hardening;
+#[cfg(unix)]
 pub mod hygiene;
+#[cfg(unix)]
 pub mod ipc;
+#[cfg(unix)]
 pub mod oomd;
+#[cfg(unix)]
 pub mod pidfd;
+#[cfg(unix)]
 pub mod processes;
 #[cfg(target_os = "linux")]
 pub mod psi;
+#[cfg(unix)]
 pub mod telemetry;
 
 use std::fs;

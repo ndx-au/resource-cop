@@ -7,15 +7,20 @@ use rcop_ipc::{
     BudgetKind, BudgetRequest, BudgetResult, LeaseAcquireRequest, LeaseAcquireResult,
     LeaseAcquireStatus, LeaseActionResult, LeaseReleaseRequest, RpcMethod,
 };
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 use rcop_linux::audit::{run_audit, AuditRoots};
+#[cfg(unix)]
 use rcop_linux::disk::{scan_disk, DiskScanOptions};
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 use rcop_linux::LinuxBackend;
 #[cfg(target_os = "macos")]
 use rcop_macos::audit::{run_macos_container_audit, MacOsAuditRoots};
 #[cfg(target_os = "macos")]
 use rcop_macos::MacOsBackend;
+#[cfg(target_os = "windows")]
+use rcop_windows::audit::{run_windows_container_audit, WindowsAuditRoots};
+#[cfg(target_os = "windows")]
+use rcop_windows::WindowsBackend;
 use serde_json::{json, Value};
 
 use crate::{parse_byte_size, parse_duration_secs, resolve_socket, send_rpc_with_params};
@@ -366,30 +371,47 @@ fn call_tool(
                 .get("allowlist_only")
                 .and_then(Value::as_bool)
                 .unwrap_or(true);
-            let opts = DiskScanOptions {
-                include_system_probes: false,
-                ..DiskScanOptions::default()
-            };
-            let report = scan_disk(&opts);
-            Ok(tool_ok_json(&report))
+            #[cfg(unix)]
+            {
+                let opts = DiskScanOptions {
+                    include_system_probes: false,
+                    ..DiskScanOptions::default()
+                };
+                let report = scan_disk(&opts);
+                Ok(tool_ok_json(&report))
+            }
+            #[cfg(not(unix))]
+            {
+                Ok(tool_ok_json(&json!({
+                    "schema_version": 1,
+                    "items": [],
+                    "total_reclaimable_bytes": 0
+                })))
+            }
         }
         "audit_system" => {
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             let backend = LinuxBackend::new();
             #[cfg(target_os = "macos")]
             let backend = MacOsBackend::new();
+            #[cfg(target_os = "windows")]
+            let backend = WindowsBackend::new();
             let hw = backend.host_hardware().map_err(|e| {
                 (
                     JSONRPC_INVALID_PARAMS,
                     format!("failed to read host hardware: {e}"),
                 )
             })?;
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             let report = run_audit(&AuditRoots::default(), &hw, false, true)
                 .map_err(|e| (JSONRPC_INVALID_PARAMS, format!("audit failed: {e}")))?;
             #[cfg(target_os = "macos")]
             let report = run_macos_container_audit(&MacOsAuditRoots::default(), &hw, false, true)
                 .map_err(|e| (JSONRPC_INVALID_PARAMS, format!("audit failed: {e}")))?;
+            #[cfg(target_os = "windows")]
+            let report =
+                run_windows_container_audit(&WindowsAuditRoots::default(), &hw, false, true)
+                    .map_err(|e| (JSONRPC_INVALID_PARAMS, format!("audit failed: {e}")))?;
             Ok(tool_ok_json(&report))
         }
         other => Err((

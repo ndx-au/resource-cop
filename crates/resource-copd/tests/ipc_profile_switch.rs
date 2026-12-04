@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use std::io::{BufReader, BufWriter};
 use std::os::unix::net::UnixStream;
 use std::path::Path;

@@ -2900,6 +2900,7 @@ dependencies = [
  "rcop-ipc",
  "rcop-linux",
  "rcop-macos",
+ "rcop-windows",
  "serde",
  "serde_json",
  "tempfile",
@@ -2951,6 +2952,18 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rcop-windows"
+version = "0.1.0"
+dependencies = [
+ "rcop-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3017,6 +3030,7 @@ dependencies = [
  "ksni",
  "rcop-core",
  "rcop-ipc",
+ "rcop-windows",
  "serde",
  "serde_json",
  "tempfile",
@@ -3032,6 +3046,7 @@ dependencies = [
  "rcop-core",
  "rcop-ipc",
  "rcop-linux",
+ "rcop-windows",
  "serde",
  "serde_json",
 ]
@@ -3046,6 +3061,7 @@ dependencies = [
  "rcop-ipc",
  "rcop-linux",
  "rcop-macos",
+ "rcop-windows",
  "serde_json",
  "tempfile",
 ]

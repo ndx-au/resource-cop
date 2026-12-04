@@ -8,6 +8,7 @@ mod skill;
 mod tui;
 
 use std::io::{BufReader, BufWriter};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -731,7 +732,10 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
                 Ok(p) => p,
                 Err(msg) => return print_offline_error(&msg, json),
             };
+            #[cfg(unix)]
             let holder_pid = pid.unwrap_or_else(std::os::unix::process::parent_id);
+            #[cfg(not(unix))]
+            let holder_pid = pid.unwrap_or_else(std::process::id);
             let req = LeaseAcquireRequest {
                 slot,
                 owner,
@@ -933,17 +937,39 @@ fn send_rpc_with_params<P: Serialize, T: DeserializeOwned>(
 }
 
 fn send_raw_rpc<T: DeserializeOwned>(socket_path: &PathBuf, req: &IpcRequest) -> Result<T, String> {
-    let stream = UnixStream::connect(socket_path).map_err(|e| {
-        format!(
-            "cannot connect to resource-copd at {}: {e}",
-            socket_path.display()
-        )
-    })?;
-    let writer_stream = stream
-        .try_clone()
-        .map_err(|e| format!("failed to clone IPC stream: {e}"))?;
-    let mut writer = BufWriter::new(writer_stream);
-    let mut reader = BufReader::new(stream);
+    #[cfg(unix)]
+    let (mut writer, mut reader) = {
+        let stream = UnixStream::connect(socket_path).map_err(|e| {
+            format!(
+                "cannot connect to resource-copd at {}: {e}",
+                socket_path.display()
+            )
+        })?;
+        let writer_stream = stream
+            .try_clone()
+            .map_err(|e| format!("failed to clone IPC stream: {e}"))?;
+        (BufWriter::new(writer_stream), BufReader::new(stream))
+    };
+
+    #[cfg(target_os = "windows")]
+    let (mut writer, mut reader) = {
+        let pipe_str = socket_path.to_string_lossy();
+        let pipe_name = if pipe_str.starts_with(r"\\.\pipe\") {
+            pipe_str.to_string()
+        } else {
+            rcop_windows::service::live::current_user_sid_string()
+                .map(|sid| rcop_windows::service::resolve_windows_pipe_name(Some(&sid)))
+                .unwrap_or_else(|_| rcop_windows::service::WINDOWS_NAMED_PIPE_PATH.to_string())
+        };
+        let pipe_file = rcop_windows::service::live::connect_named_pipe_client(&pipe_name)
+            .map_err(|e| {
+                format!("cannot connect to resource-copd Named Pipe at {pipe_name}: {e}")
+            })?;
+        let writer_file = pipe_file
+            .try_clone()
+            .map_err(|e| format!("failed to clone Named Pipe handle: {e}"))?;
+        (BufWriter::new(writer_file), BufReader::new(pipe_file))
+    };
 
     write_frame(&mut writer, req).map_err(|e| format!("failed to send IPC request: {e}"))?;
 

@@ -1,4 +1,5 @@
 #![cfg(target_os = "linux")]
+#![cfg(unix)]
 
 use std::fs;
 use std::process::{Command, Stdio};

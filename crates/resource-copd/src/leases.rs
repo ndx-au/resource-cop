@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use std::os::unix::io::{AsRawFd, OwnedFd, RawFd};
 use std::time::{Duration, Instant};
 

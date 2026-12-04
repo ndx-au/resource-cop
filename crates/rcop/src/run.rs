@@ -272,6 +272,38 @@ fn run_in_transient_scope(
     injected_env: &BTreeMap<String, String>,
     cmd: &[String],
 ) -> ScopeOutcome {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = (scope_name, memory_high_bytes, io_weight, injected_env);
+        let cfg = rcop_windows::job::JobObjectConfig {
+            job_memory_limit_bytes: Some(memory_max_bytes),
+            process_memory_limit_bytes: Some(memory_max_bytes),
+            cpu_rate_pct: Some(cpu_quota_percent.clamp(1, 100) as u8),
+            kill_on_job_close: true,
+        };
+        return match rcop_windows::job::live::run_in_job_object(&cmd[0], &cmd[1..], &cfg) {
+            Ok(out) => ScopeOutcome {
+                cgroup_path: None,
+                isolation_mode: "windows-job-object".to_string(),
+                peak_bytes: out.peak_job_memory_bytes,
+                memory_events_high: u64::from(out.memory_limit_breached),
+                oom_killed: out.memory_limit_breached,
+                exit_code: out.exit_code,
+            },
+            Err(err) => {
+                eprintln!("error: Windows Job Object execution failed: {err}");
+                ScopeOutcome {
+                    cgroup_path: None,
+                    isolation_mode: "windows-job-object".to_string(),
+                    peak_bytes: 0,
+                    memory_events_high: 0,
+                    oom_killed: false,
+                    exit_code: 1,
+                }
+            }
+        };
+    }
+
     if systemd_user_scope_available() {
         let mut command = Command::new("systemd-run");
         command
@@ -483,14 +515,16 @@ fn read_proc_rss_bytes(pid: u32) -> Option<u64> {
 }
 
 fn status_to_exit_code(status: std::process::ExitStatus) -> i32 {
+    #[cfg(unix)]
     use std::os::unix::process::ExitStatusExt;
     if let Some(code) = status.code() {
-        code
-    } else if let Some(sig) = status.signal() {
-        128 + sig
-    } else {
-        1
+        return code;
     }
+    #[cfg(unix)]
+    if let Some(sig) = status.signal() {
+        return 128 + sig;
+    }
+    1
 }
 
 fn build_injected_env(

@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use clap::ValueEnum;
 use rcop_core::{aggregate_processes, ProcessGroupBy, ProtectedAllowlist, DEFAULT_MAX_MCP_DUPES};
+#[cfg(unix)]
 use rcop_linux::cgroup::{EnforcementError, TerminationOutcome};
+#[cfg(unix)]
 use rcop_linux::processes::{safe_freeze_pid, safe_reap_pid, sample_processes_with_cpu_deltas};
 use serde::Serialize;
 
@@ -53,6 +55,86 @@ struct ProcessActionResult {
     error: Option<String>,
 }
 
+#[cfg(not(unix))]
+pub fn execute_processes(args: ProcessesArgs) -> ExitCode {
+    let _ = (args.proc_root, args.sample_window_ms, args.grace_ms);
+    if let Some(action) = args.action {
+        let Some(pid) = args.pid else {
+            return print_proc_error("--pid is required when --action is specified", args.json);
+        };
+        #[cfg(target_os = "windows")]
+        {
+            let allowlist = rcop_windows::restraint::WindowsProtectedAllowlist::default();
+            match action {
+                ProcessActionArg::Freeze => {
+                    match rcop_windows::restraint::live::suspend_process(
+                        pid,
+                        &pid.to_string(),
+                        &allowlist,
+                    ) {
+                        Ok(()) => {
+                            if args.json {
+                                println!(
+                                    "{}",
+                                    serde_json::to_string(&ProcessActionResult {
+                                        schema_version: 1,
+                                        action: "freeze",
+                                        pid,
+                                        allowed: true,
+                                        outcome: "suspended".to_string(),
+                                        error: None,
+                                    })
+                                    .unwrap()
+                                );
+                            }
+                            return ExitCode::SUCCESS;
+                        }
+                        Err(e) => return print_proc_error(&e.to_string(), args.json),
+                    }
+                }
+                ProcessActionArg::Reap => {
+                    return print_proc_error(
+                        "reap via cgroup is Linux-only; use Job Objects or Freeze on Windows",
+                        args.json,
+                    );
+                }
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = (action, pid);
+            return ExitCode::FAILURE;
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let allowlist = ProtectedAllowlist::new(std::process::id());
+        let samples = rcop_windows::telemetry::live::sample_windows_processes();
+        let deltas = std::collections::HashMap::new();
+        let max_dupes = args.max_dupes.unwrap_or(DEFAULT_MAX_MCP_DUPES);
+        let report = aggregate_processes(
+            &samples,
+            &deltas,
+            args.group_by.into(),
+            max_dupes,
+            &allowlist,
+        );
+        if args.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).expect("ProcessReport serializes")
+            );
+        } else {
+            println!(
+                "group_by: {} | processes: {} | groups: {}",
+                report.group_by, report.total_processes, report.total_groups
+            );
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+#[cfg(unix)]
 pub fn execute_processes(args: ProcessesArgs) -> ExitCode {
     let proc_root = args.proc_root.unwrap_or_else(|| PathBuf::from("/proc"));
     let allowlist = ProtectedAllowlist::new(std::process::id());
@@ -126,6 +208,7 @@ pub fn execute_processes(args: ProcessesArgs) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+#[cfg(unix)]
 fn handle_action(
     action: ProcessActionArg,
     pid: u32,
