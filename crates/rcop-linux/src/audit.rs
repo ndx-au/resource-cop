@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rcop_core::{
     build_unified_diff, AppliedFix, AuditFinding, AuditRemediation, AuditReport, AuditSeverity,
-    CoreError, HostHardware,
+    Config, CoreError, HostHardware, ProfileName,
 };
 
 use crate::processes::scan_proc_processes;
@@ -67,12 +67,20 @@ pub fn run_audit(
     dry_run: bool,
 ) -> Result<AuditReport, CoreError> {
     let effective_dry_run = dry_run || !fix;
-    let findings = vec![
+    let mut findings = vec![
         audit_zram_swappiness(roots),
         audit_tmpfs_cap(roots, hw),
         audit_systemd_oomd(roots),
         audit_terminal_scope_concentration(roots, hw),
     ];
+    if let Some(cargo_finding) = audit_cargo_guardrails(roots, hw) {
+        findings.push(cargo_finding);
+    }
+    if let Some(docker_daemon_finding) = audit_docker_daemon_json(roots) {
+        findings.push(docker_daemon_finding);
+    }
+    findings.push(audit_docker_slice(roots, hw));
+    findings.push(audit_idle_container_daemon(roots));
 
     let mut applied_fixes = Vec::new();
     if fix && !effective_dry_run {
@@ -460,6 +468,351 @@ fn is_terminal_scope(cgroup_path: &str) -> bool {
         && lower.ends_with(".scope")
 }
 
+fn audit_cargo_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let cargo_path = roots.cargo_config_path.as_ref()?;
+    let defaults = Config::from_profile(ProfileName::Balanced, *hw).ok()?;
+    let max_jobs = defaults.cargo.jobs as i64;
+
+    let existing = fs::read_to_string(cargo_path).ok();
+    let mut doc: toml::Table = existing
+        .as_deref()
+        .and_then(|s| toml::from_str::<toml::Table>(s).ok())
+        .unwrap_or_default();
+
+    let current_jobs = doc
+        .get("build")
+        .and_then(|b| b.as_table())
+        .and_then(|b| b.get("jobs"))
+        .and_then(|j| j.as_integer());
+
+    let has_fast_linker = doc
+        .get("target")
+        .and_then(|t| t.as_table())
+        .and_then(|t| t.get("x86_64-unknown-linux-gnu"))
+        .and_then(|t| t.as_table())
+        .and_then(|t| t.get("rustflags"))
+        .and_then(|rf| rf.as_array())
+        .is_some_and(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str())
+                .any(|s| s.contains("lld") || s.contains("mold"))
+        });
+
+    let has_line_tables = doc
+        .get("profile")
+        .and_then(|p| p.as_table())
+        .and_then(|p| p.get("dev"))
+        .and_then(|d| d.as_table())
+        .and_then(|d| d.get("debug"))
+        .and_then(|dbg| dbg.as_str())
+        .is_some_and(|s| s == "line-tables-only" || s == "limited");
+
+    let jobs_ok = current_jobs.is_some_and(|j| j > 0 && j <= max_jobs);
+    if jobs_ok && has_fast_linker && has_line_tables {
+        return Some(AuditFinding {
+            id: "toolchain.cargo_guardrails".to_string(),
+            category: "cargo".to_string(),
+            severity: AuditSeverity::Ok,
+            current_value: format!(
+                "build.jobs={}, fast-linker=ok, profile.dev.debug=line-tables-only",
+                current_jobs.unwrap_or(max_jobs)
+            ),
+            recommended_value: format!("build.jobs<={max_jobs}, lld/mold, line-tables-only"),
+            message: "Cargo build concurrency, linker, and debuginfo caps are configured."
+                .to_string(),
+            remediation: None,
+        });
+    }
+
+    // Build merged desired TOML document preserving existing unrelated keys.
+    let build_tbl = doc
+        .entry("build")
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    if let toml::Value::Table(ref mut t) = build_tbl {
+        if !jobs_ok {
+            t.insert("jobs".to_string(), toml::Value::Integer(max_jobs));
+        }
+    }
+
+    if !has_fast_linker {
+        let target_tbl = doc
+            .entry("target")
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+        if let toml::Value::Table(ref mut t) = target_tbl {
+            let linux_tbl = t
+                .entry("x86_64-unknown-linux-gnu")
+                .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+            if let toml::Value::Table(ref mut lt) = linux_tbl {
+                lt.insert(
+                    "rustflags".to_string(),
+                    toml::Value::Array(vec![
+                        toml::Value::String("-C".to_string()),
+                        toml::Value::String("link-arg=-fuse-ld=lld".to_string()),
+                    ]),
+                );
+            }
+        }
+    }
+
+    if !has_line_tables {
+        let prof_tbl = doc
+            .entry("profile")
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+        if let toml::Value::Table(ref mut pt) = prof_tbl {
+            let dev_tbl = pt
+                .entry("dev")
+                .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+            if let toml::Value::Table(ref mut dt) = dev_tbl {
+                dt.insert(
+                    "debug".to_string(),
+                    toml::Value::String("line-tables-only".to_string()),
+                );
+            }
+        }
+    }
+
+    let desired = toml::to_string_pretty(&doc).unwrap_or_default();
+    let target_str = cargo_path.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+
+    let mut missing = Vec::new();
+    if !jobs_ok {
+        missing.push(format!("build.jobs<={max_jobs}"));
+    }
+    if !has_fast_linker {
+        missing.push("fast-linker(lld/mold)".to_string());
+    }
+    if !has_line_tables {
+        missing.push("profile.dev.debug=\"line-tables-only\"".to_string());
+    }
+
+    Some(AuditFinding {
+        id: "toolchain.cargo_guardrails".to_string(),
+        category: "cargo".to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: format!(
+            "jobs={}, missing: {}",
+            current_jobs
+                .map(|j| j.to_string())
+                .unwrap_or_else(|| "unset".to_string()),
+            missing.join(", ")
+        ),
+        recommended_value: format!(
+            "build.jobs={max_jobs}, lld/mold linker, debug=\"line-tables-only\" (also cap rust-analyzer.numThreads)"
+        ),
+        message: "Cargo config is missing parallelism/linker/debuginfo guardrails.".to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    })
+}
+
+fn audit_docker_daemon_json(roots: &AuditRoots) -> Option<AuditFinding> {
+    let daemon_path = roots.docker_daemon_json_path.as_ref()?;
+    let existing = fs::read_to_string(daemon_path).ok();
+    let mut obj: serde_json::Map<String, serde_json::Value> = existing
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(s).ok())
+        .unwrap_or_default();
+
+    let has_slice = obj
+        .get("cgroup-parent")
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| s == "/workstation-containers.slice");
+
+    let has_pids_limit = obj
+        .get("default-pids-limit")
+        .and_then(|v| v.as_u64())
+        .is_some_and(|n| n > 0 && n <= 4096);
+
+    let has_log_cap = obj
+        .get("log-opts")
+        .and_then(|v| v.as_object())
+        .is_some_and(|m| m.contains_key("max-size") && m.contains_key("max-file"));
+
+    let has_buildkit_gc = obj
+        .get("builder")
+        .and_then(|v| v.as_object())
+        .and_then(|b| b.get("gc"))
+        .and_then(|g| g.as_object())
+        .is_some_and(|g| g.contains_key("defaultKeepStorage"));
+
+    if has_slice && has_pids_limit && has_log_cap && has_buildkit_gc {
+        return Some(AuditFinding {
+            id: "toolchain.docker_daemon_json".to_string(),
+            category: "docker".to_string(),
+            severity: AuditSeverity::Ok,
+            current_value:
+                "cgroup-parent=/workstation-containers.slice, log-opts & BuildKit GC set"
+                    .to_string(),
+            recommended_value:
+                "cgroup-parent=/workstation-containers.slice, pids-limit, log rotation, BuildKit GC"
+                    .to_string(),
+            message: "Docker daemon.json guardrails are configured.".to_string(),
+            remediation: None,
+        });
+    }
+
+    obj.insert(
+        "cgroup-parent".to_string(),
+        serde_json::Value::String("/workstation-containers.slice".to_string()),
+    );
+    if !has_pids_limit {
+        obj.insert("default-pids-limit".to_string(), serde_json::json!(1024));
+    }
+    if !has_log_cap {
+        obj.insert(
+            "log-driver".to_string(),
+            serde_json::Value::String("json-file".to_string()),
+        );
+        obj.insert(
+            "log-opts".to_string(),
+            serde_json::json!({ "max-size": "10m", "max-file": "3" }),
+        );
+    }
+    if !has_buildkit_gc {
+        obj.insert(
+            "builder".to_string(),
+            serde_json::json!({
+                "gc": {
+                    "enabled": true,
+                    "defaultKeepStorage": "10GB"
+                }
+            }),
+        );
+    }
+
+    let mut desired = serde_json::to_string_pretty(&obj).unwrap_or_default();
+    desired.push('\n');
+    let target_str = daemon_path.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+
+    Some(AuditFinding {
+        id: "toolchain.docker_daemon_json".to_string(),
+        category: "docker".to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: if has_slice {
+            "cgroup-parent set, missing log/pids/BuildKit limits".to_string()
+        } else {
+            "cgroup-parent unset (containers share default system.slice)".to_string()
+        },
+        recommended_value: "cgroup-parent=/workstation-containers.slice, default-pids-limit=1024, log-opts, builder.gc".to_string(),
+        message: "Docker daemon.json is missing /workstation-containers.slice or log/GC caps.".to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    })
+}
+
+fn audit_docker_slice(roots: &AuditRoots, hw: &HostHardware) -> AuditFinding {
+    let slice_path = roots
+        .etc_root
+        .join("systemd/system/workstation-containers.slice");
+    let defaults = Config::from_profile(ProfileName::Balanced, *hw)
+        .expect("Balanced profile with valid HostHardware");
+    let mem_max_mib = (defaults.containers.memory_max_bytes / (1024 * 1024)).max(512);
+    let mem_high_mib = ((mem_max_mib * 85) / 100).max(256);
+
+    let desired = format!(
+        "# Managed by resource-cop (bounded Docker/container slice)\n\
+         [Unit]\n\
+         Description=Bounded Workstation Containers Slice\n\n\
+         [Slice]\n\
+         MemoryHigh={mem_high_mib}M\n\
+         MemoryMax={mem_max_mib}M\n\
+         CPUQuota=300%\n"
+    );
+
+    let existing = fs::read_to_string(&slice_path).ok();
+    if existing.as_deref() == Some(desired.as_str()) {
+        return AuditFinding {
+            id: "toolchain.docker_slice".to_string(),
+            category: "docker".to_string(),
+            severity: AuditSeverity::Ok,
+            current_value: format!("MemoryHigh={mem_high_mib}M, MemoryMax={mem_max_mib}M"),
+            recommended_value: format!("MemoryHigh={mem_high_mib}M, MemoryMax={mem_max_mib}M"),
+            message: "/workstation-containers.slice unit is configured.".to_string(),
+            remediation: None,
+        };
+    }
+
+    let target_str = slice_path.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+    AuditFinding {
+        id: "toolchain.docker_slice".to_string(),
+        category: "docker".to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: if existing.is_some() {
+            "drifted slice limits".to_string()
+        } else {
+            "missing /workstation-containers.slice".to_string()
+        },
+        recommended_value: format!(
+            "MemoryHigh={mem_high_mib}M, MemoryMax={mem_max_mib}M, CPUQuota=300%"
+        ),
+        message: "Dedicated /workstation-containers.slice systemd unit is missing or unconfigured."
+            .to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    }
+}
+
+fn audit_idle_container_daemon(roots: &AuditRoots) -> AuditFinding {
+    let samples = scan_proc_processes(&roots.proc_root).unwrap_or_default();
+    let daemon_mem: u64 = samples
+        .iter()
+        .filter(|s| s.comm == "dockerd" || s.comm == "containerd")
+        .map(|s| s.total_mem_bytes())
+        .sum();
+
+    let threshold = 300 * 1024 * 1024;
+    if daemon_mem > threshold {
+        let running_containers = if roots.proc_root == Path::new("/proc") {
+            std::process::Command::new("docker")
+                .args(["ps", "-q"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).lines().count())
+        } else {
+            Some(0)
+        };
+
+        if running_containers == Some(0) {
+            return AuditFinding {
+                id: "toolchain.idle_container_daemon".to_string(),
+                category: "docker".to_string(),
+                severity: AuditSeverity::Warn,
+                current_value: format!(
+                    "dockerd+containerd holding {} MiB with 0 running containers",
+                    daemon_mem / (1024 * 1024)
+                ),
+                recommended_value: "stop idle docker.service or prune unused caches".to_string(),
+                message: "Idle Docker/containerd daemons hold >300 MiB with 0 running containers."
+                    .to_string(),
+                remediation: None,
+            };
+        }
+    }
+
+    AuditFinding {
+        id: "toolchain.idle_container_daemon".to_string(),
+        category: "docker".to_string(),
+        severity: AuditSeverity::Ok,
+        current_value: format!("{} MiB", daemon_mem / (1024 * 1024)),
+        recommended_value: "<= 300 MiB when idle".to_string(),
+        message: "No idle container daemon memory bloat detected.".to_string(),
+        remediation: None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,17 +872,17 @@ mod tests {
             cpu_cores: 8,
         };
 
-        // 1. Dry-run detects all 4 drifts and mutates zero files.
+        // 1. Dry-run detects all drifts (4 OS + docker slice) and mutates zero files.
         let dry = run_audit(&roots, &hw, true, true).expect("dry audit");
         assert!(dry.dry_run);
         assert!(dry.applied_fixes.is_empty());
         assert_eq!(dry.critical_count, 1);
-        assert_eq!(dry.warn_count, 3);
+        assert_eq!(dry.warn_count, 4);
 
-        // 2. --fix writes drop-ins/sysctl configs.
+        // 2. --fix writes drop-ins/sysctl configs + docker slice unit.
         let fixed = run_audit(&roots, &hw, true, false).expect("fix audit");
         assert!(!fixed.dry_run);
-        assert_eq!(fixed.applied_fixes.len(), 3);
+        assert_eq!(fixed.applied_fixes.len(), 4);
 
         // 3. Re-running audit reports OK for the 3 remediated OS checks with empty diffs.
         let after = run_audit(&roots, &hw, false, false).expect("after audit");
