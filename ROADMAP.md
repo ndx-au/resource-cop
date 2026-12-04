@@ -54,11 +54,15 @@
   1. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly locally and on `ubuntu-latest` CI.
   2. `resource-copd` boots in User Mode, binds `$XDG_RUNTIME_DIR/resource-cop/daemon.sock` (`0600`), verifies `SO_PEERCRED`, and answers `rcop status --json` ping/capability handshake.
   3. **Known-bad controls:** (a) Invalid/malformed TOML config fails startup with a clear actionable error; (b) mismatched IPC schema version or unauthorized socket peer is rejected deterministically; (c) dependency check confirms `resource-copd` links zero GUI/X11/Wayland/WebView crates.
-- **Workslice mappings** — *Uncomposed — run `$ndx-compose-workslices P00` at phase entry to create GitHub issues and populate this table.*
+- **Workslice mappings** — Composed at P00 entry (`P00-S01` through `P00-S05`). Earliest eligible slice: `P00-S01` ([#2](https://github.com/ndx-au/resource-cop/issues/2)).
 
 | Slice ID | Issue | Summary | Dependencies |
 | --- | --- | --- | --- |
-| *(pending)* | — | Compose at P00 entry | — |
+| `P00-S01` | [#2](https://github.com/ndx-au/resource-cop/issues/2) | Rust workspace bootstrap, `PlatformBackend` trait, zero-GUI dep boundary (Gate 3c), and GitHub Actions CI | — |
+| `P00-S02` | [#3](https://github.com/ndx-au/resource-cop/issues/3) | Hardware-proportional TOML config loader, 4 built-in profiles, and invalid-config control (Gate 3a) | `P00-S01` |
+| `P00-S03` | [#4](https://github.com/ndx-au/resource-cop/issues/4) | Versioned Unix Domain Socket JSON-RPC IPC, `SO_PEERCRED` auth, and schema/peer rejection controls (Gate 3b) | `P00-S01` |
+| `P00-S04` | [#5](https://github.com/ndx-au/resource-cop/issues/5) | `resource-copd` User Mode daemon and `rcop` CLI (`ping`, `version`, `status --json`) handshake (Gate 2) | `P00-S01`, `P00-S02`, `P00-S03` |
+| `P00-S05` | [#6](https://github.com/ndx-au/resource-cop/issues/6) | P00 integrated gate verification (Gates 1, 2, 3a/3b/3c) and phase exit review | `P00-S01`, `P00-S02`, `P00-S03`, `P00-S04` |
 
 ---
 

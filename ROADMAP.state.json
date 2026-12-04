@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0",
+  "repository": "ndx-au/resource-cop",
+  "reconciled_at_utc": "2026-12-04T01:34:29Z",
+  "roadmap_path": "ROADMAP.md",
+  "roadmap_sha256": "a8df1d3813b46dabc392897cf3da203794b3d538c84eb35037b8d02e46568de4",
+  "phases": [
+    {
+      "id": "P00",
+      "milestone": "M0",
+      "title": "Workspace Bootstrap, IPC Protocol & Hardware-Scaled Config",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P00-S01",
+      "slices": [
+        {
+          "id": "P00-S01",
+          "issue_number": 2,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/2",
+          "title": "[P00-S01] Rust workspace bootstrap, PlatformBackend trait, and CI",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:33:43Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P00-S02",
+          "issue_number": 3,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/3",
+          "title": "[P00-S02] Hardware-proportional TOML config loader and built-in profiles",
+          "dependencies": ["P00-S01"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:33:56Z",
+          "evidence_links": [],
+          "blocking_links": ["https://github.com/ndx-au/resource-cop/issues/2"],
+          "flags": []
+        },
+        {
+          "id": "P00-S03",
+          "issue_number": 4,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/4",
+          "title": "[P00-S03] Versioned Unix Domain Socket JSON-RPC IPC and SO_PEERCRED auth",
+          "dependencies": ["P00-S01"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:33:58Z",
+          "evidence_links": [],
+          "blocking_links": ["https://github.com/ndx-au/resource-cop/issues/2"],
+          "flags": []
+        },
+        {
+          "id": "P00-S04",
+          "issue_number": 5,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/5",
+          "title": "[P00-S04] resource-copd User Mode daemon and rcop status --json / ping handshake",
+          "dependencies": ["P00-S01", "P00-S02", "P00-S03"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:34:08Z",
+          "evidence_links": [],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/2",
+            "https://github.com/ndx-au/resource-cop/issues/3",
+            "https://github.com/ndx-au/resource-cop/issues/4"
+          ],
+          "flags": []
+        },
+        {
+          "id": "P00-S05",
+          "issue_number": 6,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/6",
+          "title": "[P00-S05] P00 integrated gate verification and phase exit review",
+          "dependencies": ["P00-S01", "P00-S02", "P00-S03", "P00-S04"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:34:16Z",
+          "evidence_links": [],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/2",
+            "https://github.com/ndx-au/resource-cop/issues/3",
+            "https://github.com/ndx-au/resource-cop/issues/4",
+            "https://github.com/ndx-au/resource-cop/issues/5"
+          ],
+          "flags": []
+        }
+      ],
+      "flags": []
+    },
+    {
+      "id": "P01",
+      "milestone": "M0",
+      "title": "Hardened Linux Watchdog Daemon, Telemetry & 4-Tier Governor",
+      "status": "uncomposed",
+      "slices": [],
+      "flags": ["uncomposed_future_phase"]
+    },
+    {
+      "id": "P02",
+      "milestone": "M1",
+      "title": "Agent-First CLI, Concurrency Leases, rcop run & Bundled Agent Skill",
+      "status": "uncomposed",
+      "slices": [],
+      "flags": ["uncomposed_future_phase"]
+    },
+    {
+      "id": "P03",
+      "milestone": "M1",
+      "title": "Process Hygiene, Open-FD Safe Storage Sweeper & Core Drift Audit (Cargo + Docker)",
+      "status": "uncomposed",
+      "slices": [],
+      "flags": ["uncomposed_future_phase"]
+    },
+    {
+      "id": "P04",
+      "milestone": "M2",
+      "title": "Systray (ksni), On-Demand Native UI (egui) & TMOG Companion Bridge",
+      "status": "uncomposed",
+      "slices": [],
+      "flags": ["uncomposed_future_phase"]
+    },
+    {
+      "id": "P05",
+      "milestone": "M2",
+      "title": "Deep Multi-Language Toolchains, rcop mcp & Linux Packaging",
+      "status": "uncomposed",
+      "slices": [],
+      "flags": ["uncomposed_future_phase"]
+    },
+    {
+      "id": "P06",
+      "milestone": "M3",
+      "title": "macOS Backend & Menu Bar Experience (rcop-macos)",
+      "status": "uncomposed",
+      "slices": [],
+      "flags": ["uncomposed_future_phase"]
+    },
+    {
+      "id": "P07",
+      "milestone": "M3",
+      "title": "Windows 11 + WSL2 Backend & Tray (rcop-windows)",
+      "status": "uncomposed",
+      "slices": [],
+      "flags": ["uncomposed_future_phase"]
+    }
+  ]
+}
