@@ -689,38 +689,36 @@ mod macos_tray {
                 } else if event.id == clean_item.id() {
                     let _ = spawn_rcop_clean_dry_run();
                 } else if event.id == thaw_item.id() {
-                    let req = IpcRequest::with_params(
+                    if let Ok(req) = IpcRequest::with_params(
                         2,
                         RpcMethod::Thaw,
-                        FreezeThawRequest {
-                            pid: None,
-                            cgroup_path: None,
-                            all: true,
+                        &FreezeThawRequest {
+                            target: "all".to_string(),
                         },
-                    );
-                    let _ =
-                        send_ipc_request::<FreezeThawResult>(cfg.socket_override.as_deref(), &req);
+                    ) {
+                        let _ = send_ipc_request::<FreezeThawResult>(
+                            cfg.socket_override.as_deref(),
+                            &req,
+                        );
+                    }
                 } else if event.id == freeze_item.id() {
                     if let Ok(g) = state.lock() {
-                        if let Some(pid) = g
+                        if let Some(target) = g
                             .status
                             .as_ref()
                             .and_then(|s| s.top_memory_groups.first())
-                            .and_then(|grp| grp.sample_pids.first().copied())
+                            .map(|grp| grp.name.clone())
                         {
-                            let req = IpcRequest::with_params(
+                            if let Ok(req) = IpcRequest::with_params(
                                 3,
                                 RpcMethod::Freeze,
-                                FreezeThawRequest {
-                                    pid: Some(pid),
-                                    cgroup_path: None,
-                                    all: false,
-                                },
-                            );
-                            let _ = send_ipc_request::<FreezeThawResult>(
-                                cfg.socket_override.as_deref(),
-                                &req,
-                            );
+                                &FreezeThawRequest { target },
+                            ) {
+                                let _ = send_ipc_request::<FreezeThawResult>(
+                                    cfg.socket_override.as_deref(),
+                                    &req,
+                                );
+                            }
                         }
                     }
                 } else {
@@ -736,15 +734,16 @@ mod macos_tray {
                         None
                     };
                     if let Some(p) = selected_profile {
-                        let req = IpcRequest::with_params(
+                        if let Ok(req) = IpcRequest::with_params(
                             4,
                             RpcMethod::SetProfile,
-                            SetProfileRequest { profile: p },
-                        );
-                        let _ = send_ipc_request::<SetProfileResult>(
-                            cfg.socket_override.as_deref(),
-                            &req,
-                        );
+                            &SetProfileRequest { profile: p },
+                        ) {
+                            let _ = send_ipc_request::<SetProfileResult>(
+                                cfg.socket_override.as_deref(),
+                                &req,
+                            );
+                        }
                     }
                 }
             }
