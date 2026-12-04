@@ -1,4 +1,6 @@
 mod run;
+mod skill;
+mod tui;
 
 use std::io::{BufReader, BufWriter};
 use std::os::unix::net::UnixStream;
@@ -109,9 +111,36 @@ enum Commands {
         #[arg(last = true, required = true)]
         cmd: Vec<String>,
     },
+    /// Launch the lightweight emergency Ratatui terminal UI (< 5 MiB RSS).
+    Tui {
+        /// Polling interval in milliseconds (minimum 200 ms).
+        #[arg(long, default_value_t = 1000)]
+        interval_ms: u64,
+    },
+    /// Manage or install the bundled workstation-agent skill.
+    Skill {
+        #[command(subcommand)]
+        action: SkillCommands,
+    },
     /// Print CLI and IPC schema version information.
     Version {
         /// Output structured JSON.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SkillCommands {
+    /// Install the bundled skills/resource-cop/SKILL.md to an agent harness directory.
+    Install {
+        /// Target harness (agents, claude, codex, cursor, gemini, all) or custom directory path.
+        #[arg(long, value_name = "TARGET")]
+        target: Option<String>,
+        /// Explicit destination directory override (installs to <DIR>/resource-cop/SKILL.md).
+        #[arg(long, value_name = "PATH")]
+        dir: Option<PathBuf>,
+        /// Output schema v1 JSON.
         #[arg(long)]
         json: bool,
     },
@@ -384,6 +413,12 @@ fn main() -> ExitCode {
             report_json,
             cmd,
         }),
+        Commands::Tui { interval_ms } => tui::run_tui(cli.socket, interval_ms),
+        Commands::Skill { action } => match action {
+            SkillCommands::Install { target, dir, json } => {
+                skill::execute_skill_install(target, dir, json)
+            }
+        },
     }
 }
 
