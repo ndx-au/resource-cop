@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T01:45:25Z",
+  "reconciled_at_utc": "2026-12-04T01:48:04Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "a8df1d3813b46dabc392897cf3da203794b3d538c84eb35037b8d02e46568de4",
+  "roadmap_sha256": "2f255212039a70cafcc78e1a7aa04e2081223fcfd558d0038a5612c965949ee4",
   "phases": [
     {
       "id": "P00",
@@ -98,9 +98,102 @@
       "id": "P01",
       "milestone": "M0",
       "title": "Hardened Linux Watchdog Daemon, Telemetry & 4-Tier Governor",
-      "status": "uncomposed",
-      "slices": [],
-      "flags": ["uncomposed_future_phase"]
+      "status": "composed",
+      "earliest_eligible_slice": "P01-S01",
+      "slices": [
+        {
+          "id": "P01-S01",
+          "issue_number": 7,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/7",
+          "title": "[P01-S01] Linux PSI epoll monitor and meminfo/zram/swap/tmpfs telemetry",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:46:56Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P01-S02",
+          "issue_number": 9,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/9",
+          "title": "[P01-S02] Fixed 512 KiB Black-Box ring buffer, incident snapshots, and systemd-oomd journal reader",
+          "dependencies": ["P01-S01"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:47:12Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P01-S03",
+          "issue_number": 8,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/8",
+          "title": "[P01-S03] Anti-casualty daemon hardening (mlockall, OOMScoreAdjust, pre-alloc buffers) and systemd units",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:47:00Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P01-S04",
+          "issue_number": 10,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/10",
+          "title": "[P01-S04] Protected desktop allowlist and cgroup v2 enforcement primitives",
+          "dependencies": ["P01-S03"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:47:14Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P01-S05",
+          "issue_number": 11,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/11",
+          "title": "[P01-S05] L0-L3 graduated governor integration in resource-copd and live status IPC",
+          "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:47:23Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P01-S06",
+          "issue_number": 12,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/12",
+          "title": "[P01-S06] Synthetic memory-pressure chaos harness and known-bad controls (Gates 2, 4a, 4b)",
+          "dependencies": ["P01-S05"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:47:35Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P01-S07",
+          "issue_number": 13,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/13",
+          "title": "[P01-S07] P01 integrated gate verification (Gates 1-4) and phase exit review",
+          "dependencies": ["P01-S01", "P01-S02", "P01-S03", "P01-S04", "P01-S05", "P01-S06"],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T01:47:47Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        }
+      ],
+      "flags": []
     },
     {
       "id": "P02",

@@ -75,7 +75,17 @@
   2. Controlled memory-pressure harness triggers L1 → L2 (`memory.high` + `cgroup.freeze`) in `< 500 ms` from PSI event and automatically thaws after pressure subsides, emitting a valid Black-Box incident JSON snapshot.
   3. Protected desktop/session allowlist unit + integration tests confirm protected processes (including `resource-copd`, `gnome-shell`, `tmog`, focused terminal) are never throttled, frozen, or killed.
   4. **Known-bad controls:** (a) Running the synthetic memory hog with governor disabled/bypassed confirms the pressure threshold is actually crossed and unmitigated; (b) feeding a protected PID into the L3 target selector fails closed and refuses termination.
-- **Workslice mappings** — *Uncomposed — compose at P01 entry.*
+- **Workslice mappings** — Composed at P01 entry (`P01-S01` through `P01-S07`). Earliest eligible slice: `P01-S01` ([#7](https://github.com/ndx-au/resource-cop/issues/7)) (with `P01-S03` ([#8](https://github.com/ndx-au/resource-cop/issues/8)) also unblocked in parallel).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P01-S01` | [#7](https://github.com/ndx-au/resource-cop/issues/7) | Linux PSI `epoll` monitor and `/proc/meminfo` + `zram` + swap + `/tmp` `statvfs` telemetry | — |
+| `P01-S02` | [#9](https://github.com/ndx-au/resource-cop/issues/9) | Fixed 512 KiB Black-Box ring buffer, incident snapshots, and `systemd-oomd` journal reader | `P01-S01` |
+| `P01-S03` | [#8](https://github.com/ndx-au/resource-cop/issues/8) | Anti-casualty daemon hardening (`mlockall`, `OOMScoreAdjust=-1000`, pre-alloc buffers) and systemd units (Gate 1) | — |
+| `P01-S04` | [#10](https://github.com/ndx-au/resource-cop/issues/10) | Protected desktop allowlist and cgroup v2 enforcement primitives (`memory.high`, `cgroup.freeze`, surgical kill) (Gates 3, 4b) | `P01-S03` |
+| `P01-S05` | [#11](https://github.com/ndx-au/resource-cop/issues/11) | L0–L3 graduated governor integration in `resource-copd` and live status IPC (Gate 2) | `P01-S01`, `P01-S02`, `P01-S03`, `P01-S04` |
+| `P01-S06` | [#12](https://github.com/ndx-au/resource-cop/issues/12) | Synthetic memory-pressure chaos harness and known-bad controls (Gates 2, 4a, 4b) | `P01-S05` |
+| `P01-S07` | [#13](https://github.com/ndx-au/resource-cop/issues/13) | P01 integrated gate verification (Gates 1–4) and phase exit review | `P01-S01`, `P01-S02`, `P01-S03`, `P01-S04`, `P01-S05`, `P01-S06` |
 
 ---
 
