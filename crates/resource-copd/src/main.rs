@@ -142,6 +142,7 @@ struct DaemonState {
     hardening: HardeningStatus,
     scan_pool: ProcScanPool,
     allowlist: ProtectedAllowlist,
+    #[allow(dead_code)]
     swap_tracker: SwapRateTracker,
     ring: BlackBoxRingBuffer,
     governor: GovernorStateMachine,
