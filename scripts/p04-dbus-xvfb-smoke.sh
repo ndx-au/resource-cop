@@ -49,7 +49,7 @@ echo '=== [2/3] Xvfb resource-cop-ui Open (< 30 MiB) & Clean Exit (0 MiB) ==='
 if xvfb-run -a -s '-screen 0 1280x800x24' bash -c \"
   set -euo pipefail
   unset WAYLAND_DISPLAY
-  LIBGL_ALWAYS_SOFTWARE=1 \\\"$UI_BIN\\\" --socket \\\"$SOCK\\\" --smoke-exit-ms 1500 &
+  LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe \\\"$UI_BIN\\\" --socket \\\"$SOCK\\\" --smoke-exit-ms 1500 &
   UPID=\\\$!
   sleep 0.9
   UI_RSS_KB=\\\$(awk '/VmRSS|VmSwap/ {sum += \\\$2} END {print sum}' \\\"/proc/\\\$UPID/status\\\")
