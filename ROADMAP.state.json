@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T04:51:55Z",
+  "reconciled_at_utc": "2026-12-04T05:01:39Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "11bc989540518232851690998109530f7b7d058fe839f039bd8319e9a049b5ab",
+  "roadmap_sha256": "ee5e476ff99f4d6b0befe26ea7c13d7658d8db3ed967221d21d6c5e95851ba7e",
   "phases": [
     {
       "id": "P00",
@@ -631,7 +631,7 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-04T04:51:44Z",
+          "updated_at_utc": "2026-12-04T04:59:23Z",
           "evidence_links": [
             "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401716319"
           ],
@@ -645,11 +645,100 @@
       "id": "P05",
       "milestone": "M2",
       "title": "Deep Multi-Language Toolchains, rcop mcp & Linux Packaging",
-      "status": "uncomposed",
-      "slices": [],
-      "flags": [
-        "uncomposed_future_phase"
-      ]
+      "status": "composed",
+      "earliest_eligible_slice": "P05-S01",
+      "slices": [
+        {
+          "id": "P05-S01",
+          "issue_number": 34,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/34",
+          "title": "[P05-S01] Expanded toolchain auditors & wrappers: Node/JS/TS, Python, Go, and JVM (Gradle/Maven) (Gate 1)",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T05:00:46Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P05-S02",
+          "issue_number": 35,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/35",
+          "title": "[P05-S02] Expanded toolchain auditors & wrappers: C/C++/Bazel/Nix, Podman, and Local LLMs (Ollama/llama.cpp) + idle daemon detection (Gate 1)",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T05:00:48Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P05-S03",
+          "issue_number": 36,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/36",
+          "title": "[P05-S03] rcop mcp thin stdio JSON-RPC MCP server (get_budget, acquire_lease, release_lease, scan_disk, audit_system) (Gates 2, 4a)",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T05:00:51Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P05-S04",
+          "issue_number": 37,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/37",
+          "title": "[P05-S04] sudo rcop install-system / uninstall-system workflow, systemd unit/slice packaging & --dry-run control (Gates 3, 4b)",
+          "dependencies": [],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T05:00:54Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P05-S05",
+          "issue_number": 38,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/38",
+          "title": "[P05-S05] .deb & release tarball packaging pipeline and Ubuntu 26.04 container/VM install round-trip (Gate 3)",
+          "dependencies": [
+            "P05-S01",
+            "P05-S02",
+            "P05-S03",
+            "P05-S04"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T05:01:09Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P05-S06",
+          "issue_number": 39,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/39",
+          "title": "[P05-S06] P05 integrated gate verification (Gates 1-4), Ubuntu 26.04 packaging qualification & independent phase exit review",
+          "dependencies": [
+            "P05-S01",
+            "P05-S02",
+            "P05-S03",
+            "P05-S04",
+            "P05-S05"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-04T05:01:21Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        }
+      ],
+      "flags": []
     },
     {
       "id": "P06",

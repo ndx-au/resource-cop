@@ -167,7 +167,16 @@
   2. `rcop mcp` passes JSON-RPC MCP tool discovery and invocation tests with compact schema footprint and zero orphaned processes on stdin EOF.
   3. Fresh Ubuntu 26.04 VM/container `.deb` installation + `rcop install-system` + `rcop uninstall-system` round-trip succeeds cleanly, verifying `mlockall`, `OOMScoreAdjust=-1000`, and `/workstation-containers.slice`.
   4. **Known-bad controls:** (a) Malformed MCP JSON-RPC request returns protocol-compliant error without crashing server; (b) `rcop install-system --dry-run` mutates zero files under `/etc/`.
-- **Workslice mappings** — *Uncomposed — compose at P05 entry.*
+- **Workslice mappings** — Composed at P05 entry (`P05-S01` through `P05-S06`; `P04-S06` [#33](https://github.com/ndx-au/resource-cop/issues/33) remains open solely for external GNOME Wayland qualification). Earliest eligible slice: `P05-S01` ([#34](https://github.com/ndx-au/resource-cop/issues/34)) (with `P05-S02` [#35](https://github.com/ndx-au/resource-cop/issues/35), `P05-S03` [#36](https://github.com/ndx-au/resource-cop/issues/36), and `P05-S04` [#37](https://github.com/ndx-au/resource-cop/issues/37) also unblocked in parallel).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P05-S01` | [#34](https://github.com/ndx-au/resource-cop/issues/34) | Expanded toolchain auditors & wrappers: Node/JS/TS, Python, Go, and JVM (Gradle/Maven) (Gate 1) | — |
+| `P05-S02` | [#35](https://github.com/ndx-au/resource-cop/issues/35) | Expanded toolchain auditors & wrappers: C/C++/Bazel/Nix, Podman, and Local LLMs (Ollama/llama.cpp) + idle daemon detection (Gate 1) | — |
+| `P05-S03` | [#36](https://github.com/ndx-au/resource-cop/issues/36) | `rcop mcp` thin stdio JSON-RPC MCP server (`get_budget`, `acquire_lease`, `release_lease`, `scan_disk`, `audit_system`) (Gates 2, 4a) | — |
+| `P05-S04` | [#37](https://github.com/ndx-au/resource-cop/issues/37) | `sudo rcop install-system` / `uninstall-system` workflow, systemd unit/slice packaging & `--dry-run` control (Gates 3, 4b) | — |
+| `P05-S05` | [#38](https://github.com/ndx-au/resource-cop/issues/38) | `.deb` & release tarball packaging pipeline and Ubuntu 26.04 container/VM install round-trip (Gate 3) | `P05-S01`, `P05-S02`, `P05-S03`, `P05-S04` |
+| `P05-S06` | [#39](https://github.com/ndx-au/resource-cop/issues/39) | P05 integrated gate verification (Gates 1–4), Ubuntu 26.04 packaging qualification & independent phase exit review | `P05-S01`, `P05-S02`, `P05-S03`, `P05-S04`, `P05-S05` |
 
 ---
 
