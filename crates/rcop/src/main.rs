@@ -1,3 +1,4 @@
+mod processes;
 mod run;
 mod skill;
 mod tui;
@@ -116,6 +117,33 @@ enum Commands {
         /// Polling interval in milliseconds (minimum 200 ms).
         #[arg(long, default_value_t = 1000)]
         interval_ms: u64,
+    },
+    /// List, aggregate (`VmRSS + VmSwap`), and safely freeze/reap processes and duplicate MCPs.
+    Processes {
+        /// Grouping mode (`signature`, `cgroup`, or `mcp`).
+        #[arg(long, value_enum, default_value_t = processes::ProcessGroupByArg::Signature)]
+        group_by: processes::ProcessGroupByArg,
+        /// Optional `/proc` root override for testing/fixtures.
+        #[arg(long, value_name = "PATH", hide = true)]
+        proc_root: Option<PathBuf>,
+        /// Duplicate MCP/LSP instance threshold (default: 2).
+        #[arg(long)]
+        max_dupes: Option<usize>,
+        /// CPU sampling window in milliseconds for orphan/idle detection.
+        #[arg(long, default_value_t = 80)]
+        sample_window_ms: u64,
+        /// Optional containment action (`freeze` or `reap`) targeting `--pid`.
+        #[arg(long, value_enum)]
+        action: Option<processes::ProcessActionArg>,
+        /// Target PID for `--action freeze|reap`.
+        #[arg(long)]
+        pid: Option<u32>,
+        /// Grace period in milliseconds before SIGKILL during `--action reap`.
+        #[arg(long, default_value_t = 5000)]
+        grace_ms: u64,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Manage or install the bundled workstation-agent skill.
     Skill {
@@ -412,6 +440,25 @@ fn main() -> ExitCode {
             wait_lease,
             report_json,
             cmd,
+        }),
+        Commands::Processes {
+            group_by,
+            proc_root,
+            max_dupes,
+            sample_window_ms,
+            action,
+            pid,
+            grace_ms,
+            json,
+        } => processes::execute_processes(processes::ProcessesArgs {
+            group_by,
+            proc_root,
+            max_dupes,
+            sample_window_ms,
+            action,
+            pid,
+            grace_ms,
+            json,
         }),
         Commands::Tui { interval_ms } => tui::run_tui(cli.socket, interval_ms),
         Commands::Skill { action } => match action {

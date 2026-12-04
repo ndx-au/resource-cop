@@ -3,6 +3,7 @@ pub mod hardening;
 pub mod ipc;
 pub mod oomd;
 pub mod pidfd;
+pub mod processes;
 pub mod psi;
 pub mod telemetry;
 
