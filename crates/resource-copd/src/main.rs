@@ -59,12 +59,21 @@ extern "C" fn handle_signal(_sig: libc::c_int) {
 
 fn create_signal_wake_pipe() -> Option<(OwnedFd, OwnedFd)> {
     let mut fds = [0 as libc::c_int; 2];
-    // SAFETY: `fds` is a valid 2-element array for `pipe2`.
-    let rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_NONBLOCK | libc::O_CLOEXEC) };
+    // SAFETY: `fds` is a valid 2-element array for `pipe`.
+    let rc = unsafe { libc::pipe(fds.as_mut_ptr()) };
     if rc != 0 {
         return None;
     }
-    // SAFETY: `pipe2` succeeded and returned two valid owned file descriptors.
+    for fd in fds {
+        unsafe {
+            let _ = libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+            let flags = libc::fcntl(fd, libc::F_GETFL);
+            if flags >= 0 {
+                let _ = libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
+            }
+        }
+    }
+    // SAFETY: `pipe` succeeded and returned two valid owned file descriptors.
     let read_fd = unsafe { OwnedFd::from_raw_fd(fds[0]) };
     let write_fd = unsafe { OwnedFd::from_raw_fd(fds[1]) };
     SIGNAL_WAKE_WRITE_FD.store(write_fd.as_raw_fd(), Ordering::SeqCst);

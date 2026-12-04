@@ -15,7 +15,9 @@ use ksni::blocking::TrayMethods;
 use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
 #[cfg(target_os = "linux")]
 use ksni::{Icon, MenuItem, Status, ToolTip, Tray};
-use rcop_core::{launch_tmog, GovernorLevel, ProfileName, TmogLaunchOutcome, TMOG_INSTALL_URL};
+use rcop_core::{launch_tmog, GovernorLevel, ProfileName};
+#[cfg(target_os = "linux")]
+use rcop_core::{TmogLaunchOutcome, TMOG_INSTALL_URL};
 use rcop_ipc::{
     read_frame_line, resolve_user_socket_path, write_frame, IpcRequest, IpcResponse, RpcMethod,
     StatusResult, SYSTEM_SOCKET_PATH,
@@ -77,12 +79,15 @@ pub struct TrayState {
     pub action_note: Option<String>,
 }
 
+#[cfg(any(target_os = "linux", test))]
 struct ResourceCopTray {
     cfg: Arc<TrayConfig>,
     state: Arc<Mutex<TrayState>>,
     shutdown: Arc<AtomicBool>,
 }
 
+#[cfg(any(target_os = "linux", test))]
+#[allow(dead_code)]
 impl ResourceCopTray {
     fn snapshot(&self) -> TrayState {
         self.state.lock().map(|g| g.clone()).unwrap_or_default()
