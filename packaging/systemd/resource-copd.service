@@ -17,6 +17,7 @@ IOWeight=10000
 CapabilityBoundingSet=CAP_SYS_RESOURCE CAP_SYS_NICE CAP_DAC_READ_SEARCH
 AmbientCapabilities=CAP_SYS_RESOURCE CAP_SYS_NICE CAP_DAC_READ_SEARCH
 NoNewPrivileges=yes
+MemoryDenyWriteExecute=yes
 RuntimeDirectory=resource-cop
 RuntimeDirectoryMode=0755
 

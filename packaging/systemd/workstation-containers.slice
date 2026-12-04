@@ -1,0 +1,11 @@
+[Unit]
+Description=Resource Cop Workstation Containers Slice
+Before=slices.target
+
+[Slice]
+MemoryAccounting=yes
+CPUAccounting=yes
+IOAccounting=yes
+MemoryHigh=4G
+MemoryMax=6G
+CPUQuota=300%

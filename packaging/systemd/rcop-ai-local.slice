@@ -1,0 +1,11 @@
+[Unit]
+Description=Resource Cop Local AI and LLM Slice
+Before=slices.target
+
+[Slice]
+MemoryAccounting=yes
+CPUAccounting=yes
+IOAccounting=yes
+MemoryHigh=8G
+MemoryMax=12G
+IOWeight=50

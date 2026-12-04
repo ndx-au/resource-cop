@@ -1,5 +1,6 @@
 mod audit;
 mod disk;
+mod install;
 mod mcp;
 mod processes;
 mod run;
@@ -211,6 +212,30 @@ enum Commands {
     },
     /// Run thin stdio JSON-RPC 2.0 MCP server for AI coding agents.
     Mcp,
+    /// Install System Guard systemd units, slices, Polkit policy, and default config.
+    InstallSystem {
+        /// Preview planned file writes and systemctl actions without mutating the filesystem.
+        #[arg(long)]
+        dry_run: bool,
+        /// Optional root prefix for staged/sandboxed installation (default `/`).
+        #[arg(long, value_name = "PATH")]
+        root: Option<PathBuf>,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Uninstall System Guard systemd units, slices, Polkit policy, and system config.
+    UninstallSystem {
+        /// Preview planned file removals and systemctl actions without mutating the filesystem.
+        #[arg(long)]
+        dry_run: bool,
+        /// Optional root prefix for staged/sandboxed uninstallation (default `/`).
+        #[arg(long, value_name = "PATH")]
+        root: Option<PathBuf>,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Print CLI and IPC schema version information.
     Version {
         /// Output structured JSON.
@@ -591,6 +616,16 @@ fn main() -> ExitCode {
         }),
         Commands::Tui { interval_ms } => tui::run_tui(cli.socket, interval_ms),
         Commands::Mcp => mcp::run_mcp(cli.socket),
+        Commands::InstallSystem {
+            dry_run,
+            root,
+            json,
+        } => install::execute_install_system(dry_run, root, json),
+        Commands::UninstallSystem {
+            dry_run,
+            root,
+            json,
+        } => install::execute_uninstall_system(dry_run, root, json),
         Commands::Skill { action } => match action {
             SkillCommands::Install { target, dir, json } => {
                 skill::execute_skill_install(target, dir, json)

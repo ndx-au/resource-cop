@@ -1,0 +1,12 @@
+[Unit]
+Description=Resource Cop Developer Builds Slice
+Before=slices.target
+
+[Slice]
+MemoryAccounting=yes
+CPUAccounting=yes
+IOAccounting=yes
+MemoryHigh=6G
+MemoryMax=8G
+CPUQuota=300%
+IOWeight=50
