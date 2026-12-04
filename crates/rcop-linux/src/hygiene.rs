@@ -173,22 +173,9 @@ pub fn default_allowlist_roots(dev_roots: &[PathBuf]) -> Vec<AllowlistRoot> {
 
     if let Ok(home) = std::env::var("HOME") {
         let home_dir = PathBuf::from(home);
-        roots.push(AllowlistRoot::cache_root(
-            home_dir.join(".npm/_cacache"),
-            CacheCategory::NpmCache,
-        ));
-        roots.push(AllowlistRoot::cache_root(
-            home_dir.join(".cargo/registry/cache"),
-            CacheCategory::CargoRegistryCache,
-        ));
-        roots.push(AllowlistRoot::cache_root(
-            home_dir.join("go/pkg/mod"),
-            CacheCategory::GoModCache,
-        ));
-        roots.push(AllowlistRoot::cache_root(
-            home_dir.join(".cache"),
-            CacheCategory::UserCache,
-        ));
+        for (path, cat) in crate::disk::default_home_cache_roots(&home_dir) {
+            roots.push(AllowlistRoot::cache_root(path, cat));
+        }
     }
 
     for dev in dev_roots {

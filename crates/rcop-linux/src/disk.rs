@@ -30,6 +30,27 @@ pub struct DiskScanOptions {
     pub min_age_secs: u64,
 }
 
+/// Default per-home regenerable cache roots shared by scanner and allowlist.
+pub fn default_home_cache_roots(home_dir: &Path) -> Vec<(PathBuf, CacheCategory)> {
+    vec![
+        (home_dir.join(".npm/_cacache"), CacheCategory::NpmCache),
+        (
+            home_dir.join(".local/share/pnpm/store"),
+            CacheCategory::PnpmStore,
+        ),
+        (home_dir.join(".pnpm-store"), CacheCategory::PnpmStore),
+        (home_dir.join(".cache/pip"), CacheCategory::PipCache),
+        (home_dir.join(".cache/uv"), CacheCategory::UvCache),
+        (
+            home_dir.join(".cargo/registry/cache"),
+            CacheCategory::CargoRegistryCache,
+        ),
+        (home_dir.join("go/pkg/mod"), CacheCategory::GoModCache),
+        (home_dir.join(".gradle/caches"), CacheCategory::GradleCache),
+        (home_dir.join(".cache"), CacheCategory::UserCache),
+    ]
+}
+
 impl Default for DiskScanOptions {
     fn default() -> Self {
         let mut cache_roots = vec![
@@ -40,13 +61,7 @@ impl Default for DiskScanOptions {
         let mut dev_roots = Vec::new();
         if let Ok(home) = std::env::var("HOME") {
             let home_dir = PathBuf::from(home);
-            cache_roots.push((home_dir.join(".npm/_cacache"), CacheCategory::NpmCache));
-            cache_roots.push((
-                home_dir.join(".cargo/registry/cache"),
-                CacheCategory::CargoRegistryCache,
-            ));
-            cache_roots.push((home_dir.join("go/pkg/mod"), CacheCategory::GoModCache));
-            cache_roots.push((home_dir.join(".cache"), CacheCategory::UserCache));
+            cache_roots.extend(default_home_cache_roots(&home_dir));
             for rel in ["code", "projects"] {
                 let p = home_dir.join(rel);
                 if p.is_dir() {
@@ -385,5 +400,54 @@ mod tests {
             .items
             .iter()
             .all(|i| !i.path.contains(".git") && i.lock_status == "Safe"));
+    }
+
+    #[test]
+    fn expanded_toolchain_caches_and_dev_artifacts_are_discovered() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let home = sandbox.path().join("home");
+        let dev = home.join("code");
+        for dir in [
+            home.join(".npm/_cacache/content"),
+            home.join(".local/share/pnpm/store/v3"),
+            home.join(".cache/pip/wheels"),
+            home.join(".cache/uv/archive"),
+            home.join("go/pkg/mod/cache"),
+            home.join(".gradle/caches/modules"),
+            dev.join("web/node_modules/pkg"),
+            dev.join("web/.next/cache"),
+            dev.join("web/dist"),
+            dev.join("web/.turbo"),
+            dev.join("py/.venv/lib"),
+        ] {
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("blob.bin"), vec![7u8; 1024]).unwrap();
+        }
+
+        let opts = DiskScanOptions {
+            proc_root: PathBuf::from("/proc"),
+            cache_roots: default_home_cache_roots(&home),
+            dev_roots: vec![dev],
+            include_system_probes: false,
+            min_age_secs: 0,
+        };
+        let report = scan_disk(&opts);
+        let cats: std::collections::BTreeSet<CacheCategory> =
+            report.items.iter().map(|i| i.category).collect();
+        for expected in [
+            CacheCategory::NpmCache,
+            CacheCategory::PnpmStore,
+            CacheCategory::PipCache,
+            CacheCategory::UvCache,
+            CacheCategory::GoModCache,
+            CacheCategory::GradleCache,
+            CacheCategory::NodeModules,
+            CacheCategory::NextCache,
+            CacheCategory::Dist,
+            CacheCategory::TurboCache,
+            CacheCategory::PythonVenv,
+        ] {
+            assert!(cats.contains(&expected), "missing category {expected:?}");
+        }
     }
 }

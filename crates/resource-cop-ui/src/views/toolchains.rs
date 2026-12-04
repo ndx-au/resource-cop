@@ -72,4 +72,24 @@ pub fn render(ui: &mut egui::Ui, state: &mut UiState) {
         });
         ui.add_space(6.0);
     }
+
+    if let Some(report) = &state.audit_report {
+        let toolchain_findings: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|f| f.id.starts_with("toolchain."))
+            .collect();
+        if !toolchain_findings.is_empty() {
+            ui.separator();
+            ui.heading("Toolchain Drift Audit");
+            for f in toolchain_findings {
+                let tag = match f.severity {
+                    rcop_core::AuditSeverity::Critical => "CRITICAL",
+                    rcop_core::AuditSeverity::Warn => "WARN",
+                    rcop_core::AuditSeverity::Ok => "OK",
+                };
+                ui.label(format!("[{tag}] {}: {}", f.id, f.message));
+            }
+        }
+    }
 }

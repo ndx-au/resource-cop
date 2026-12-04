@@ -17,6 +17,7 @@ pub const DEV_ARTIFACT_DIR_NAMES: &[&str] = &[
     ".next",
     "build",
     ".gradle",
+    ".turbo",
 ];
 
 /// Sensitive/forbidden path components that must ALWAYS fail closed.
@@ -37,7 +38,11 @@ pub enum CacheCategory {
     NextCache,
     BuildDir,
     GradleCache,
+    TurboCache,
     NpmCache,
+    PnpmStore,
+    PipCache,
+    UvCache,
     UserCache,
     CargoRegistryCache,
     GoModCache,
@@ -59,7 +64,11 @@ impl CacheCategory {
             Self::NextCache => "next_cache",
             Self::BuildDir => "build_dir",
             Self::GradleCache => "gradle_cache",
+            Self::TurboCache => "turbo_cache",
             Self::NpmCache => "npm_cache",
+            Self::PnpmStore => "pnpm_store",
+            Self::PipCache => "pip_cache",
+            Self::UvCache => "uv_cache",
             Self::UserCache => "user_cache",
             Self::CargoRegistryCache => "cargo_registry_cache",
             Self::GoModCache => "go_mod_cache",
@@ -77,6 +86,7 @@ impl CacheCategory {
             ".next" => Some(Self::NextCache),
             "build" => Some(Self::BuildDir),
             ".gradle" => Some(Self::GradleCache),
+            ".turbo" => Some(Self::TurboCache),
             _ => None,
         }
     }

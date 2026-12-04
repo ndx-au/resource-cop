@@ -42,19 +42,22 @@ pub struct AuditRoots {
     pub etc_root: PathBuf,
     pub cargo_config_path: Option<PathBuf>,
     pub docker_daemon_json_path: Option<PathBuf>,
+    pub home_dir: Option<PathBuf>,
+    pub project_dir: Option<PathBuf>,
 }
 
 impl Default for AuditRoots {
     fn default() -> Self {
-        let cargo_config_path = std::env::var("HOME")
-            .ok()
-            .map(|h| PathBuf::from(h).join(".cargo/config.toml"));
+        let home_dir = std::env::var("HOME").ok().map(PathBuf::from);
+        let cargo_config_path = home_dir.as_ref().map(|h| h.join(".cargo/config.toml"));
         Self {
             proc_root: PathBuf::from("/proc"),
             sys_root: PathBuf::from("/sys"),
             etc_root: PathBuf::from("/etc"),
             cargo_config_path,
             docker_daemon_json_path: Some(PathBuf::from("/etc/docker/daemon.json")),
+            home_dir,
+            project_dir: std::env::current_dir().ok(),
         }
     }
 }
@@ -81,6 +84,18 @@ pub fn run_audit(
     }
     findings.push(audit_docker_slice(roots, hw));
     findings.push(audit_idle_container_daemon(roots));
+    for finding in [
+        audit_node_guardrails(roots, hw),
+        audit_python_guardrails(roots, hw),
+        audit_go_guardrails(roots, hw),
+        audit_gradle_guardrails(roots, hw),
+        audit_maven_guardrails(roots, hw),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        findings.push(finding);
+    }
 
     let mut applied_fixes = Vec::new();
     if fix && !effective_dry_run {
@@ -813,6 +828,325 @@ fn audit_idle_container_daemon(roots: &AuditRoots) -> AuditFinding {
     }
 }
 
+struct EnvDropinSpec<'a> {
+    id: &'a str,
+    category: &'a str,
+    file_name: &'a str,
+    header_comment: &'a str,
+    ok_message: &'a str,
+    warn_message: &'a str,
+    required_pairs: Vec<(&'a str, String)>,
+}
+
+fn has_project_file(roots: &AuditRoots, names: &[&str]) -> bool {
+    roots
+        .project_dir
+        .as_ref()
+        .is_some_and(|dir| names.iter().any(|n| dir.join(n).exists()))
+}
+
+fn has_home_entry(home: &Path, rels: &[&str]) -> bool {
+    rels.iter().any(|r| home.join(r).exists())
+}
+
+fn audit_env_dropin(home: &Path, spec: EnvDropinSpec<'_>) -> AuditFinding {
+    let target = home.join(".config/environment.d").join(spec.file_name);
+    let existing = fs::read_to_string(&target).ok();
+    let mut kv: BTreeMap<String, String> = BTreeMap::new();
+    if let Some(ref raw) = existing {
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = trimmed.split_once('=') {
+                kv.insert(k.trim().to_string(), v.trim().to_string());
+            }
+        }
+    }
+
+    let missing: Vec<&str> = spec
+        .required_pairs
+        .iter()
+        .filter(|(k, _)| !kv.contains_key(*k))
+        .map(|(k, _)| *k)
+        .collect();
+
+    let recommended_summary = spec
+        .required_pairs
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    if missing.is_empty() {
+        let current_summary = spec
+            .required_pairs
+            .iter()
+            .filter_map(|(k, _)| kv.get(*k).map(|v| format!("{k}={v}")))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return AuditFinding {
+            id: spec.id.to_string(),
+            category: spec.category.to_string(),
+            severity: AuditSeverity::Ok,
+            current_value: current_summary,
+            recommended_value: recommended_summary,
+            message: spec.ok_message.to_string(),
+            remediation: None,
+        };
+    }
+
+    for (k, v) in &spec.required_pairs {
+        kv.entry((*k).to_string()).or_insert_with(|| v.clone());
+    }
+    let mut desired = format!("# {}\n", spec.header_comment);
+    for (k, v) in &kv {
+        desired.push_str(&format!("{k}={v}\n"));
+    }
+
+    let target_str = target.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+    AuditFinding {
+        id: spec.id.to_string(),
+        category: spec.category.to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: format!("missing: {}", missing.join(", ")),
+        recommended_value: recommended_summary,
+        message: spec.warn_message.to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    }
+}
+
+fn scaled_toolchain_limits(hw: &HostHardware) -> (usize, u64, u64) {
+    let cfg = Config::from_profile(ProfileName::Balanced, *hw).ok();
+    let jobs = cfg.as_ref().map(|c| c.cargo.jobs.max(1)).unwrap_or(2);
+    let mem_mib = cfg
+        .as_ref()
+        .map(|c| (c.builds.memory_high_bytes / (1024 * 1024)).max(512))
+        .unwrap_or(2048);
+    let jvm_mib = ((mem_mib * 75) / 100).max(512);
+    (jobs, mem_mib, jvm_mib)
+}
+
+fn audit_node_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(roots, &["package.json", "pnpm-lock.yaml", "tsconfig.json"])
+        || has_home_entry(
+            home,
+            &[
+                ".npmrc",
+                ".npm/_cacache",
+                ".config/environment.d/60-resource-cop-node.conf",
+            ],
+        );
+    if !detected {
+        return None;
+    }
+    let (jobs, mem_mib, _) = scaled_toolchain_limits(hw);
+    Some(audit_env_dropin(
+        home,
+        EnvDropinSpec {
+            id: "toolchain.node_guardrails",
+            category: "node",
+            file_name: "60-resource-cop-node.conf",
+            header_comment: "Managed by resource-cop (Node/JS/TS memory and libuv caps)",
+            ok_message: "Node/JS/TS heap and libuv threadpool guardrails are configured.",
+            warn_message:
+                "Node/JS/TS environment is missing NODE_OPTIONS / UV_THREADPOOL_SIZE caps.",
+            required_pairs: vec![
+                ("NODE_OPTIONS", format!("--max-old-space-size={mem_mib}")),
+                ("UV_THREADPOOL_SIZE", jobs.clamp(2, 8).to_string()),
+            ],
+        },
+    ))
+}
+
+fn audit_python_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(roots, &["pyproject.toml", "requirements.txt", ".venv"])
+        || has_home_entry(
+            home,
+            &[
+                ".cache/pip",
+                ".cache/uv",
+                ".config/environment.d/60-resource-cop-python.conf",
+            ],
+        );
+    if !detected {
+        return None;
+    }
+    let (jobs, _, _) = scaled_toolchain_limits(hw);
+    Some(audit_env_dropin(
+        home,
+        EnvDropinSpec {
+            id: "toolchain.python_guardrails",
+            category: "python",
+            file_name: "60-resource-cop-python.conf",
+            header_comment: "Managed by resource-cop (Python native worker thread caps)",
+            ok_message: "Python native BLAS/OpenMP worker thread caps are configured.",
+            warn_message: "Python environment is missing OMP/OPENBLAS/MKL thread caps.",
+            required_pairs: vec![
+                ("OMP_NUM_THREADS", jobs.to_string()),
+                ("OPENBLAS_NUM_THREADS", jobs.to_string()),
+                ("MKL_NUM_THREADS", jobs.to_string()),
+            ],
+        },
+    ))
+}
+
+fn audit_go_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(roots, &["go.mod", "go.work"])
+        || has_home_entry(
+            home,
+            &[
+                "go/pkg/mod",
+                ".config/environment.d/60-resource-cop-go.conf",
+            ],
+        );
+    if !detected {
+        return None;
+    }
+    let (jobs, mem_mib, _) = scaled_toolchain_limits(hw);
+    Some(audit_env_dropin(
+        home,
+        EnvDropinSpec {
+            id: "toolchain.go_guardrails",
+            category: "go",
+            file_name: "60-resource-cop-go.conf",
+            header_comment: "Managed by resource-cop (Go memory and scheduler caps)",
+            ok_message: "Go GOMEMLIMIT and GOMAXPROCS guardrails are configured.",
+            warn_message: "Go environment is missing GOMEMLIMIT / GOMAXPROCS caps.",
+            required_pairs: vec![
+                ("GOMEMLIMIT", format!("{mem_mib}MiB")),
+                ("GOMAXPROCS", jobs.to_string()),
+            ],
+        },
+    ))
+}
+
+fn audit_gradle_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(
+        roots,
+        &["build.gradle", "build.gradle.kts", "gradle.properties"],
+    ) || has_home_entry(home, &[".gradle"]);
+    if !detected {
+        return None;
+    }
+
+    let (_, _, jvm_mib) = scaled_toolchain_limits(hw);
+    let target = home.join(".gradle/gradle.properties");
+    let existing = fs::read_to_string(&target).ok();
+    let mut props: BTreeMap<String, String> = BTreeMap::new();
+    if let Some(ref raw) = existing {
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = trimmed.split_once('=') {
+                props.insert(k.trim().to_string(), v.trim().to_string());
+            }
+        }
+    }
+
+    let has_jvmargs = props
+        .get("org.gradle.jvmargs")
+        .is_some_and(|v| v.contains("-Xmx"));
+    let has_idle = props
+        .get("org.gradle.daemon.idletimeout")
+        .is_some_and(|v| !v.is_empty());
+
+    let recommended_jvmargs = format!("-Xmx{jvm_mib}m -XX:MaxMetaspaceSize=512m");
+    let recommended_summary =
+        format!("org.gradle.jvmargs={recommended_jvmargs}, org.gradle.daemon.idletimeout=300000");
+
+    if has_jvmargs && has_idle {
+        return Some(AuditFinding {
+            id: "toolchain.gradle_guardrails".to_string(),
+            category: "jvm".to_string(),
+            severity: AuditSeverity::Ok,
+            current_value: format!(
+                "org.gradle.jvmargs={}, org.gradle.daemon.idletimeout={}",
+                props
+                    .get("org.gradle.jvmargs")
+                    .map(String::as_str)
+                    .unwrap_or("unset"),
+                props
+                    .get("org.gradle.daemon.idletimeout")
+                    .map(String::as_str)
+                    .unwrap_or("unset")
+            ),
+            recommended_value: recommended_summary,
+            message: "Gradle JVM heap and daemon idle-timeout guardrails are configured."
+                .to_string(),
+            remediation: None,
+        });
+    }
+
+    if !has_jvmargs {
+        props.insert("org.gradle.jvmargs".to_string(), recommended_jvmargs);
+    }
+    if !has_idle {
+        props.insert(
+            "org.gradle.daemon.idletimeout".to_string(),
+            "300000".to_string(),
+        );
+    }
+
+    let mut desired = String::from("# Managed by resource-cop (Gradle heap & daemon idle cap)\n");
+    for (k, v) in &props {
+        desired.push_str(&format!("{k}={v}\n"));
+    }
+    let target_str = target.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+
+    Some(AuditFinding {
+        id: "toolchain.gradle_guardrails".to_string(),
+        category: "jvm".to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: "missing org.gradle.jvmargs / daemon.idletimeout".to_string(),
+        recommended_value: recommended_summary,
+        message: "Gradle config is missing JVM heap cap or daemon idle timeout.".to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    })
+}
+
+fn audit_maven_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(roots, &["pom.xml"])
+        || has_home_entry(
+            home,
+            &[".m2", ".config/environment.d/60-resource-cop-maven.conf"],
+        );
+    if !detected {
+        return None;
+    }
+    let (_, _, jvm_mib) = scaled_toolchain_limits(hw);
+    Some(audit_env_dropin(
+        home,
+        EnvDropinSpec {
+            id: "toolchain.maven_guardrails",
+            category: "jvm",
+            file_name: "60-resource-cop-maven.conf",
+            header_comment: "Managed by resource-cop (Maven JVM heap cap)",
+            ok_message: "Maven MAVEN_OPTS heap cap is configured.",
+            warn_message: "Maven environment is missing MAVEN_OPTS heap cap.",
+            required_pairs: vec![("MAVEN_OPTS", format!("-Xmx{jvm_mib}m"))],
+        },
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -866,6 +1200,8 @@ mod tests {
             etc_root,
             cargo_config_path: None,
             docker_daemon_json_path: None,
+            home_dir: None,
+            project_dir: None,
         };
         let hw = HostHardware {
             ram_bytes: 16_000_000 * 1024,
@@ -897,6 +1233,85 @@ mod tests {
                 );
                 assert!(f.remediation.is_none());
             }
+        }
+    }
+
+    #[test]
+    fn expanded_toolchain_auditors_detect_and_remediate_idempotently() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let proc_root = sandbox.path().join("proc");
+        let sys_root = sandbox.path().join("sys");
+        let etc_root = sandbox.path().join("etc");
+        let home_dir = sandbox.path().join("home");
+        let project_dir = sandbox.path().join("proj");
+
+        fs::create_dir_all(&proc_root).unwrap();
+        fs::create_dir_all(&sys_root).unwrap();
+        fs::create_dir_all(&etc_root).unwrap();
+        fs::create_dir_all(&home_dir).unwrap();
+        fs::create_dir_all(&project_dir).unwrap();
+
+        fs::write(
+            proc_root.join("meminfo"),
+            "MemTotal:       16000000 kB\nMemFree:        8000000 kB\nMemAvailable:   10000000 kB\n",
+        )
+        .unwrap();
+        fs::write(project_dir.join("package.json"), "{}\n").unwrap();
+        fs::write(project_dir.join("pyproject.toml"), "[project]\n").unwrap();
+        fs::write(project_dir.join("go.mod"), "module example.com/app\n").unwrap();
+        fs::write(project_dir.join("build.gradle"), "plugins {}\n").unwrap();
+        fs::write(project_dir.join("pom.xml"), "<project/>\n").unwrap();
+
+        let roots = AuditRoots {
+            proc_root,
+            sys_root,
+            etc_root,
+            cargo_config_path: None,
+            docker_daemon_json_path: None,
+            home_dir: Some(home_dir.clone()),
+            project_dir: Some(project_dir),
+        };
+        let hw = HostHardware {
+            ram_bytes: 16_000_000 * 1024,
+            cpu_cores: 8,
+        };
+
+        let dry = run_audit(&roots, &hw, true, true).expect("dry audit");
+        for id in [
+            "toolchain.node_guardrails",
+            "toolchain.python_guardrails",
+            "toolchain.go_guardrails",
+            "toolchain.gradle_guardrails",
+            "toolchain.maven_guardrails",
+        ] {
+            let f = dry
+                .findings
+                .iter()
+                .find(|f| f.id == id)
+                .unwrap_or_else(|| panic!("missing finding {id}"));
+            assert_eq!(f.severity, AuditSeverity::Warn);
+            assert!(f.remediation.as_ref().is_some_and(|r| !r.diff.is_empty()));
+        }
+        assert!(!home_dir.join(".config/environment.d").exists());
+
+        let fixed = run_audit(&roots, &hw, true, false).expect("fix audit");
+        assert!(!fixed.applied_fixes.is_empty());
+
+        let after = run_audit(&roots, &hw, false, false).expect("after audit");
+        for id in [
+            "toolchain.node_guardrails",
+            "toolchain.python_guardrails",
+            "toolchain.go_guardrails",
+            "toolchain.gradle_guardrails",
+            "toolchain.maven_guardrails",
+        ] {
+            let f = after
+                .findings
+                .iter()
+                .find(|f| f.id == id)
+                .unwrap_or_else(|| panic!("missing finding {id}"));
+            assert_eq!(f.severity, AuditSeverity::Ok, "finding {id} not OK");
+            assert!(f.remediation.is_none());
         }
     }
 }

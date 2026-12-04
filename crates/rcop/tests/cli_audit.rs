@@ -58,6 +58,8 @@ fn gate_3_rcop_audit_detects_os_cargo_docker_drift_and_applies_idempotent_fix() 
 
     // 1. Dry-run detects all 4+ drifted items and mutates zero files.
     let dry_out = Command::new(rcop_bin())
+        .env("HOME", sandbox.path())
+        .current_dir(sandbox.path())
         .args(base_args)
         .args(["--fix", "--dry-run", "--json"])
         .output()
@@ -101,6 +103,8 @@ fn gate_3_rcop_audit_detects_os_cargo_docker_drift_and_applies_idempotent_fix() 
 
     // 2. Apply --fix with backups.
     let fix_out = Command::new(rcop_bin())
+        .env("HOME", sandbox.path())
+        .current_dir(sandbox.path())
         .args(base_args)
         .args(["--fix", "--json"])
         .output()
@@ -125,6 +129,8 @@ fn gate_3_rcop_audit_detects_os_cargo_docker_drift_and_applies_idempotent_fix() 
 
     // 3. Re-running audit reports OK across all findings with empty diffs.
     let after_out = Command::new(rcop_bin())
+        .env("HOME", sandbox.path())
+        .current_dir(sandbox.path())
         .args(base_args)
         .args(["--json"])
         .output()

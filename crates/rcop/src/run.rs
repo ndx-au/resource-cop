@@ -24,6 +24,12 @@ pub enum RunProfile {
     RustBuild,
     #[value(name = "node-build")]
     NodeBuild,
+    #[value(name = "python-build")]
+    PythonBuild,
+    #[value(name = "go-build")]
+    GoBuild,
+    #[value(name = "jvm-build")]
+    JvmBuild,
     #[value(name = "docker-build")]
     DockerBuild,
     #[value(name = "test")]
@@ -37,6 +43,9 @@ impl RunProfile {
         match self {
             Self::RustBuild => "rust-build",
             Self::NodeBuild => "node-build",
+            Self::PythonBuild => "python-build",
+            Self::GoBuild => "go-build",
+            Self::JvmBuild => "jvm-build",
             Self::DockerBuild => "docker-build",
             Self::Test => "test",
             Self::AgentWorker => "agent-worker",
@@ -45,7 +54,11 @@ impl RunProfile {
 
     pub fn lease_slot(self) -> &'static str {
         match self {
-            Self::RustBuild | Self::NodeBuild => "build",
+            Self::RustBuild
+            | Self::NodeBuild
+            | Self::PythonBuild
+            | Self::GoBuild
+            | Self::JvmBuild => "build",
             Self::DockerBuild => "docker",
             Self::Test => "heavy-test",
             Self::AgentWorker => "agent",
@@ -474,28 +487,62 @@ fn build_injected_env(
     recommended_jobs: usize,
     memory_max_bytes: u64,
 ) -> BTreeMap<String, String> {
+    build_injected_env_with_lookup(profile, recommended_jobs, memory_max_bytes, |k| {
+        std::env::var_os(k).is_some()
+    })
+}
+
+fn build_injected_env_with_lookup<F>(
+    profile: RunProfile,
+    recommended_jobs: usize,
+    memory_max_bytes: u64,
+    is_set: F,
+) -> BTreeMap<String, String>
+where
+    F: Fn(&str) -> bool,
+{
     let mut env = BTreeMap::new();
     let mem_mib = (memory_max_bytes / (1024 * 1024)).max(64);
+    let jvm_mib = ((mem_mib * 75) / 100).max(256);
+    let jobs = recommended_jobs.max(1);
+    let libuv_threads = jobs.clamp(2, 8);
     let mut insert_if_unset = |k: &str, v: String| {
-        if std::env::var_os(k).is_none() {
+        if !is_set(k) {
             env.insert(k.to_string(), v);
         }
     };
 
     match profile {
         RunProfile::RustBuild => {
-            insert_if_unset("CARGO_BUILD_JOBS", recommended_jobs.to_string());
-            insert_if_unset("MAKEFLAGS", format!("-j{recommended_jobs}"));
+            insert_if_unset("CARGO_BUILD_JOBS", jobs.to_string());
+            insert_if_unset("MAKEFLAGS", format!("-j{jobs}"));
         }
         RunProfile::NodeBuild => {
             insert_if_unset("NODE_OPTIONS", format!("--max-old-space-size={mem_mib}"));
+            insert_if_unset("UV_THREADPOOL_SIZE", libuv_threads.to_string());
+        }
+        RunProfile::PythonBuild => {
+            insert_if_unset("OMP_NUM_THREADS", jobs.to_string());
+            insert_if_unset("OPENBLAS_NUM_THREADS", jobs.to_string());
+            insert_if_unset("MKL_NUM_THREADS", jobs.to_string());
+        }
+        RunProfile::GoBuild => {
+            insert_if_unset("GOMEMLIMIT", format!("{mem_mib}MiB"));
+            insert_if_unset("GOMAXPROCS", jobs.to_string());
+        }
+        RunProfile::JvmBuild => {
+            insert_if_unset(
+                "GRADLE_OPTS",
+                format!("-Xmx{jvm_mib}m -Dorg.gradle.daemon.idletimeout=300000"),
+            );
+            insert_if_unset("MAVEN_OPTS", format!("-Xmx{jvm_mib}m"));
         }
         RunProfile::DockerBuild => {
             insert_if_unset("GOMEMLIMIT", format!("{mem_mib}MiB"));
         }
         RunProfile::Test => {
-            insert_if_unset("RUST_TEST_THREADS", recommended_jobs.to_string());
-            insert_if_unset("CARGO_BUILD_JOBS", recommended_jobs.to_string());
+            insert_if_unset("RUST_TEST_THREADS", jobs.to_string());
+            insert_if_unset("CARGO_BUILD_JOBS", jobs.to_string());
         }
         RunProfile::AgentWorker => {
             insert_if_unset("OMP_NUM_THREADS", "2".to_string());
@@ -535,4 +582,51 @@ fn parse_cpu_percent(raw: &str) -> Result<u32, String> {
         return Err("cpu percentage must be > 0".to_string());
     }
     Ok(val)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expanded_profiles_inject_expected_env_without_overriding_user_vars() {
+        let mem = 4 * 1024 * 1024 * 1024u64;
+        let node = build_injected_env_with_lookup(RunProfile::NodeBuild, 4, mem, |_| false);
+        assert_eq!(
+            node.get("NODE_OPTIONS").map(String::as_str),
+            Some("--max-old-space-size=4096")
+        );
+        assert_eq!(
+            node.get("UV_THREADPOOL_SIZE").map(String::as_str),
+            Some("4")
+        );
+
+        let py = build_injected_env_with_lookup(RunProfile::PythonBuild, 4, mem, |_| false);
+        assert_eq!(py.get("OMP_NUM_THREADS").map(String::as_str), Some("4"));
+        assert_eq!(
+            py.get("OPENBLAS_NUM_THREADS").map(String::as_str),
+            Some("4")
+        );
+        assert_eq!(py.get("MKL_NUM_THREADS").map(String::as_str), Some("4"));
+
+        let go = build_injected_env_with_lookup(RunProfile::GoBuild, 4, mem, |_| false);
+        assert_eq!(go.get("GOMEMLIMIT").map(String::as_str), Some("4096MiB"));
+        assert_eq!(go.get("GOMAXPROCS").map(String::as_str), Some("4"));
+
+        let jvm = build_injected_env_with_lookup(RunProfile::JvmBuild, 4, mem, |_| false);
+        assert_eq!(
+            jvm.get("GRADLE_OPTS").map(String::as_str),
+            Some("-Xmx3072m -Dorg.gradle.daemon.idletimeout=300000")
+        );
+        assert_eq!(jvm.get("MAVEN_OPTS").map(String::as_str), Some("-Xmx3072m"));
+
+        // Explicit user-supplied override must not be overwritten.
+        let node_override =
+            build_injected_env_with_lookup(RunProfile::NodeBuild, 4, mem, |k| k == "NODE_OPTIONS");
+        assert!(!node_override.contains_key("NODE_OPTIONS"));
+        assert_eq!(
+            node_override.get("UV_THREADPOOL_SIZE").map(String::as_str),
+            Some("4")
+        );
+    }
 }
