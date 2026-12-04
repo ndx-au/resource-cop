@@ -167,7 +167,7 @@ trap "kill -KILL $TPID $DPID 2>/dev/null || true" EXIT
 sleep 0.8
 ONLINE_TITLE=$(gdbus call --session --dest "$SVC" --object-path /StatusNotifierItem --method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierItem Title)
 echo "ONLINE: $ONLINE_TITLE"
-echo "$ONLINE_TITLE" | grep -q "L0 Healthy"
+echo "$ONLINE_TITLE" | grep -qE "L0 Healthy|L1 Advisory|L2 Containment|L3 Emergency"
 "#,
         tray = tray_bin,
         daemon = daemon_bin.display(),

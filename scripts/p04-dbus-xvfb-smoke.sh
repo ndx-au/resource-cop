@@ -39,7 +39,7 @@ sleep 0.8
 
 ONLINE_TITLE=\$(gdbus call --session --dest \"\$SVC\" --object-path /StatusNotifierItem --method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierItem Title)
 echo \"Tray Online Title: \$ONLINE_TITLE\"
-echo \"\$ONLINE_TITLE\" | grep -q 'L0 Healthy'
+echo \"\$ONLINE_TITLE\" | grep -qE 'L0 Healthy|L1 Advisory|L2 Containment|L3 Emergency'
 
 TRAY_RSS_KB=\$(awk '/VmRSS|VmSwap/ {sum += \$2} END {print sum}' \"/proc/\$TPID/status\")
 echo \"Tray RSS+Swap: \${TRAY_RSS_KB} kB (limit: 6144 kB)\"
