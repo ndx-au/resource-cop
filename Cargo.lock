@@ -486,9 +486,11 @@ dependencies = [
  "ratatui",
  "rcop-core",
  "rcop-ipc",
+ "rcop-linux",
  "serde",
  "serde_json",
  "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -523,6 +525,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
+ "toml",
 ]
 
 [[package]]
