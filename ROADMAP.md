@@ -1,0 +1,152 @@
+# Roadmap
+
+- **Authoritative PRD:** [PRD.md](PRD.md) (Finalized v1.0, grounded in [insight.md](insight.md))
+- **Plan Revision:** `1.0` (2026-12-04)
+- **Execution Workflow:** [AGENTS.md](AGENTS.md) — Compose phase slices at phase entry via `$ndx-compose-workslices Pnn`, track live execution on GitHub issues, and record derived state in `ROADMAP.state.json` once the first real issue mappings exist.
+
+---
+
+## Milestones
+
+### M0 — Foundation & Hardened Core Watchdog (Ubuntu 26.04)
+- **User Outcome:** A developer can run `resource-copd` on Ubuntu 26.04 (User Mode or hardened System Guard Mode) with near-zero idle overhead, real-time PSI/zram/swap/`tmpfs` telemetry, Black-Box incident capture, and automatic graduated containment (throttle/freeze/surgical kill) that keeps the desktop shell responsive under memory stress.
+- **Contributing Phases:** `P00`, `P01`
+- **Dependencies:** Ubuntu 26.04 Linux host with cgroups v2 and kernel PSI (`/proc/pressure/*`).
+- **Release / Qualification Criteria:**
+  - `resource-copd` steady-state memory `< 8 MiB` RSS (hard cap `< 12 MiB`), idle CPU `< 0.2%`, and verified `mlockall` + `OOMScoreAdjust=-1000` in System Guard Mode.
+  - Synthetic memory-pressure chaos test demonstrates `< 500 ms` containment latency from PSI trigger to `memory.high` / `cgroup.freeze` with `0` protected desktop processes affected.
+  - All Rust workspace checks pass on ephemeral GitHub-hosted `ubuntu-latest` CI.
+
+### M1 — Agent-Ready CLI, Toolchain Guardrails & Safe Hygiene (Linux MVP Release)
+- **User Outcome:** Developers and AI coding agents use `rcop` (`--json` v1) and the bundled `skills/resource-cop/SKILL.md` to check resource headroom, acquire build concurrency leases, run Cargo/Docker workloads inside guarded cgroup scopes, detect duplicate MCP/orphan processes, audit OS/toolchain drift, safely sweep allowlisted caches with open-FD verification, and manage emergencies from `rcop tui`.
+- **Contributing Phases:** `P02`, `P03`
+- **Dependencies:** `M0` complete.
+- **Release / Qualification Criteria:**
+  - `rcop budget --json` p99 latency `< 15 ms` against a live daemon.
+  - Reproducible multi-agent + parallel `cargo build` stress test (modeled on [insight.md](insight.md)) completes with `0` `systemd-oomd` terminal-scope wipes.
+  - Open-FD safety test suite passes with `0` deletions of open-handle files, symlink-escape targets, or non-allowlisted paths.
+  - `rcop skill install` deploys a validated `skills/resource-cop/SKILL.md` with working examples verified against the compiled `rcop` binary.
+
+### M2 — Desktop Experience, TMOG Companion & Deep Toolchains (Linux 1.0)
+- **User Outcome:** Developers get a calm, zero-bloat GNOME Wayland/Linux desktop experience via `resource-cop-tray` (`< 6 MiB`), an on-demand native `egui` control panel (`0 MiB` closed), 1-click **Open in TMOG** handoff, deep multi-language toolchain capping (Node, Python, Go, JVM, Bazel, Podman, Ollama), Polkit-backed privileged fixes, a thin `rcop mcp` server, and installable Linux packages.
+- **Contributing Phases:** `P04`, `P05`
+- **Dependencies:** `M1` complete. External qualification: Ubuntu 26.04 GNOME Wayland desktop session with `ubuntu-appindicators` (and optional `tmog` binary for handoff test) — evidence recorded on P04/P05 exit gate issues.
+- **Release / Qualification Criteria:**
+  - `resource-cop-tray` steady-state RSS `< 6 MiB`; `resource-cop-ui` process exits cleanly to `0 MiB` when closed and `< 30 MiB` RSS when open.
+  - All 5 UI views, Polkit remediation flow, `rcop mcp` tool schemas, and `.deb`/systemd packaging pass independent phase-exit verification.
+
+### M3 — Cross-Platform Expansion (macOS & Windows 11 + WSL2)
+- **User Outcome:** Developers on macOS and Windows 11 (+ WSL2) run the same `rcop` CLI, bundled agent skill, tray, and `egui` UI backed by native OS enforcement (`taskpolicy`/App-Tamer freeze on macOS; Job Objects/`EcoQoS`/`.wslconfig` on Windows) with honest platform capability badges.
+- **Contributing Phases:** `P06`, `P07`
+- **Dependencies:** `M2` complete. External qualification: physical or CI macOS 14+ host (for `P06`) and Windows 11 + WSL2 host (for `P07`) — evidence recorded on P06/P07 exit gate issues.
+- **Release / Qualification Criteria:**
+  - Native CI builds and integration suites pass on `macos-latest` (`P06`) and `windows-latest` (`P07`), with platform capability matrices accurately reflected in `rcop status --json` and `resource-cop-ui`.
+
+---
+
+## Phases
+
+### P00 — Workspace Bootstrap, IPC Protocol & Hardware-Scaled Config
+
+- **Milestone and entry conditions** — Parent: `M0`. Entry conditions: Finalized [PRD.md](PRD.md), normalized `ndx-dev` repo scaffolding (`AGENTS.md`, `.progress/`, `.github/`), Rust toolchain available locally and on GitHub Actions `ubuntu-latest`.
+- **Outcome and scope** — Establishes the clean multi-crate Rust workspace (`crates/rcop-core`, `crates/rcop-ipc`, `crates/rcop-linux`, `crates/resource-copd`, `crates/rcop`), `PlatformBackend` capability trait, hardware-proportional TOML configuration loader with built-in profiles (`balanced`, `agent-swarm`, `build-sprint`, `quiet-battery`), versioned Unix Domain Socket JSON-RPC IPC with `SO_PEERCRED` peer authentication, and GitHub Actions Rust CI (`fmt`, `clippy -D warnings`, `test`). Covers PRD Sections 5, 8, and 11. Excludes live PSI containment, CLI subcommands beyond `ping`/`version`, and UI/tray crates.
+- **Exit gates** —
+  1. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly locally and on `ubuntu-latest` CI.
+  2. `resource-copd` boots in User Mode, binds `$XDG_RUNTIME_DIR/resource-cop/daemon.sock` (`0600`), verifies `SO_PEERCRED`, and answers `rcop status --json` ping/capability handshake.
+  3. **Known-bad controls:** (a) Invalid/malformed TOML config fails startup with a clear actionable error; (b) mismatched IPC schema version or unauthorized socket peer is rejected deterministically; (c) dependency check confirms `resource-copd` links zero GUI/X11/Wayland/WebView crates.
+- **Workslice mappings** — *Uncomposed — run `$ndx-compose-workslices P00` at phase entry to create GitHub issues and populate this table.*
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| *(pending)* | — | Compose at P00 entry | — |
+
+---
+
+### P01 — Hardened Linux Watchdog Daemon, Telemetry & 4-Tier Governor
+
+- **Milestone and entry conditions** — Parent: `M0`. Predecessor: `P00` passed independent verification. Fixtures: Linux host with cgroups v2, `/proc/pressure/*`, `/proc/meminfo`, `/proc/swaps`, and synthetic memory-allocating test harness.
+- **Outcome and scope** — Implements the thrash-resilient watchdog core in `rcop-linux` and `resource-copd`: kernel PSI `epoll` triggers, `/proc/meminfo` + `zram` `mm_stat` + disk-swap delta + `/tmp` `statvfs` monitors, fixed-size 512 KiB Black-Box ring buffer + incident snapshot writer, `systemd-oomd` journal post-mortem reader, `mlockall` + `OOMScoreAdjust=-1000` + pre-allocated scan buffers, systemd User & System Guard unit files, and the L0–L3 graduated governor (`memory.high` throttle, `cgroup.freeze`/thaw, surgical emergency termination, and protected desktop allowlist). Covers PRD Sections 6 and 7 (Pillar 1). Excludes toolchain config editing, storage deletion, and GUI/tray.
+- **Exit gates** —
+  1. Steady-state `resource-copd` RSS `< 8 MiB` (`VmRSS + VmSwap`) and idle CPU `< 0.2%` measured via `/proc/<pid>/status` and `pidstat`.
+  2. Controlled memory-pressure harness triggers L1 → L2 (`memory.high` + `cgroup.freeze`) in `< 500 ms` from PSI event and automatically thaws after pressure subsides, emitting a valid Black-Box incident JSON snapshot.
+  3. Protected desktop/session allowlist unit + integration tests confirm protected processes (including `resource-copd`, `gnome-shell`, `tmog`, focused terminal) are never throttled, frozen, or killed.
+  4. **Known-bad controls:** (a) Running the synthetic memory hog with governor disabled/bypassed confirms the pressure threshold is actually crossed and unmitigated; (b) feeding a protected PID into the L3 target selector fails closed and refuses termination.
+- **Workslice mappings** — *Uncomposed — compose at P01 entry.*
+
+---
+
+### P02 — Agent-First CLI, Concurrency Leases, `rcop run` & Bundled Agent Skill
+
+- **Milestone and entry conditions** — Parent: `M1`. Predecessor: `P01` passed independent verification. Fixtures: running `resource-copd` instance and transient `systemd --user` scope support.
+- **Outcome and scope** — Delivers the complete programmatic and interactive terminal surface in `crates/rcop`: `rcop status`, `rcop budget` (admission control with deterministic exit codes `0`/`2`/`3`/`1`), `rcop lease` (PIDFD/`SO_PEERCRED` auto-reaped concurrency semaphores), `rcop run --profile ...` (transient cgroup v2 scope wrapper + tool env var injection + execution telemetry), `rcop freeze`/`thaw`, `rcop incidents`, `rcop tui` (Ratatui `< 5 MiB` emergency TTY UI), and the bundled distributable product skill `skills/resource-cop/SKILL.md` with `rcop skill install`. Covers PRD Section 7 (Pillar 3) and Section 11 (Decision 3). Excludes disk cleanup and multi-language toolchain modules beyond build profiles.
+- **Exit gates** —
+  1. `rcop budget --json` p99 latency `< 15 ms` (measured via hyperfine/benchmark over 100 runs against live `resource-copd`) and validates against the published v1 JSON schema.
+  2. `rcop run --profile rust-build` enforces `MemoryHigh`/`MemoryMax`/`CPUQuota` in an isolated transient cgroup scope and returns accurate peak RSS, `memory.events.high` count, and OOM flag.
+  3. Killing a lease-holding process (`SIGKILL`) automatically releases its lease within `< 2 s` so waiting agents unblock without manual intervention.
+  4. `rcop tui` renders live telemetry in `< 5 MiB` RSS; `rcop skill install --target <tmp>` installs `skills/resource-cop/SKILL.md` cleanly and all CLI invocations documented in the skill execute without error.
+  5. **Known-bad controls:** (a) Exceeding `MemoryMax` inside `rcop run` OOM-kills *only* the child scope while leaving the caller shell and daemon intact; (b) requesting a second `build` lease when `max_concurrent_builds=1` blocks/denies with exit code `2`/`3`.
+- **Workslice mappings** — *Uncomposed — compose at P02 entry.*
+
+---
+
+### P03 — Process Hygiene, Open-FD Safe Storage Sweeper & Core Drift Audit (Cargo + Docker)
+
+- **Milestone and entry conditions** — Parent: `M1`. Predecessor: `P02` passed independent verification. Fixtures: temporary test directories with active open FDs and symlinks, sample `~/.cargo/config.toml` and Docker `daemon.json` fixtures.
+- **Outcome and scope** — Implements the full hygiene and core guardrail suite grounded in [insight.md](insight.md): `rcop processes` signature aggregation (`count × (VmRSS + VmSwap)`), duplicate MCP & orphan detector + safe freeze/reap, `rcop disk scan` & `rcop clean` (`/tmp`, `/var/tmp`, `target/`, `node_modules/`, `.venv/`, package caches, Docker `system df`, journald) gated by mandatory `/proc/*/fd` open-FD verification + allowlist + symlink-escape protection + `--dry-run` default, `rcop audit [--fix]` for OS drift (`zram`, `vm.swappiness`, `/tmp` cap, `systemd-oomd`, terminal scope concentration), and Cargo + Docker (`/workstation-containers.slice` + `daemon.json`) guardrails. Covers PRD Section 7 (Pillars 2, 4, 5, 6A).
+- **Exit gates** —
+  1. Reproducible multi-agent + parallel `cargo build` stress test achieves `0` `systemd-oomd` terminal-scope wipes.
+  2. `rcop processes --group-by mcp --json` accurately reports duplicate instance counts and combined `VmRSS + VmSwap` (verifying zram/swap inclusion).
+  3. `rcop audit --json` accurately detects intentionally drifted `vm.swappiness`, uncapped `/tmp`, missing Cargo `build.jobs`, and unconfigured Docker slice, and generates valid, idempotent `--dry-run` remediation diffs.
+  4. **Known-bad controls:** (a) `rcop clean` targeting a file held open by a live child process MUST refuse deletion and report the holding PID; (b) `rcop clean` targeting a symlink pointing outside allowlisted cache roots or inside a `.git` working tree MUST fail closed with `0` bytes removed.
+- **Workslice mappings** — *Uncomposed — compose at P03 entry.*
+
+---
+
+### P04 — Systray (`ksni`), On-Demand Native UI (`egui`) & TMOG Companion Bridge
+
+- **Milestone and entry conditions** — Parent: `M2`. Predecessor: `M1` (`P03`) complete. Fixtures: Ubuntu 26.04 GNOME Wayland session with `ubuntu-appindicators` enabled (plus headless/Xvfb or Wayland test harness for automated UI smoke checks).
+- **Outcome and scope** — Adds `crates/resource-cop-tray` (pure-Rust `ksni` D-Bus StatusNotifierItem, dynamic L0–L3 shield icon, live summary menu, profile switcher, quick Freeze/Thaw/Clean actions, 1-click **Open in TMOG**) and `crates/resource-cop-ui` (on-demand native Rust `egui` app spawned by tray/CLI with all 5 PRD views: Overview Cockpit, Processes & Agents, Toolchains & Containers, Storage & `tmpfs` Hygiene, Audit & Black-Box Incidents), plus Polkit policy definitions for privileged remediation. Covers PRD Sections 4, 5.2, and 7 (Pillar 6B–C).
+- **Exit gates** —
+  1. `resource-cop-tray` registers over D-Bus StatusNotifierItem on Ubuntu GNOME Wayland with steady-state RSS `< 6 MiB` and zero GTK dependency.
+  2. Clicking "Open Resource Cop UI" launches `resource-cop-ui` (`< 30 MiB` RSS open); closing the window terminates the UI process (`0 MiB` RSS) without affecting `resource-cop-tray` or `resource-copd`.
+  3. "Open in TMOG" detects `tmog` when present (or surfaces a clean install link to `https://tmog.org` when absent) and launches it without blocking the tray event loop.
+  4. **Known-bad controls:** (a) Killing `resource-cop-ui` or `resource-cop-tray` with `SIGKILL` leaves `resource-copd` uninterrupted with zero lost leases or monitoring gaps; (b) running tray when daemon socket is down displays clear "Daemon Offline" state instead of crashing.
+- **Workslice mappings** — *Uncomposed — compose at P04 entry.*
+
+---
+
+### P05 — Deep Multi-Language Toolchains, `rcop mcp` & Linux Packaging
+
+- **Milestone and entry conditions** — Parent: `M2`. Predecessor: `P04` passed independent verification.
+- **Outcome and scope** — Expands toolchain capping & audit modules beyond Cargo/Docker to cover Node/JS/TS, Python, Go, JVM (Gradle/Maven), C/C++/Bazel/Nix, Podman, and local LLMs (Ollama/llama.cpp) + idle daemon detection; implements ultra-thin `rcop mcp` stdio MCP server (`get_budget`, `acquire_lease`, `release_lease`, `scan_disk`, `audit_system`); delivers `sudo rcop install-system` / uninstall workflow, systemd unit packaging, `.deb` + release tarball pipeline, and full M2 chaos qualification. Covers PRD Section 7 (Pillars 2 & 3) and Section 10.
+- **Exit gates** —
+  1. All expanded toolchain auditors/wrappers pass unit and fixture tests with valid config diffs and env injections.
+  2. `rcop mcp` passes JSON-RPC MCP tool discovery and invocation tests with compact schema footprint and zero orphaned processes on stdin EOF.
+  3. Fresh Ubuntu 26.04 VM/container `.deb` installation + `rcop install-system` + `rcop uninstall-system` round-trip succeeds cleanly, verifying `mlockall`, `OOMScoreAdjust=-1000`, and `/workstation-containers.slice`.
+  4. **Known-bad controls:** (a) Malformed MCP JSON-RPC request returns protocol-compliant error without crashing server; (b) `rcop install-system --dry-run` mutates zero files under `/etc/`.
+- **Workslice mappings** — *Uncomposed — compose at P05 entry.*
+
+---
+
+### P06 — macOS Backend & Menu Bar Experience (`rcop-macos`)
+
+- **Milestone and entry conditions** — Parent: `M3`. Predecessor: `M2` (`P05`) complete. External qualification environment: macOS 14+ (Apple Silicon / Intel) host or CI runner.
+- **Outcome and scope** — Implements `crates/rcop-macos` conforming to `PlatformBackend`: `dispatch_source` memory pressure + `vm_stat` compressor telemetry, `taskpolicy` QoS throttling, `SIGSTOP`/`SIGCONT` process-group freeze/thaw, `launchd` LaunchAgent/Daemon integration, `tray-icon` Menu Bar (`NSStatusItem`), Docker Desktop/OrbStack/Colima VM cap audits, and APFS/dev-cache sweeps with open-FD (`libproc`) verification. Covers PRD Section 5.4 and Section 10 (Phase 3 macOS).
+- **Exit gates** —
+  1. `cargo test --workspace` and macOS integration suite pass on `macos-latest` CI.
+  2. `rcop status --json` accurately reports macOS capability flags (e.g., hard cgroup memory cap = unsupported; QoS + freeze = supported) and `resource-cop-ui` renders matching capability badges.
+  3. **Known-bad controls:** (a) Requesting Linux-only cgroup memory hard-cap enforcement on macOS returns an explicit unsupported-capability diagnostic rather than silently claiming enforcement; (b) open-FD clean test refuses deletion of an open file handle.
+- **Workslice mappings** — *Uncomposed — compose at P06 entry.*
+
+---
+
+### P07 — Windows 11 + WSL2 Backend & Tray (`rcop-windows`)
+
+- **Milestone and entry conditions** — Parent: `M3`. Predecessor: `M2` (`P05`) complete (independent of `P06`). External qualification environment: Windows 11 + WSL2 host or CI runner.
+- **Outcome and scope** — Implements `crates/rcop-windows` conforming to `PlatformBackend`: Windows Service + Named Pipe / AF_UNIX IPC, Job Objects (`JobMemoryLimit`, `CpuRateControl`) for `rcop run`, `EcoQoS` / ProBalance-style dynamic priority restraint, `.wslconfig` & Docker Desktop memory/swap/CPU guardrail auditing, Windows handle-locked safe cache sweeping, and Notification Area tray (`tray-icon`). Covers PRD Section 5.4 and Section 10 (Phase 3 Windows).
+- **Exit gates** —
+  1. `cargo test --workspace` and Windows integration suite pass on `windows-latest` CI.
+  2. `rcop run` enforces Job Object memory and CPU rate ceilings on a synthetic stress child process and terminates cleanly on breach without affecting the host desktop.
+  3. `.wslconfig` drift audit detects missing/unbounded memory or swap limits and outputs valid remediation.
+  4. **Known-bad controls:** (a) Synthetic allocator breaching Job Object memory limit fails inside the Job Object while parent shell stays healthy; (b) locked-handle cleanup test fails closed with zero partial corruption.
+- **Workslice mappings** — *Uncomposed — compose at P07 entry.*
