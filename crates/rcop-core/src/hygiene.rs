@@ -335,9 +335,10 @@ mod tests {
     #[test]
     fn known_bad_4b_rejects_git_tree_non_allowlisted_and_symlink_escape() {
         let sandbox = tempfile::tempdir().unwrap();
-        let cache_root = sandbox.path().join("cache");
-        let outside_dir = sandbox.path().join("user_docs");
-        let git_dir = sandbox.path().join("repo").join(".git");
+        let sandbox_root = fs::canonicalize(sandbox.path()).unwrap();
+        let cache_root = sandbox_root.join("cache");
+        let outside_dir = sandbox_root.join("user_docs");
+        let git_dir = sandbox_root.join("repo").join(".git");
         fs::create_dir_all(&cache_root).unwrap();
         fs::create_dir_all(&outside_dir).unwrap();
         fs::create_dir_all(&git_dir).unwrap();
@@ -352,7 +353,7 @@ mod tests {
 
         let roots = vec![
             AllowlistRoot::cache_root(&cache_root, CacheCategory::UserCache),
-            AllowlistRoot::dev_root(sandbox.path().join("repo")),
+            AllowlistRoot::dev_root(sandbox_root.join("repo")),
         ];
 
         // 1. Symlink escaping allowlisted root must fail closed.
