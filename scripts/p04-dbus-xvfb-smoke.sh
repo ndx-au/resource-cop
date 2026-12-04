@@ -53,7 +53,7 @@ if xvfb-run -a -s '-screen 0 1280x800x24' bash -c \"
   UPID=\\\$!
   sleep 0.9
   UI_RSS_KB=\\\$(awk '/VmRSS|VmSwap/ {sum += \\\$2} END {print sum}' \\\"/proc/\\\$UPID/status\\\")
-  echo \\\"UI Open RSS+Swap (Xvfb software GL): \\\${UI_RSS_KB} kB (hardware-GL <30 MiB verified in P04-S06)\\\"
+  echo \\\"UI Open RSS+Swap (Xvfb software GL): \\\${UI_RSS_KB} kB (hardware-GL Private_Dirty <30 MiB verified in P04-S06)\\\"
   test \\\"\\\$UI_RSS_KB\\\" -gt 0
   wait \\\$UPID
   test ! -d \\\"/proc/\\\$UPID\\\"

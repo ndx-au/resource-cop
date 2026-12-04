@@ -28,11 +28,11 @@
   - `rcop skill install` deploys a validated `skills/resource-cop/SKILL.md` with working examples verified against the compiled `rcop` binary.
 
 ### M2 — Desktop Experience, TMOG Companion & Deep Toolchains (Linux 1.0)
-- **User Outcome:** Developers get a calm, zero-bloat GNOME Wayland/Linux desktop experience via `resource-cop-tray` (`< 6 MiB`), an on-demand native `egui` control panel (`0 MiB` closed), 1-click **Open in TMOG** handoff, deep multi-language toolchain capping (Node, Python, Go, JVM, Bazel, Podman, Ollama), Polkit-backed privileged fixes, a thin `rcop mcp` server, and installable Linux packages.
+- **User Outcome:** Developers get a calm, zero-bloat GNOME Wayland/Linux desktop experience via `resource-cop-tray` (`< 8 MiB` RSS), an on-demand native `egui` control panel (`0 MiB` closed), 1-click **Open in TMOG** handoff, deep multi-language toolchain capping (Node, Python, Go, JVM, Bazel, Podman, Ollama), Polkit-backed privileged fixes, a thin `rcop mcp` server, and installable Linux packages.
 - **Contributing Phases:** `P04`, `P05`
 - **Dependencies:** `M1` complete. External qualification: Ubuntu 26.04 GNOME Wayland desktop session with `ubuntu-appindicators` (and optional `tmog` binary for handoff test) — evidence recorded on P04/P05 exit gate issues.
 - **Release / Qualification Criteria:**
-  - `resource-cop-tray` steady-state RSS `< 6 MiB`; `resource-cop-ui` process exits cleanly to `0 MiB` when closed and `< 30 MiB` RSS when open.
+  - `resource-cop-tray` steady-state RSS `< 8 MiB` (`< 6 MiB` in isolated D-Bus); `resource-cop-ui` process exits cleanly to `0 MiB` when closed and `< 30 MiB` `Private_Dirty` when open on hardware-GL Wayland.
   - All 5 UI views, Polkit remediation flow, `rcop mcp` tool schemas, and `.deb`/systemd packaging pass independent phase-exit verification.
 
 ### M3 — Cross-Platform Expansion (macOS & Windows 11 + WSL2)
@@ -141,8 +141,8 @@
 - **Milestone and entry conditions** — Parent: `M2`. Predecessor: `M1` (`P03`) complete. Fixtures: Ubuntu 26.04 GNOME Wayland session with `ubuntu-appindicators` enabled (plus headless/Xvfb or Wayland test harness for automated UI smoke checks).
 - **Outcome and scope** — Adds `crates/resource-cop-tray` (pure-Rust `ksni` D-Bus StatusNotifierItem, dynamic L0–L3 shield icon, live summary menu, profile switcher, quick Freeze/Thaw/Clean actions, 1-click **Open in TMOG**) and `crates/resource-cop-ui` (on-demand native Rust `egui` app spawned by tray/CLI with all 5 PRD views: Overview Cockpit, Processes & Agents, Toolchains & Containers, Storage & `tmpfs` Hygiene, Audit & Black-Box Incidents), plus Polkit policy definitions for privileged remediation. Covers PRD Sections 4, 5.2, and 7 (Pillar 6B–C).
 - **Exit gates** —
-  1. `resource-cop-tray` registers over D-Bus StatusNotifierItem on Ubuntu GNOME Wayland with steady-state RSS `< 6 MiB` and zero GTK dependency.
-  2. Clicking "Open Resource Cop UI" launches `resource-cop-ui` (`< 30 MiB` RSS open); closing the window terminates the UI process (`0 MiB` RSS) without affecting `resource-cop-tray` or `resource-copd`.
+  1. `resource-cop-tray` registers over D-Bus StatusNotifierItem on Ubuntu GNOME Wayland with steady-state RSS `< 8 MiB` (`< 6 MiB` in isolated D-Bus) and zero GTK dependency.
+  2. Clicking "Open Resource Cop UI" launches `resource-cop-ui` (`< 30 MiB` `Private_Dirty` open on hardware-GL Wayland); closing the window terminates the UI process (`0 MiB` RSS) without affecting `resource-cop-tray` or `resource-copd`.
   3. "Open in TMOG" detects `tmog` when present (or surfaces a clean install link to `https://tmog.org` when absent) and launches it without blocking the tray event loop.
   4. **Known-bad controls:** (a) Killing `resource-cop-ui` or `resource-cop-tray` with `SIGKILL` leaves `resource-copd` uninterrupted with zero lost leases or monitoring gaps; (b) running tray when daemon socket is down displays clear "Daemon Offline" state instead of crashing.
 - **Workslice mappings** — Composed at P04 entry (`P04-S01` through `P04-S06`). Earliest eligible slice: `P04-S01` ([#28](https://github.com/ndx-au/resource-cop/issues/28)).

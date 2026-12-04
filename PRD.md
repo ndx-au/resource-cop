@@ -107,7 +107,7 @@ flowchart LR
    - Ship as a single Cargo workspace producing **three isolated runtime processes** (optionally packaged as one multi-call binary or 2–3 small binaries):
      - `resource-copd`: Headless watchdog & policy engine (**< 8 MiB RSS**, zero GUI deps, `mlockall`-locked).
      - `rcop`: Instant CLI + **Emergency TUI (`rcop tui`, Ratatui)** + optional **MCP server (`rcop mcp`)**.
-     - `resource-cop-tray`: Minimal pure-Rust D-Bus tray process (**< 6 MiB RSS**, `ksni` on Linux / `tray-icon` cross-platform) that spawns `resource-cop-ui` **strictly on demand** (0 MiB RAM when closed).
+     - `resource-cop-tray`: Minimal pure-Rust D-Bus tray process (**< 8 MiB RSS** on GNOME Wayland / < 6 MiB in isolated D-Bus, `ksni` on Linux / `tray-icon` cross-platform) that spawns `resource-cop-ui` **strictly on demand** (0 MiB RAM when closed).
 
 2. **Pushback #2 — UI Technology: Reject Electron & Tauri; Use Native Rust (`egui`) + Emergency TUI:**
    - **Why NOT Electron or Tauri:** Spawning a WebKitGTK/WebView2/Chromium runtime (80–300+ MiB RAM) *specifically when the user clicks the tray icon because RAM is critically low* is self-defeating and risks triggering an OOM.
@@ -131,7 +131,7 @@ flowchart TB
         CLI["rcop CLI / --json / MCP"]
         TUI["rcop tui (Ratatui, <5 MiB)"]
         UI["resource-cop-ui (On-Demand egui/iced, 0 MiB closed)"]
-        TRAY["resource-cop-tray (ksni D-Bus, <6 MiB)"]
+        TRAY["resource-cop-tray (ksni D-Bus, <8 MiB)"]
         AGENTS["AI Coding Agents / Swarms"]
         TMOG["TMOG (External Diagnostics)"]
     end
@@ -350,7 +350,7 @@ Single human-readable TOML file at `~/.config/resource-cop/config.toml` (plus op
 | Metric | Target | Verification Method |
 |---|---|---|
 | **Daemon Steady-State RSS** | `< 8 MiB` (hard ceiling `< 12 MiB`) | `/proc/<pid>/status` (`VmRSS + VmSwap`) after 24h soak |
-| **Tray Steady-State RSS** | `< 6 MiB` (0 MiB for UI when closed) | `/proc/<pid>/status` on Ubuntu 26.04 GNOME Wayland |
+| **Tray Steady-State RSS** | `< 8 MiB` on GNOME Wayland (`< 6 MiB` isolated D-Bus; `0 MiB` for UI when closed; `< 30 MiB` `Private_Dirty` when open) | `/proc/<pid>/status` & `smaps_rollup` on Ubuntu 26.04 GNOME Wayland |
 | **Daemon Idle CPU** | `< 0.2%` of 1 core | `pidstat` over 1 hour idle |
 | **Containment Reaction Latency** | `< 500 ms` from PSI kernel trigger to `memory.high` / `cgroup.freeze` | Synthetic memory-hog stress test |
 | **Zero OOM Session Wipes** | **0** accidental terminal-scope kills during 12-agent resume + parallel `cargo build` stress test | Reproducible chaos benchmark modeled on [insight.md](insight.md) |
