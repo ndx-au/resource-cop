@@ -6,11 +6,33 @@ use std::path::Path;
 
 pub use rcop_core::{HardeningStatus, MlockStatus, OomScoreStatus};
 
+/// Minimum `RLIMIT_MEMLOCK` (32 MiB) required before enabling `mlockall(MCL_CURRENT | MCL_FUTURE)`.
+const MIN_MEMLOCK_BYTES: libc::rlim_t = 32 * 1024 * 1024;
+
 /// Attempts `mlockall(MCL_CURRENT | MCL_FUTURE)` to keep `resource-copd` resident during thrash.
 ///
-/// Falls back cleanly to [`MlockStatus::UnprivilegedFallback`] if `RLIMIT_MEMLOCK` or
-/// `CAP_IPC_LOCK` is unavailable in User Mode.
+/// Falls back cleanly to [`MlockStatus::UnprivilegedFallback`] if `RLIMIT_MEMLOCK` is below
+/// 32 MiB (typical in unprivileged User Mode) or if `CAP_IPC_LOCK` is unavailable, preventing
+/// `MCL_FUTURE` from exhausting a small `RLIMIT_MEMLOCK` on subsequent allocations.
 pub fn apply_mlockall() -> MlockStatus {
+    let mut rlim = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `rlim` is a valid mutable `libc::rlimit` struct.
+    if unsafe { libc::getrlimit(libc::RLIMIT_MEMLOCK, &mut rlim) } == 0
+        && rlim.rlim_cur != libc::RLIM_INFINITY
+        && rlim.rlim_cur < MIN_MEMLOCK_BYTES
+    {
+        return MlockStatus::UnprivilegedFallback {
+            errno: libc::ENOMEM,
+            reason: format!(
+                "RLIMIT_MEMLOCK ({} bytes) below 32 MiB; skipping MCL_FUTURE in User Mode",
+                rlim.rlim_cur
+            ),
+        };
+    }
+
     // SAFETY: `mlockall` takes integer bitflags and has no pointer preconditions.
     let rc = unsafe { libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE) };
     if rc == 0 {

@@ -311,9 +311,11 @@ fn main() -> ExitCode {
 
     install_signal_handlers();
 
+    // Pre-allocate fixed-capacity pools before attempting `mlockall`.
+    let scan_pool = ProcScanPool::with_capacity(4096);
+    let ring = BlackBoxRingBuffer::new();
     let mlockall = apply_mlockall();
     let oom_score_adj = apply_oom_score_adj(-1000);
-    let scan_pool = ProcScanPool::with_capacity(4096);
     let hardening = HardeningStatus {
         mlockall,
         oom_score_adj,
@@ -345,7 +347,7 @@ fn main() -> ExitCode {
         scan_pool,
         allowlist: ProtectedAllowlist::new(std::process::id()),
         swap_tracker: SwapRateTracker::new(0),
-        ring: BlackBoxRingBuffer::new(),
+        ring,
         governor: GovernorStateMachine::new(thresholds),
         latest_telemetry: None,
         incidents_dir: args.incidents_dir.unwrap_or_else(default_incidents_dir),
