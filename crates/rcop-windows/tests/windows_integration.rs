@@ -153,6 +153,7 @@ mod live_windows {
             "expected fail-closed OpenFileDescriptor error, got {res:?}"
         );
         assert!(locked_file.exists());
+        drop(_held);
         assert_eq!(fs::read(&locked_file).unwrap(), payload);
     }
 
