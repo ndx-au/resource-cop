@@ -6,9 +6,11 @@ license.workspace = true
 
 [dependencies]
 clap.workspace = true
+libc.workspace = true
 rcop-core = { path = "../rcop-core" }
 rcop-ipc = { path = "../rcop-ipc" }
 rcop-linux = { path = "../rcop-linux" }
+serde_json.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

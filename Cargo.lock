@@ -239,6 +239,7 @@ dependencies = [
  "rcop-core",
  "rcop-ipc",
  "rcop-linux",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -279,9 +280,11 @@ name = "resource-copd"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "libc",
  "rcop-core",
  "rcop-ipc",
  "rcop-linux",
+ "serde_json",
  "tempfile",
 ]
 
