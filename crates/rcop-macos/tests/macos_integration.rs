@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Integration tests for `rcop-macos` (cross-platform fixtures + live macOS `#[cfg(target_os = "macos")]` checks).
 
 use rcop_core::{PlatformBackend, ProcessCandidate};

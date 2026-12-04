@@ -10,7 +10,7 @@ use clap::Parser;
 use rcop_core::{
     aggregate_processes, Config, GovernorLevel, GovernorStateMachine, GovernorThresholds,
     HardeningStatus, HostHardware, MlockStatus, OomScoreStatus, PlatformBackend, ProcessGroupBy,
-    ProtectedAllowlist, TelemetrySnapshot, DEFAULT_MAX_MCP_DUPES,
+    ProfileName, ProtectedAllowlist, TelemetrySnapshot, DEFAULT_MAX_MCP_DUPES,
 };
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, write_frame, BudgetDecision, BudgetResult,
@@ -204,7 +204,7 @@ impl WindowsDaemonState {
                 let decision = match level {
                     GovernorLevel::L0Healthy => BudgetDecision::Allow,
                     GovernorLevel::L1Advisory => BudgetDecision::AllowConstrained,
-                    GovernorLevel::L2Containment | GovernorLevel::L3Emergency => {
+                    GovernorLevel::L2Containment | GovernorLevel::L3SurgicalEmergency => {
                         BudgetDecision::Deny
                     }
                 };
@@ -469,13 +469,7 @@ pub fn main() -> ExitCode {
         }
     };
     let config = if let Some(path) = args.config.as_deref() {
-        match std::fs::read_to_string(path)
-            .map_err(|e| rcop_core::CoreError::Io {
-                path: path.display().to_string(),
-                source: e,
-            })
-            .and_then(|raw| Config::from_toml_str(&raw, hardware))
-        {
+        match Config::load_explicit_file(path, hardware) {
             Ok(c) => c,
             Err(err) => {
                 eprintln!("error: config error: {err}");
@@ -483,7 +477,13 @@ pub fn main() -> ExitCode {
             }
         }
     } else {
-        Config::default_for_hardware(hardware)
+        match Config::from_profile(ProfileName::Balanced, hardware) {
+            Ok(c) => c,
+            Err(err) => {
+                eprintln!("error: config error: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
     };
 
     let pipe_name = args

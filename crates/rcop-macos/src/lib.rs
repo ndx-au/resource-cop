@@ -5,10 +5,15 @@
 //! process-group freeze/thaw, `launchd` service helpers, container VM config audits,
 //! and open-FD safe APFS/dev-cache sweeps.
 
+#[cfg(unix)]
 pub mod audit;
+#[cfg(unix)]
 pub mod hygiene;
+#[cfg(unix)]
 pub mod launchd;
+#[cfg(unix)]
 pub mod restraint;
+#[cfg(unix)]
 pub mod telemetry;
 
 use serde::{Deserialize, Serialize};
