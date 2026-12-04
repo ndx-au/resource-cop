@@ -1,8 +1,13 @@
+pub mod allowlist;
 pub mod blackbox;
 pub mod config;
 pub mod error;
 pub mod platform;
 pub mod telemetry;
+
+pub use allowlist::{
+    ProcessCandidate, ProtectedAllowlist, ProtectionError, DEFAULT_PROTECTED_COMMS,
+};
 
 pub use blackbox::{
     write_incident_snapshot, BlackBoxFrame, BlackBoxFrameRecord, BlackBoxRingBuffer,

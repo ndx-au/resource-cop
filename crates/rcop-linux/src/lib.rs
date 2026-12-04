@@ -1,3 +1,4 @@
+pub mod cgroup;
 pub mod hardening;
 pub mod ipc;
 pub mod oomd;
