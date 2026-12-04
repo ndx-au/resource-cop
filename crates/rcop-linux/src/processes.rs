@@ -298,6 +298,7 @@ VmSwap:\t   45000 kB
         assert_eq!(s.cgroup_path, "/user.slice/app.scope");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn safe_freeze_and_reap_refuse_protected_pid() {
         let self_pid = std::process::id();
