@@ -266,6 +266,7 @@ fn handle_action(
     }
 }
 
+#[cfg(unix)]
 fn report_action_error(
     action: &'static str,
     pid: u32,
