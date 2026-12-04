@@ -122,7 +122,8 @@ impl Tray for ResourceCopTray {
     fn status(&self) -> Status {
         let snap = self.snapshot();
         if !snap.online {
-            return Status::Passive;
+            // Keep Active so GNOME AppIndicators still renders the gray "Daemon Offline" shield.
+            return Status::Active;
         }
         match snap.status.as_ref().map(|s| s.governor_level) {
             Some(GovernorLevel::L2Containment | GovernorLevel::L3SurgicalEmergency) => {
@@ -921,7 +922,7 @@ mod tests {
         #[cfg(target_os = "linux")]
         {
             assert_eq!(tray.title(), "Resource Cop — Daemon Offline");
-            assert_eq!(tray.status(), Status::Passive);
+            assert_eq!(tray.status(), Status::Active);
         }
     }
 
