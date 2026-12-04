@@ -66,6 +66,12 @@ jobs:
 
       - name: Build release binaries and run P04 D-Bus/Xvfb RSS smoke suite
         run: |
-          cargo build --release --locked -p resource-copd -p resource-cop-tray -p resource-cop-ui
-          chmod +x scripts/p04-dbus-xvfb-smoke.sh
+          cargo build --release --locked -p resource-copd -p rcop -p resource-cop-tray -p resource-cop-ui
+          chmod +x scripts/p04-dbus-xvfb-smoke.sh scripts/package-linux.sh
           ./scripts/p04-dbus-xvfb-smoke.sh
+
+      - name: Build and verify .deb and release tarball
+        run: |
+          ./scripts/package-linux.sh --skip-build --out-dir dist
+          tar -tzf dist/resource-cop-*-x86_64-unknown-linux-gnu.tar.gz >/dev/null
+          (cd dist && sha256sum -c SHA256SUMS)
