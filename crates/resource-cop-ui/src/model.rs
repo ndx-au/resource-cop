@@ -61,7 +61,6 @@ impl PsiHistoryRing {
     }
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct ToolchainCardState {
     pub name: &'static str,
@@ -72,7 +71,6 @@ pub struct ToolchainCardState {
     pub notes: &'static str,
 }
 
-#[allow(dead_code)]
 pub struct UiState {
     pub active_tab: ActiveTab,
     pub socket_override: Option<PathBuf>,
@@ -117,7 +115,6 @@ impl Default for UiState {
     }
 }
 
-#[allow(dead_code)]
 impl UiState {
     pub fn apply_status(&mut self, res: Result<StatusResult, String>) {
         match res {
