@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs;
 use std::io::{BufReader, BufWriter};
 use std::os::unix::io::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -12,11 +13,12 @@ use rcop_core::{
     write_incident_snapshot, BlackBoxFrame, BlackBoxRingBuffer, Config, GovernorAction,
     GovernorLevel, GovernorStateMachine, GovernorThresholds, HardeningStatus, HostHardware,
     IncidentSnapshot, PlatformBackend, ProcessCandidate, ProtectedAllowlist, TelemetrySnapshot,
-    TopMemoryGroup, SYSTEM_POLICY_PATH,
+    TmpfsTelemetry, TopMemoryGroup, SYSTEM_POLICY_PATH,
 };
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
-    DaemonMode, IpcErrorCode, IpcResponse, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
+    BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, IpcErrorCode, IpcResponse,
+    LeaseSummary, MemoryGroupSummary, PingResult, RpcMethod, StatusResult, IPC_SCHEMA_VERSION,
 };
 use rcop_linux::cgroup::{
     freeze_cgroup, restore_memory_high, set_memory_high, surgical_terminate_pid, thaw_cgroup,
@@ -26,7 +28,7 @@ use rcop_linux::ipc::{
     authorize_peer, bind_secure_unix_listener, current_uid, extract_peer_credentials,
 };
 use rcop_linux::psi::{PsiMonitor, DEFAULT_IO_PSI_TRIGGER, DEFAULT_MEMORY_PSI_TRIGGER};
-use rcop_linux::telemetry::{collect_telemetry, SwapRateTracker};
+use rcop_linux::telemetry::{collect_telemetry, read_tmpfs_statvfs, SwapRateTracker};
 use rcop_linux::LinuxBackend;
 
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
@@ -120,6 +122,8 @@ struct DaemonState {
     ring: BlackBoxRingBuffer,
     governor: GovernorStateMachine,
     latest_telemetry: Option<TelemetrySnapshot>,
+    latest_root_fs: Option<TmpfsTelemetry>,
+    latest_top_groups: Vec<MemoryGroupSummary>,
     incidents_dir: PathBuf,
     watch_cgroup: Option<PathBuf>,
     throttled_scopes: Vec<ThrottledScope>,
@@ -148,17 +152,25 @@ impl DaemonState {
             || !matches!(action, GovernorAction::None)
             || now.duration_since(self.last_proc_scan) >= IDLE_PROC_HYGIENE_INTERVAL;
 
-        let top_groups = if need_proc_scan {
+        let (top_groups, top_five) = if need_proc_scan {
             let _ = self.scan_pool.scan_proc_root(Path::new("/proc"));
             self.last_proc_scan = now;
-            build_top_groups(self.scan_pool.entries())
+            (
+                build_top_groups(self.scan_pool.entries()),
+                build_top_five_groups(self.scan_pool.entries()),
+            )
         } else {
-            [TopMemoryGroup::default(); 4]
+            (
+                [TopMemoryGroup::default(); 4],
+                self.latest_top_groups.clone(),
+            )
         };
 
         self.ring
             .push(BlackBoxFrame::from_telemetry(&snap, top_groups));
         self.latest_telemetry = Some(snap);
+        self.latest_root_fs = read_tmpfs_statvfs(Path::new("/")).ok();
+        self.latest_top_groups = top_five;
 
         match action {
             GovernorAction::None | GovernorAction::Advisory { .. } => {}
@@ -285,6 +297,31 @@ fn build_top_groups(entries: &[rcop_linux::hardening::ProcEntry]) -> [TopMemoryG
     top
 }
 
+fn build_top_five_groups(entries: &[rcop_linux::hardening::ProcEntry]) -> Vec<MemoryGroupSummary> {
+    let mut by_name: HashMap<&str, (u64, u32)> = HashMap::new();
+    for entry in entries {
+        let name = entry.comm();
+        let slot = by_name.entry(name).or_insert((0, 0));
+        slot.0 = slot.0.saturating_add(entry.total_mem_bytes());
+        slot.1 = slot.1.saturating_add(1);
+    }
+    let mut groups: Vec<MemoryGroupSummary> = by_name
+        .into_iter()
+        .map(|(name, (total_bytes, process_count))| MemoryGroupSummary {
+            name: name.to_string(),
+            total_bytes,
+            process_count,
+        })
+        .collect();
+    groups.sort_by(|a, b| {
+        b.total_bytes
+            .cmp(&a.total_bytes)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    groups.truncate(5);
+    groups
+}
+
 fn default_incidents_dir() -> PathBuf {
     if let Ok(state_home) = std::env::var("XDG_STATE_HOME") {
         if !state_home.is_empty() {
@@ -390,6 +427,8 @@ fn main() -> ExitCode {
         ring,
         governor: GovernorStateMachine::new(thresholds),
         latest_telemetry: None,
+        latest_root_fs: None,
+        latest_top_groups: Vec::new(),
         incidents_dir: args.incidents_dir.unwrap_or_else(default_incidents_dir),
         watch_cgroup: args.watch_cgroup,
         throttled_scopes: Vec::new(),
@@ -613,7 +652,13 @@ fn handle_client(
         }
         RpcMethod::Status => {
             let active_throttled_scopes = state.throttled_scopes.len();
-            let active_frozen_scopes = state.throttled_scopes.iter().filter(|s| s.frozen).count();
+            let frozen_scopes: Vec<String> = state
+                .throttled_scopes
+                .iter()
+                .filter(|s| s.frozen)
+                .map(|s| s.cgroup_dir.display().to_string())
+                .collect();
+            let active_frozen_scopes = frozen_scopes.len();
             let resp = IpcResponse::ok(
                 req.id,
                 StatusResult {
@@ -626,13 +671,259 @@ fn handle_client(
                     capabilities: backend.capabilities(),
                     governor_level: state.governor.level(),
                     telemetry: state.latest_telemetry.clone(),
+                    root_fs: state.latest_root_fs.clone(),
                     hardening: Some(state.hardening.clone()),
                     active_throttled_scopes,
                     active_frozen_scopes,
+                    active_leases: Vec::new(),
+                    frozen_scopes,
+                    top_memory_groups: state.latest_top_groups.clone(),
                     incidents_recorded: state.incidents_recorded,
                 },
             );
             let _ = write_frame(&mut writer, &resp);
         }
+        RpcMethod::Budget => {
+            let budget_req: BudgetRequest = match req.params {
+                Some(val) => match serde_json::from_value(val) {
+                    Ok(parsed) => parsed,
+                    Err(err) => {
+                        let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                            req.id,
+                            IpcErrorCode::InvalidRequest,
+                            format!("invalid budget params: {err}"),
+                        );
+                        let _ = write_frame(&mut writer, &resp);
+                        return;
+                    }
+                },
+                None => BudgetRequest::default(),
+            };
+            let result = evaluate_budget(
+                &budget_req,
+                config,
+                state.governor.level(),
+                state.latest_telemetry.as_ref(),
+                state.latest_root_fs.as_ref(),
+                &[],
+            );
+            let resp = IpcResponse::ok(req.id, result);
+            let _ = write_frame(&mut writer, &resp);
+        }
+    }
+}
+
+fn evaluate_budget(
+    req: &BudgetRequest,
+    config: &Config,
+    level: GovernorLevel,
+    telemetry: Option<&TelemetrySnapshot>,
+    root_fs: Option<&TmpfsTelemetry>,
+    active_leases: &[LeaseSummary],
+) -> BudgetResult {
+    const MIB: u64 = 1024 * 1024;
+    let available_ram_bytes = telemetry.map(|t| t.memory.available_bytes).unwrap_or(0);
+    let headroom_ram_mib = available_ram_bytes / MIB;
+    let available_disk_bytes = root_fs.map(|f| f.available_bytes).unwrap_or(0);
+    let headroom_disk_mib = available_disk_bytes / MIB;
+
+    let mut reasons = Vec::new();
+    match level {
+        GovernorLevel::L0Healthy => {}
+        GovernorLevel::L1Advisory => reasons.push("governor_l1_advisory".to_string()),
+        GovernorLevel::L2Containment => reasons.push("governor_l2_containment".to_string()),
+        GovernorLevel::L3SurgicalEmergency => {
+            reasons.push("governor_l3_surgical_emergency".to_string())
+        }
+    }
+
+    if let Some(zram) = telemetry.and_then(|t| t.zram) {
+        if zram.orig_data_bytes > 0 && zram.mem_used_total_bytes > 0 {
+            let total_ram = telemetry.map(|t| t.memory.total_bytes).unwrap_or(1).max(1);
+            let zram_pct = (zram.mem_used_total_bytes * 100) / total_ram;
+            if zram_pct >= 25 {
+                reasons.push(format!("zram_ram_share_{zram_pct}pct"));
+            }
+        }
+    }
+
+    let active_build_leases = active_leases.iter().filter(|l| l.slot == "build").count();
+    if active_build_leases > 0 {
+        reasons.push(format!("{active_build_leases}_active_build_lease"));
+    }
+
+    let ram_denied = req
+        .need_ram_bytes
+        .is_some_and(|need| need > available_ram_bytes);
+    if ram_denied {
+        reasons.push("insufficient_ram_headroom".to_string());
+    }
+
+    let disk_denied = req
+        .need_disk_bytes
+        .is_some_and(|need| need > available_disk_bytes);
+    if disk_denied {
+        reasons.push("insufficient_disk_headroom".to_string());
+    }
+
+    let build_slots_full = req.kind == Some(BudgetKind::Build)
+        && active_build_leases >= config.builds.max_concurrent_builds.max(1);
+    if build_slots_full {
+        reasons.push("build_lease_slots_full".to_string());
+    }
+
+    let tight_ram = req
+        .need_ram_bytes
+        .is_some_and(|need| available_ram_bytes > 0 && need > (available_ram_bytes * 70) / 100);
+    if tight_ram && !ram_denied {
+        reasons.push("ram_headroom_tight".to_string());
+    }
+
+    let decision = if level >= GovernorLevel::L2Containment || ram_denied || disk_denied {
+        BudgetDecision::Deny
+    } else if level == GovernorLevel::L1Advisory || build_slots_full || tight_ram {
+        BudgetDecision::AllowConstrained
+    } else {
+        BudgetDecision::Allow
+    };
+
+    let recommended_jobs = match decision {
+        BudgetDecision::Allow => config.cargo.jobs.max(1),
+        BudgetDecision::AllowConstrained => (config.cargo.jobs / 2).max(1),
+        BudgetDecision::Deny => 0,
+    };
+
+    let profile_mem_mib = (config.builds.memory_high_bytes / MIB).max(256);
+    let safe_headroom_mib = (headroom_ram_mib * 80) / 100;
+    let recommended_memory_max_mib = match decision {
+        BudgetDecision::Deny => 0,
+        BudgetDecision::Allow | BudgetDecision::AllowConstrained => {
+            profile_mem_mib.min(safe_headroom_mib.max(256))
+        }
+    };
+
+    BudgetResult {
+        schema_version: IPC_SCHEMA_VERSION,
+        decision,
+        level,
+        headroom_ram_mib,
+        headroom_disk_mib,
+        recommended_jobs,
+        recommended_memory_max_mib,
+        active_leases: active_leases.to_vec(),
+        reasons,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rcop_core::{MemoryTelemetry, ProfileName};
+
+    fn sample_config(max_concurrent_builds: usize) -> Config {
+        let hw = HostHardware {
+            ram_bytes: 16 * 1024 * 1024 * 1024,
+            cpu_cores: 8,
+        };
+        let mut cfg = Config::from_profile(ProfileName::Balanced, hw).unwrap();
+        cfg.builds.max_concurrent_builds = max_concurrent_builds;
+        cfg
+    }
+
+    fn sample_telemetry(avail_gib: u64) -> TelemetrySnapshot {
+        TelemetrySnapshot {
+            memory: MemoryTelemetry {
+                total_bytes: 16 * 1024 * 1024 * 1024,
+                available_bytes: avail_gib * 1024 * 1024 * 1024,
+                ..MemoryTelemetry::default()
+            },
+            ..TelemetrySnapshot::default()
+        }
+    }
+
+    fn sample_root_fs(avail_gib: u64) -> TmpfsTelemetry {
+        TmpfsTelemetry {
+            mount_point: "/".to_string(),
+            total_bytes: 100 * 1024 * 1024 * 1024,
+            available_bytes: avail_gib * 1024 * 1024 * 1024,
+            ..TmpfsTelemetry::default()
+        }
+    }
+
+    #[test]
+    fn evaluate_budget_decisions_and_exit_codes() {
+        let cfg = sample_config(1);
+        let tel = sample_telemetry(8);
+        let root = sample_root_fs(50);
+
+        let allow = evaluate_budget(
+            &BudgetRequest::default(),
+            &cfg,
+            GovernorLevel::L0Healthy,
+            Some(&tel),
+            Some(&root),
+            &[],
+        );
+        assert_eq!(allow.decision, BudgetDecision::Allow);
+        assert_eq!(allow.decision.exit_code(), 0);
+        assert!(allow.recommended_jobs >= 1);
+
+        let l1 = evaluate_budget(
+            &BudgetRequest::default(),
+            &cfg,
+            GovernorLevel::L1Advisory,
+            Some(&tel),
+            Some(&root),
+            &[],
+        );
+        assert_eq!(l1.decision, BudgetDecision::AllowConstrained);
+        assert_eq!(l1.decision.exit_code(), 2);
+
+        let lease = LeaseSummary {
+            id: "ls_1".to_string(),
+            slot: "build".to_string(),
+            owner: "agent-1".to_string(),
+            pid: 1234,
+            ttl_s: 300,
+        };
+        let slot_full = evaluate_budget(
+            &BudgetRequest {
+                kind: Some(BudgetKind::Build),
+                ..BudgetRequest::default()
+            },
+            &cfg,
+            GovernorLevel::L0Healthy,
+            Some(&tel),
+            Some(&root),
+            &[lease],
+        );
+        assert_eq!(slot_full.decision, BudgetDecision::AllowConstrained);
+        assert_eq!(slot_full.decision.exit_code(), 2);
+
+        let l2 = evaluate_budget(
+            &BudgetRequest::default(),
+            &cfg,
+            GovernorLevel::L2Containment,
+            Some(&tel),
+            Some(&root),
+            &[],
+        );
+        assert_eq!(l2.decision, BudgetDecision::Deny);
+        assert_eq!(l2.decision.exit_code(), 3);
+        assert_eq!(l2.recommended_jobs, 0);
+
+        let oom_req = evaluate_budget(
+            &BudgetRequest {
+                need_ram_bytes: Some(32 * 1024 * 1024 * 1024),
+                ..BudgetRequest::default()
+            },
+            &cfg,
+            GovernorLevel::L0Healthy,
+            Some(&tel),
+            Some(&root),
+            &[],
+        );
+        assert_eq!(oom_req.decision, BudgetDecision::Deny);
+        assert_eq!(oom_req.decision.exit_code(), 3);
     }
 }

@@ -69,15 +69,18 @@ pub enum IpcError {
 pub enum RpcMethod {
     Ping,
     Status,
+    Budget,
 }
 
 /// Versioned JSON-RPC request envelope.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IpcRequest {
     pub jsonrpc: String,
     pub schema_version: u32,
     pub id: u64,
     pub method: RpcMethod,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub params: Option<serde_json::Value>,
 }
 
 impl IpcRequest {
@@ -88,7 +91,23 @@ impl IpcRequest {
             schema_version: IPC_SCHEMA_VERSION,
             id,
             method,
+            params: None,
         }
+    }
+
+    /// Creates a new v1 request with serialized JSON parameters.
+    pub fn with_params<P: Serialize>(
+        id: u64,
+        method: RpcMethod,
+        params: &P,
+    ) -> Result<Self, IpcError> {
+        Ok(Self {
+            jsonrpc: "2.0".to_string(),
+            schema_version: IPC_SCHEMA_VERSION,
+            id,
+            method,
+            params: Some(serde_json::to_value(params)?),
+        })
     }
 }
 
@@ -99,6 +118,8 @@ struct RawIpcRequest {
     schema_version: Option<u32>,
     id: Option<u64>,
     method: Option<String>,
+    #[serde(default)]
+    params: Option<serde_json::Value>,
 }
 
 /// Structured JSON-RPC error object.
@@ -155,6 +176,79 @@ pub struct PingResult {
     pub schema_version: u32,
 }
 
+/// Summary of an active concurrency lease returned in `status` and `budget`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeaseSummary {
+    pub id: String,
+    pub slot: String,
+    pub owner: String,
+    pub pid: u32,
+    pub ttl_s: u64,
+}
+
+/// Summary of a top memory-consuming process/cgroup group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryGroupSummary {
+    pub name: String,
+    pub total_bytes: u64,
+    pub process_count: u32,
+}
+
+/// Workload kind for `rcop budget`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BudgetKind {
+    Build,
+    Test,
+    Container,
+    Agent,
+}
+
+/// Request parameters for `budget`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BudgetRequest {
+    #[serde(default)]
+    pub need_ram_bytes: Option<u64>,
+    #[serde(default)]
+    pub need_disk_bytes: Option<u64>,
+    #[serde(default)]
+    pub kind: Option<BudgetKind>,
+}
+
+/// Admission-control decision for `rcop budget`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BudgetDecision {
+    Allow,
+    AllowConstrained,
+    Deny,
+}
+
+impl BudgetDecision {
+    /// Deterministic POSIX exit code for `rcop budget`.
+    pub fn exit_code(self) -> u8 {
+        match self {
+            Self::Allow => 0,
+            Self::AllowConstrained => 2,
+            Self::Deny => 3,
+        }
+    }
+}
+
+/// Payload returned by `budget` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BudgetResult {
+    pub schema_version: u32,
+    pub decision: BudgetDecision,
+    pub level: GovernorLevel,
+    pub headroom_ram_mib: u64,
+    pub headroom_disk_mib: u64,
+    pub recommended_jobs: usize,
+    pub recommended_memory_max_mib: u64,
+    pub active_leases: Vec<LeaseSummary>,
+    pub reasons: Vec<String>,
+}
+
 /// Payload returned by `status` (schema v1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusResult {
@@ -170,11 +264,19 @@ pub struct StatusResult {
     #[serde(default)]
     pub telemetry: Option<TelemetrySnapshot>,
     #[serde(default)]
+    pub root_fs: Option<rcop_core::TmpfsTelemetry>,
+    #[serde(default)]
     pub hardening: Option<HardeningStatus>,
     #[serde(default)]
     pub active_throttled_scopes: usize,
     #[serde(default)]
     pub active_frozen_scopes: usize,
+    #[serde(default)]
+    pub active_leases: Vec<LeaseSummary>,
+    #[serde(default)]
+    pub frozen_scopes: Vec<String>,
+    #[serde(default)]
+    pub top_memory_groups: Vec<MemoryGroupSummary>,
     #[serde(default)]
     pub incidents_recorded: u64,
 }
@@ -225,6 +327,7 @@ pub fn decode_and_validate_request(
     let method = match raw.method.as_deref() {
         Some("ping") => RpcMethod::Ping,
         Some("status") => RpcMethod::Status,
+        Some("budget") => RpcMethod::Budget,
         Some(other) => {
             return Err(IpcResponse::err(
                 id,
@@ -246,6 +349,7 @@ pub fn decode_and_validate_request(
         schema_version: IPC_SCHEMA_VERSION,
         id,
         method,
+        params: raw.params,
     })
 }
 
@@ -381,9 +485,13 @@ mod tests {
             capabilities: caps,
             governor_level: GovernorLevel::L0Healthy,
             telemetry: None,
+            root_fs: None,
             hardening: None,
             active_throttled_scopes: 0,
             active_frozen_scopes: 0,
+            active_leases: Vec::new(),
+            frozen_scopes: Vec::new(),
+            top_memory_groups: Vec::new(),
             incidents_recorded: 0,
         };
         let resp = IpcResponse::ok(7, status.clone());
