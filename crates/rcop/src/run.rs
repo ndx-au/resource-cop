@@ -30,6 +30,12 @@ pub enum RunProfile {
     GoBuild,
     #[value(name = "jvm-build")]
     JvmBuild,
+    #[value(name = "cpp-build")]
+    CppBuild,
+    #[value(name = "bazel-build")]
+    BazelBuild,
+    #[value(name = "ai-local")]
+    AiLocal,
     #[value(name = "docker-build")]
     DockerBuild,
     #[value(name = "test")]
@@ -46,6 +52,9 @@ impl RunProfile {
             Self::PythonBuild => "python-build",
             Self::GoBuild => "go-build",
             Self::JvmBuild => "jvm-build",
+            Self::CppBuild => "cpp-build",
+            Self::BazelBuild => "bazel-build",
+            Self::AiLocal => "ai-local",
             Self::DockerBuild => "docker-build",
             Self::Test => "test",
             Self::AgentWorker => "agent-worker",
@@ -58,10 +67,12 @@ impl RunProfile {
             | Self::NodeBuild
             | Self::PythonBuild
             | Self::GoBuild
-            | Self::JvmBuild => "build",
+            | Self::JvmBuild
+            | Self::CppBuild
+            | Self::BazelBuild => "build",
             Self::DockerBuild => "docker",
             Self::Test => "heavy-test",
-            Self::AgentWorker => "agent",
+            Self::AgentWorker | Self::AiLocal => "agent",
         }
     }
 }
@@ -537,6 +548,16 @@ where
             );
             insert_if_unset("MAVEN_OPTS", format!("-Xmx{jvm_mib}m"));
         }
+        RunProfile::CppBuild | RunProfile::BazelBuild => {
+            insert_if_unset("CMAKE_BUILD_PARALLEL_LEVEL", jobs.to_string());
+            insert_if_unset("MAKEFLAGS", format!("-j{jobs}"));
+            insert_if_unset("CCACHE_MAXSIZE", "5G".to_string());
+        }
+        RunProfile::AiLocal => {
+            insert_if_unset("OLLAMA_MAX_LOADED_MODELS", "1".to_string());
+            insert_if_unset("OLLAMA_KEEP_ALIVE", "5m".to_string());
+            insert_if_unset("OMP_NUM_THREADS", jobs.to_string());
+        }
         RunProfile::DockerBuild => {
             insert_if_unset("GOMEMLIMIT", format!("{mem_mib}MiB"));
         }
@@ -619,6 +640,21 @@ mod tests {
             Some("-Xmx3072m -Dorg.gradle.daemon.idletimeout=300000")
         );
         assert_eq!(jvm.get("MAVEN_OPTS").map(String::as_str), Some("-Xmx3072m"));
+
+        let cpp = build_injected_env_with_lookup(RunProfile::CppBuild, 4, mem, |_| false);
+        assert_eq!(
+            cpp.get("CMAKE_BUILD_PARALLEL_LEVEL").map(String::as_str),
+            Some("4")
+        );
+        assert_eq!(cpp.get("MAKEFLAGS").map(String::as_str), Some("-j4"));
+        assert_eq!(cpp.get("CCACHE_MAXSIZE").map(String::as_str), Some("5G"));
+
+        let ai = build_injected_env_with_lookup(RunProfile::AiLocal, 4, mem, |_| false);
+        assert_eq!(
+            ai.get("OLLAMA_MAX_LOADED_MODELS").map(String::as_str),
+            Some("1")
+        );
+        assert_eq!(ai.get("OLLAMA_KEEP_ALIVE").map(String::as_str), Some("5m"));
 
         // Explicit user-supplied override must not be overwritten.
         let node_override =

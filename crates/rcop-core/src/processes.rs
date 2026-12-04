@@ -16,6 +16,9 @@ pub const DEFAULT_MCP_MEM_THRESHOLD_BYTES: u64 = 1024 * 1024 * 1024;
 /// Idle agent/helper memory threshold (500 MiB) for idle session detection.
 pub const DEFAULT_IDLE_AGENT_MEM_BYTES: u64 = 500 * 1024 * 1024;
 
+/// Idle heavy daemon memory threshold (300 MiB) for `ollama`, `libvirtd`, `qemu`, `dockerd`, `containerd`.
+pub const DEFAULT_IDLE_DAEMON_MEM_BYTES: u64 = 300 * 1024 * 1024;
+
 /// Built-in MCP server and LSP signature patterns (PRD Section 7, Pillar 4).
 pub const BUILTIN_MCP_LSP_SIGNATURES: &[&str] = &[
     "playwright",
@@ -235,6 +238,39 @@ pub fn is_idle_high_mem_process(
     matches!(cpu_delta_ticks, Some(0))
 }
 
+/// Returns `true` if `comm` is a known heavy local AI, VM, or container daemon.
+pub fn is_known_heavy_daemon(comm: &str) -> bool {
+    matches!(comm, "ollama" | "libvirtd" | "dockerd" | "containerd")
+        || comm == "qemu"
+        || comm.starts_with("qemu-system")
+}
+
+/// Returns `true` when a heavy daemon has active CPU usage or active workload child/peer processes.
+pub fn daemon_has_active_workload(
+    sample: &ProcessSample,
+    all_samples: &[ProcessSample],
+    cpu_delta: Option<u64>,
+) -> bool {
+    if cpu_delta.is_some_and(|d| d > 0) {
+        return true;
+    }
+    match sample.comm.as_str() {
+        "ollama" => all_samples.iter().any(|s| {
+            s.pid != sample.pid
+                && (s.ppid == sample.pid
+                    || s.comm == "llama-server"
+                    || s.cmdline.iter().any(|a| a == "runner"))
+        }),
+        "libvirtd" => all_samples.iter().any(|s| {
+            s.pid != sample.pid && (s.comm == "qemu" || s.comm.starts_with("qemu-system"))
+        }),
+        "dockerd" | "containerd" => all_samples.iter().any(|s| {
+            s.pid != sample.pid && (s.comm.starts_with("containerd-shim") || s.comm == "runc")
+        }),
+        _ => false,
+    }
+}
+
 /// Aggregates sampled processes by `group_by`, computing `VmRSS + VmSwap`, duplicate MCPs,
 /// orphans, idle sessions, and safe freeze/reap recommendations.
 pub fn aggregate_processes(
@@ -297,7 +333,11 @@ pub fn aggregate_processes(
         let cpu_delta = cpu_deltas.get(&sample.pid).copied();
         let orphan =
             mcp_server.is_some() && is_orphan_process(sample, cpu_delta, &systemd_user_pids);
-        let idle = is_idle_high_mem_process(sample, cpu_delta, DEFAULT_IDLE_AGENT_MEM_BYTES);
+        let idle_daemon = is_known_heavy_daemon(&sample.comm)
+            && sample.total_mem_bytes() > DEFAULT_IDLE_DAEMON_MEM_BYTES
+            && !daemon_has_active_workload(sample, samples, cpu_delta);
+        let idle = idle_daemon
+            || is_idle_high_mem_process(sample, cpu_delta, DEFAULT_IDLE_AGENT_MEM_BYTES);
         let is_prot = allowlist.is_protected(sample.pid, &sample.comm, &sample.cgroup_path);
 
         total_impact_bytes = total_impact_bytes.saturating_add(sample.total_mem_bytes());
@@ -480,5 +520,83 @@ mod tests {
         assert_eq!(report.groups.len(), 1);
         assert!(report.groups[0].protected);
         assert_eq!(report.groups[0].recommendation, None);
+    }
+
+    #[test]
+    fn idle_daemon_detection_flags_idle_and_skips_active() {
+        let idle_ollama = ProcessSample {
+            pid: 3001,
+            ppid: 1,
+            comm: "ollama".to_string(),
+            exe_path: "/usr/bin/ollama".to_string(),
+            cmdline: vec!["ollama".to_string(), "serve".to_string()],
+            cgroup_path: "/system.slice/ollama.service".to_string(),
+            vm_rss_bytes: 350 * 1024 * 1024,
+            vm_swap_bytes: 0,
+            cpu_ticks: 100,
+            state: 'S',
+            oom_score_adj: 0,
+        };
+        let active_libvirtd = ProcessSample {
+            pid: 3002,
+            ppid: 1,
+            comm: "libvirtd".to_string(),
+            exe_path: "/usr/sbin/libvirtd".to_string(),
+            cmdline: vec!["libvirtd".to_string()],
+            cgroup_path: "/system.slice/libvirtd.service".to_string(),
+            vm_rss_bytes: 350 * 1024 * 1024,
+            vm_swap_bytes: 0,
+            cpu_ticks: 100,
+            state: 'S',
+            oom_score_adj: 0,
+        };
+        let active_qemu = ProcessSample {
+            pid: 3003,
+            ppid: 1,
+            comm: "qemu-system-x86_64".to_string(),
+            exe_path: "/usr/bin/qemu-system-x86_64".to_string(),
+            cmdline: vec!["qemu-system-x86_64".to_string()],
+            cgroup_path: "/machine.slice/vm.scope".to_string(),
+            vm_rss_bytes: 512 * 1024 * 1024,
+            vm_swap_bytes: 0,
+            cpu_ticks: 500,
+            state: 'R',
+            oom_score_adj: 0,
+        };
+
+        let mut deltas = HashMap::new();
+        deltas.insert(3001, 0);
+        deltas.insert(3002, 0);
+        deltas.insert(3003, 42);
+
+        let allowlist = ProtectedAllowlist::new(9999);
+        let report = aggregate_processes(
+            &[idle_ollama, active_libvirtd, active_qemu],
+            &deltas,
+            ProcessGroupBy::Signature,
+            DEFAULT_MAX_MCP_DUPES,
+            &allowlist,
+        );
+
+        let ollama_grp = report
+            .groups
+            .iter()
+            .find(|g| g.exe_path == "/usr/bin/ollama")
+            .unwrap();
+        assert_eq!(ollama_grp.idle_pids, vec![3001]);
+
+        let libvirt_grp = report
+            .groups
+            .iter()
+            .find(|g| g.exe_path == "/usr/sbin/libvirtd")
+            .unwrap();
+        assert!(libvirt_grp.idle_pids.is_empty());
+
+        let qemu_grp = report
+            .groups
+            .iter()
+            .find(|g| g.exe_path == "/usr/bin/qemu-system-x86_64")
+            .unwrap();
+        assert!(qemu_grp.idle_pids.is_empty());
     }
 }

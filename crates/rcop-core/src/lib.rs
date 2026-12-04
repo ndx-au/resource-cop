@@ -41,9 +41,10 @@ pub use platform::{
 };
 pub use polkit::{build_pkexec_args, PolkitAction};
 pub use processes::{
-    aggregate_processes, detect_mcp_lsp_name, is_idle_high_mem_process, is_orphan_process,
-    normalize_process_signature, AggregatedProcessGroup, ProcessGroupBy, ProcessReport,
-    ProcessSample, BUILTIN_MCP_LSP_SIGNATURES, DEFAULT_IDLE_AGENT_MEM_BYTES, DEFAULT_MAX_MCP_DUPES,
+    aggregate_processes, daemon_has_active_workload, detect_mcp_lsp_name, is_idle_high_mem_process,
+    is_known_heavy_daemon, is_orphan_process, normalize_process_signature, AggregatedProcessGroup,
+    ProcessGroupBy, ProcessReport, ProcessSample, BUILTIN_MCP_LSP_SIGNATURES,
+    DEFAULT_IDLE_AGENT_MEM_BYTES, DEFAULT_IDLE_DAEMON_MEM_BYTES, DEFAULT_MAX_MCP_DUPES,
     DEFAULT_MCP_MEM_THRESHOLD_BYTES,
 };
 pub use telemetry::{

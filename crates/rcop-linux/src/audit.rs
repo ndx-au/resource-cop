@@ -5,8 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use rcop_core::{
-    build_unified_diff, AppliedFix, AuditFinding, AuditRemediation, AuditReport, AuditSeverity,
-    Config, CoreError, HostHardware, ProfileName,
+    build_unified_diff, daemon_has_active_workload, AppliedFix, AuditFinding, AuditRemediation,
+    AuditReport, AuditSeverity, Config, CoreError, HostHardware, ProfileName,
+    DEFAULT_IDLE_DAEMON_MEM_BYTES,
 };
 
 use crate::processes::scan_proc_processes;
@@ -84,12 +85,18 @@ pub fn run_audit(
     }
     findings.push(audit_docker_slice(roots, hw));
     findings.push(audit_idle_container_daemon(roots));
+    findings.push(audit_idle_ai_vm_daemon(roots));
     for finding in [
         audit_node_guardrails(roots, hw),
         audit_python_guardrails(roots, hw),
         audit_go_guardrails(roots, hw),
         audit_gradle_guardrails(roots, hw),
         audit_maven_guardrails(roots, hw),
+        audit_cpp_guardrails(roots, hw),
+        audit_bazel_guardrails(roots, hw),
+        audit_nix_guardrails(roots, hw),
+        audit_podman_guardrails(roots),
+        audit_ollama_guardrails(roots),
     ]
     .into_iter()
     .flatten()
@@ -786,9 +793,13 @@ fn audit_idle_container_daemon(roots: &AuditRoots) -> AuditFinding {
         .filter(|s| s.comm == "dockerd" || s.comm == "containerd")
         .map(|s| s.total_mem_bytes())
         .sum();
+    let has_active_child = samples
+        .iter()
+        .filter(|s| s.comm == "dockerd" || s.comm == "containerd")
+        .any(|s| daemon_has_active_workload(s, &samples, None));
 
-    let threshold = 300 * 1024 * 1024;
-    if daemon_mem > threshold {
+    let threshold = DEFAULT_IDLE_DAEMON_MEM_BYTES;
+    if daemon_mem > threshold && !has_active_child {
         let running_containers = if roots.proc_root == Path::new("/proc") {
             std::process::Command::new("docker")
                 .args(["ps", "-q"])
@@ -1147,6 +1158,315 @@ fn audit_maven_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<Audit
     ))
 }
 
+fn audit_idle_ai_vm_daemon(roots: &AuditRoots) -> AuditFinding {
+    let samples = scan_proc_processes(&roots.proc_root).unwrap_or_default();
+    let mut idle_names = Vec::new();
+    let mut idle_mem = 0u64;
+
+    for s in &samples {
+        let is_ai_vm = matches!(s.comm.as_str(), "ollama" | "libvirtd" | "qemu")
+            || s.comm.starts_with("qemu-system");
+        if is_ai_vm
+            && s.total_mem_bytes() > DEFAULT_IDLE_DAEMON_MEM_BYTES
+            && !daemon_has_active_workload(s, &samples, None)
+        {
+            idle_names.push(format!(
+                "{}({}MiB)",
+                s.comm,
+                s.total_mem_bytes() / (1024 * 1024)
+            ));
+            idle_mem = idle_mem.saturating_add(s.total_mem_bytes());
+        }
+    }
+
+    if !idle_names.is_empty() {
+        return AuditFinding {
+            id: "toolchain.idle_ai_vm_daemon".to_string(),
+            category: "ai_vm".to_string(),
+            severity: AuditSeverity::Warn,
+            current_value: idle_names.join(", "),
+            recommended_value:
+                "<= 300 MiB when idle (place under rcop-ai-local.slice / rcop-vms.slice)"
+                    .to_string(),
+            message: "Idle local LLM/VM daemon holding >300 MiB with 0 active models/VMs."
+                .to_string(),
+            remediation: None,
+        };
+    }
+
+    AuditFinding {
+        id: "toolchain.idle_ai_vm_daemon".to_string(),
+        category: "ai_vm".to_string(),
+        severity: AuditSeverity::Ok,
+        current_value: "0 idle AI/VM daemons >300 MiB".to_string(),
+        recommended_value: "<= 300 MiB when idle".to_string(),
+        message: "No idle local LLM or VM daemon memory bloat detected.".to_string(),
+        remediation: None,
+    }
+}
+
+fn audit_cpp_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(roots, &["CMakeLists.txt", "Makefile", "meson.build"])
+        || has_home_entry(
+            home,
+            &[
+                ".cache/ccache",
+                ".ccache",
+                ".config/environment.d/60-resource-cop-cpp.conf",
+            ],
+        );
+    if !detected {
+        return None;
+    }
+    let (jobs, _, _) = scaled_toolchain_limits(hw);
+    Some(audit_env_dropin(
+        home,
+        EnvDropinSpec {
+            id: "toolchain.cpp_guardrails",
+            category: "cpp",
+            file_name: "60-resource-cop-cpp.conf",
+            header_comment: "Managed by resource-cop (C/C++ parallel build caps)",
+            ok_message: "C/C++ CMAKE_BUILD_PARALLEL_LEVEL and MAKEFLAGS are configured.",
+            warn_message:
+                "C/C++ environment is missing CMAKE_BUILD_PARALLEL_LEVEL / MAKEFLAGS caps.",
+            required_pairs: vec![
+                ("CMAKE_BUILD_PARALLEL_LEVEL", jobs.to_string()),
+                ("MAKEFLAGS", format!("-j{jobs}")),
+            ],
+        },
+    ))
+}
+
+fn audit_bazel_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(
+        roots,
+        &[
+            "WORKSPACE",
+            "WORKSPACE.bazel",
+            "MODULE.bazel",
+            "BUILD.bazel",
+        ],
+    ) || has_home_entry(home, &[".bazelrc", ".cache/bazel"]);
+    if !detected {
+        return None;
+    }
+
+    let (jobs, mem_mib, _) = scaled_toolchain_limits(hw);
+    let target = home.join(".bazelrc");
+    let existing = fs::read_to_string(&target).ok();
+    let raw = existing.as_deref().unwrap_or("");
+    let has_ram = raw.lines().any(|l| {
+        let t = l.trim();
+        !t.starts_with('#') && t.contains("--local_ram_resources=")
+    });
+    let has_jobs = raw.lines().any(|l| {
+        let t = l.trim();
+        !t.starts_with('#') && t.contains("--jobs=")
+    });
+    let recommended = format!("build --local_ram_resources={mem_mib} --jobs={jobs}");
+
+    if has_ram && has_jobs {
+        return Some(AuditFinding {
+            id: "toolchain.bazel_guardrails".to_string(),
+            category: "bazel".to_string(),
+            severity: AuditSeverity::Ok,
+            current_value: "local_ram_resources & jobs configured".to_string(),
+            recommended_value: recommended,
+            message: "Bazel RAM and job concurrency limits are configured in ~/.bazelrc."
+                .to_string(),
+            remediation: None,
+        });
+    }
+
+    let mut desired = raw.to_string();
+    if !desired.is_empty() && !desired.ends_with('\n') {
+        desired.push('\n');
+    }
+    if !has_ram {
+        desired.push_str(&format!("build --local_ram_resources={mem_mib}\n"));
+    }
+    if !has_jobs {
+        desired.push_str(&format!("build --jobs={jobs}\n"));
+    }
+    let target_str = target.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+    Some(AuditFinding {
+        id: "toolchain.bazel_guardrails".to_string(),
+        category: "bazel".to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: "missing --local_ram_resources / --jobs in ~/.bazelrc".to_string(),
+        recommended_value: recommended,
+        message: "Bazel ~/.bazelrc is missing RAM and job concurrency caps.".to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    })
+}
+
+fn audit_nix_guardrails(roots: &AuditRoots, hw: &HostHardware) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(roots, &["flake.nix", "shell.nix", "default.nix"])
+        || has_home_entry(home, &[".config/nix/nix.conf"]);
+    if !detected {
+        return None;
+    }
+
+    let (jobs, _, _) = scaled_toolchain_limits(hw);
+    let target = home.join(".config/nix/nix.conf");
+    let existing = fs::read_to_string(&target).ok();
+    let raw = existing.as_deref().unwrap_or("");
+    let has_max_jobs = raw.lines().any(|l| {
+        let t = l.trim();
+        !t.starts_with('#') && t.starts_with("max-jobs")
+    });
+    let has_cores = raw.lines().any(|l| {
+        let t = l.trim();
+        !t.starts_with('#') && t.starts_with("cores")
+    });
+    let recommended = format!(
+        "max-jobs = {jobs}, cores = {jobs} (run `nix-collect-garbage --delete-older-than 14d` periodically)"
+    );
+
+    if has_max_jobs && has_cores {
+        return Some(AuditFinding {
+            id: "toolchain.nix_guardrails".to_string(),
+            category: "nix".to_string(),
+            severity: AuditSeverity::Ok,
+            current_value: "max-jobs & cores configured".to_string(),
+            recommended_value: recommended,
+            message: "Nix build concurrency limits are configured in nix.conf.".to_string(),
+            remediation: None,
+        });
+    }
+
+    let mut desired = raw.to_string();
+    if !desired.is_empty() && !desired.ends_with('\n') {
+        desired.push('\n');
+    }
+    if !has_max_jobs {
+        desired.push_str(&format!("max-jobs = {jobs}\n"));
+    }
+    if !has_cores {
+        desired.push_str(&format!("cores = {jobs}\n"));
+    }
+    let target_str = target.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+    Some(AuditFinding {
+        id: "toolchain.nix_guardrails".to_string(),
+        category: "nix".to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: "missing max-jobs / cores in nix.conf".to_string(),
+        recommended_value: recommended,
+        message: "Nix config is missing max-jobs and cores caps.".to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    })
+}
+
+fn audit_podman_guardrails(roots: &AuditRoots) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let detected = has_project_file(roots, &["Containerfile", "podman-compose.yml"])
+        || has_home_entry(home, &[".config/containers/containers.conf"]);
+    if !detected {
+        return None;
+    }
+
+    let target = home.join(".config/containers/containers.conf");
+    let existing = fs::read_to_string(&target).ok();
+    let raw = existing.as_deref().unwrap_or("");
+    let has_pids = raw.contains("pids_limit");
+    let has_cgroup = raw.contains("cgroup_manager") && raw.contains("systemd");
+    let recommended =
+        "pids_limit = 2048, cgroup_manager = \"systemd\" (under user podman.slice)".to_string();
+
+    if has_pids && has_cgroup {
+        return Some(AuditFinding {
+            id: "toolchain.podman_guardrails".to_string(),
+            category: "podman".to_string(),
+            severity: AuditSeverity::Ok,
+            current_value: "pids_limit & systemd cgroup_manager configured".to_string(),
+            recommended_value: recommended,
+            message: "Podman containers.conf guardrails are configured.".to_string(),
+            remediation: None,
+        });
+    }
+
+    let mut desired = raw.to_string();
+    if !desired.is_empty() && !desired.ends_with('\n') {
+        desired.push('\n');
+    }
+    if !desired.contains("[containers]") {
+        desired.push_str("[containers]\n");
+    }
+    if !has_pids {
+        desired.push_str("pids_limit = 2048\n");
+    }
+    if !has_cgroup {
+        desired.push_str("cgroup_manager = \"systemd\"\n");
+    }
+    let target_str = target.display().to_string();
+    let diff = build_unified_diff(&target_str, existing.as_deref(), &desired);
+    Some(AuditFinding {
+        id: "toolchain.podman_guardrails".to_string(),
+        category: "podman".to_string(),
+        severity: AuditSeverity::Warn,
+        current_value: "missing pids_limit / cgroup_manager in containers.conf".to_string(),
+        recommended_value: recommended,
+        message: "Podman containers.conf is missing pids_limit or systemd cgroup_manager."
+            .to_string(),
+        remediation: Some(AuditRemediation {
+            target_path: target_str,
+            diff,
+            desired_content: desired,
+        }),
+    })
+}
+
+fn audit_ollama_guardrails(roots: &AuditRoots) -> Option<AuditFinding> {
+    let home = roots.home_dir.as_ref()?;
+    let samples = scan_proc_processes(&roots.proc_root).unwrap_or_default();
+    let proc_detected = samples
+        .iter()
+        .any(|s| s.comm == "ollama" || s.comm == "llama-server");
+    let detected = proc_detected
+        || has_home_entry(
+            home,
+            &[
+                ".ollama",
+                ".config/environment.d/60-resource-cop-ollama.conf",
+            ],
+        );
+    if !detected {
+        return None;
+    }
+
+    Some(audit_env_dropin(
+        home,
+        EnvDropinSpec {
+            id: "toolchain.ollama_guardrails",
+            category: "ai_vm",
+            file_name: "60-resource-cop-ollama.conf",
+            header_comment:
+                "Managed by resource-cop (Ollama / local LLM caps under rcop-ai-local.slice)",
+            ok_message:
+                "Ollama OLLAMA_MAX_LOADED_MODELS and OLLAMA_KEEP_ALIVE caps are configured.",
+            warn_message:
+                "Ollama environment is missing OLLAMA_MAX_LOADED_MODELS / OLLAMA_KEEP_ALIVE caps.",
+            required_pairs: vec![
+                ("OLLAMA_MAX_LOADED_MODELS", "1".to_string()),
+                ("OLLAMA_KEEP_ALIVE", "5m".to_string()),
+            ],
+        },
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1313,5 +1633,117 @@ mod tests {
             assert_eq!(f.severity, AuditSeverity::Ok, "finding {id} not OK");
             assert!(f.remediation.is_none());
         }
+    }
+
+    #[test]
+    fn cpp_bazel_nix_podman_ollama_and_idle_daemon_detection() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let proc_root = sandbox.path().join("proc");
+        let sys_root = sandbox.path().join("sys");
+        let etc_root = sandbox.path().join("etc");
+        let home_dir = sandbox.path().join("home");
+        let project_dir = sandbox.path().join("proj");
+
+        fs::create_dir_all(&proc_root).unwrap();
+        fs::create_dir_all(&sys_root).unwrap();
+        fs::create_dir_all(&etc_root).unwrap();
+        fs::create_dir_all(home_dir.join(".ollama")).unwrap();
+        fs::create_dir_all(&project_dir).unwrap();
+
+        fs::write(
+            proc_root.join("meminfo"),
+            "MemTotal:       16000000 kB\nMemFree:        8000000 kB\nMemAvailable:   10000000 kB\n",
+        )
+        .unwrap();
+        fs::write(
+            project_dir.join("CMakeLists.txt"),
+            "cmake_minimum_required(VERSION 3.20)\n",
+        )
+        .unwrap();
+        fs::write(
+            project_dir.join("MODULE.bazel"),
+            "module(name = \"demo\")\n",
+        )
+        .unwrap();
+        fs::write(project_dir.join("flake.nix"), "{ }\n").unwrap();
+        fs::write(project_dir.join("Containerfile"), "FROM ubuntu:26.04\n").unwrap();
+
+        // Idle-positive: ollama holding 500 MiB with 0 active runner/llama-server children.
+        let ollama_dir = proc_root.join("4001");
+        fs::create_dir_all(&ollama_dir).unwrap();
+        fs::write(
+            ollama_dir.join("status"),
+            "Name:\tollama\nPPid:\t1\nVmRSS:\t500000 kB\nVmSwap:\t12000 kB\n",
+        )
+        .unwrap();
+
+        let roots = AuditRoots {
+            proc_root: proc_root.clone(),
+            sys_root,
+            etc_root,
+            cargo_config_path: None,
+            docker_daemon_json_path: None,
+            home_dir: Some(home_dir),
+            project_dir: Some(project_dir),
+        };
+        let hw = HostHardware {
+            ram_bytes: 16_000_000 * 1024,
+            cpu_cores: 8,
+        };
+
+        let dry = run_audit(&roots, &hw, true, true).expect("dry audit");
+        for id in [
+            "toolchain.cpp_guardrails",
+            "toolchain.bazel_guardrails",
+            "toolchain.nix_guardrails",
+            "toolchain.podman_guardrails",
+            "toolchain.ollama_guardrails",
+        ] {
+            let f = dry
+                .findings
+                .iter()
+                .find(|f| f.id == id)
+                .unwrap_or_else(|| panic!("missing finding {id}"));
+            assert_eq!(f.severity, AuditSeverity::Warn);
+            assert!(f.remediation.as_ref().is_some_and(|r| !r.diff.is_empty()));
+        }
+
+        let idle_f = dry
+            .findings
+            .iter()
+            .find(|f| f.id == "toolchain.idle_ai_vm_daemon")
+            .unwrap();
+        assert_eq!(idle_f.severity, AuditSeverity::Warn);
+        assert!(idle_f.current_value.contains("ollama"));
+
+        // Apply --fix and verify idempotency.
+        let _ = run_audit(&roots, &hw, true, false).expect("fix audit");
+        let after = run_audit(&roots, &hw, false, false).expect("after audit");
+        for id in [
+            "toolchain.cpp_guardrails",
+            "toolchain.bazel_guardrails",
+            "toolchain.nix_guardrails",
+            "toolchain.podman_guardrails",
+            "toolchain.ollama_guardrails",
+        ] {
+            let f = after.findings.iter().find(|f| f.id == id).unwrap();
+            assert_eq!(f.severity, AuditSeverity::Ok, "finding {id} not OK");
+        }
+
+        // Active-negative: add an active runner child of ollama (4001) -> no longer flagged idle.
+        let runner_dir = proc_root.join("4002");
+        fs::create_dir_all(&runner_dir).unwrap();
+        fs::write(
+            runner_dir.join("status"),
+            "Name:\tllama-server\nPPid:\t4001\nVmRSS:\t200000 kB\nVmSwap:\t0 kB\n",
+        )
+        .unwrap();
+        let active_check = run_audit(&roots, &hw, false, false).expect("active audit");
+        let active_f = active_check
+            .findings
+            .iter()
+            .find(|f| f.id == "toolchain.idle_ai_vm_daemon")
+            .unwrap();
+        assert_eq!(active_f.severity, AuditSeverity::Ok);
     }
 }

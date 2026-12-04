@@ -41,6 +41,9 @@ pub fn default_home_cache_roots(home_dir: &Path) -> Vec<(PathBuf, CacheCategory)
         (home_dir.join(".pnpm-store"), CacheCategory::PnpmStore),
         (home_dir.join(".cache/pip"), CacheCategory::PipCache),
         (home_dir.join(".cache/uv"), CacheCategory::UvCache),
+        (home_dir.join(".cache/ccache"), CacheCategory::Ccache),
+        (home_dir.join(".ccache"), CacheCategory::Ccache),
+        (home_dir.join(".cache/bazel"), CacheCategory::BazelCache),
         (
             home_dir.join(".cargo/registry/cache"),
             CacheCategory::CargoRegistryCache,
