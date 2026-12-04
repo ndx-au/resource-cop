@@ -1,4 +1,395 @@
-//! Versioned IPC types and transport framing for `resource-cop`.
+//! Versioned JSON-RPC IPC protocol types, framing, and socket path helpers for `resource-cop`.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::PathBuf;
+
+use rcop_core::{HostHardware, PlatformCapabilities, ProfileName};
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 /// Current IPC protocol schema version.
 pub const IPC_SCHEMA_VERSION: u32 = 1;
+
+/// System Guard Mode socket path.
+pub const SYSTEM_SOCKET_PATH: &str = "/run/resource-cop/daemon.sock";
+
+/// Maximum size of a single JSON-RPC frame (1 MiB) to bound memory usage.
+pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
+
+/// JSON-RPC error codes used by `resource-copd`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(i32)]
+pub enum IpcErrorCode {
+    InvalidRequest = -32600,
+    MethodNotFound = -32601,
+    InternalError = -32603,
+    UnsupportedSchemaVersion = -32001,
+    UnauthorizedPeer = -32002,
+}
+
+impl IpcErrorCode {
+    pub fn as_i32(self) -> i32 {
+        self as i32
+    }
+}
+
+/// Daemon privilege mode reported in `status`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DaemonMode {
+    User,
+    SystemGuard,
+}
+
+/// Errors produced by IPC framing or protocol decoding.
+#[derive(Debug, Error)]
+pub enum IpcError {
+    #[error("IPC I/O error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("IPC JSON serialization error: {0}")]
+    Json(#[from] serde_json::Error),
+
+    #[error("IPC frame exceeded maximum size of {MAX_FRAME_BYTES} bytes")]
+    FrameTooLarge,
+
+    #[error("IPC connection closed before frame completed")]
+    UnexpectedEof,
+
+    #[error("IPC error ({code}): {message}")]
+    Remote { code: i32, message: String },
+}
+
+/// Typed RPC methods supported in schema v1.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RpcMethod {
+    Ping,
+    Status,
+}
+
+/// Versioned JSON-RPC request envelope.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IpcRequest {
+    pub jsonrpc: String,
+    pub schema_version: u32,
+    pub id: u64,
+    pub method: RpcMethod,
+}
+
+impl IpcRequest {
+    /// Creates a new v1 request for the given method.
+    pub fn new(id: u64, method: RpcMethod) -> Self {
+        Self {
+            jsonrpc: "2.0".to_string(),
+            schema_version: IPC_SCHEMA_VERSION,
+            id,
+            method,
+        }
+    }
+}
+
+/// Raw request envelope used by the server to validate `schema_version` deterministically.
+#[derive(Debug, Deserialize)]
+struct RawIpcRequest {
+    jsonrpc: Option<String>,
+    schema_version: Option<u32>,
+    id: Option<u64>,
+    method: Option<String>,
+}
+
+/// Structured JSON-RPC error object.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IpcRpcError {
+    pub code: i32,
+    pub message: String,
+}
+
+/// Versioned JSON-RPC response envelope.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IpcResponse<T> {
+    pub jsonrpc: String,
+    pub schema_version: u32,
+    pub id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<T>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<IpcRpcError>,
+}
+
+impl<T> IpcResponse<T> {
+    /// Builds a successful v1 response.
+    pub fn ok(id: u64, result: T) -> Self {
+        Self {
+            jsonrpc: "2.0".to_string(),
+            schema_version: IPC_SCHEMA_VERSION,
+            id,
+            result: Some(result),
+            error: None,
+        }
+    }
+
+    /// Builds a structured v1 error response.
+    pub fn err(id: u64, code: IpcErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            jsonrpc: "2.0".to_string(),
+            schema_version: IPC_SCHEMA_VERSION,
+            id,
+            result: None,
+            error: Some(IpcRpcError {
+                code: code.as_i32(),
+                message: message.into(),
+            }),
+        }
+    }
+}
+
+/// Payload returned by `ping`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PingResult {
+    pub pong: bool,
+    pub daemon_version: String,
+    pub schema_version: u32,
+}
+
+/// Payload returned by `status` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatusResult {
+    pub schema_version: u32,
+    pub daemon_version: String,
+    pub mode: DaemonMode,
+    pub active_profile: ProfileName,
+    pub socket_path: String,
+    pub hardware: HostHardware,
+    pub capabilities: PlatformCapabilities,
+}
+
+/// Validates and decodes an incoming JSON-RPC request line.
+///
+/// Missing or mismatched `schema_version` returns an `Err(IpcResponse<serde_json::Value>)`
+/// with [`IpcErrorCode::UnsupportedSchemaVersion`] so callers receive a deterministic error.
+pub fn decode_and_validate_request(
+    line: &str,
+) -> Result<IpcRequest, IpcResponse<serde_json::Value>> {
+    let raw: RawIpcRequest = serde_json::from_str(line).map_err(|e| {
+        IpcResponse::err(
+            0,
+            IpcErrorCode::InvalidRequest,
+            format!("malformed JSON-RPC request: {e}"),
+        )
+    })?;
+
+    let id = raw.id.unwrap_or(0);
+
+    if raw.jsonrpc.as_deref() != Some("2.0") {
+        return Err(IpcResponse::err(
+            id,
+            IpcErrorCode::InvalidRequest,
+            "missing or invalid jsonrpc version (expected \"2.0\")",
+        ));
+    }
+
+    match raw.schema_version {
+        Some(v) if v == IPC_SCHEMA_VERSION => {}
+        Some(other) => {
+            return Err(IpcResponse::err(
+                id,
+                IpcErrorCode::UnsupportedSchemaVersion,
+                format!("unsupported IPC schema_version {other} (expected {IPC_SCHEMA_VERSION})"),
+            ));
+        }
+        None => {
+            return Err(IpcResponse::err(
+                id,
+                IpcErrorCode::UnsupportedSchemaVersion,
+                format!("missing IPC schema_version (expected {IPC_SCHEMA_VERSION})"),
+            ));
+        }
+    }
+
+    let method = match raw.method.as_deref() {
+        Some("ping") => RpcMethod::Ping,
+        Some("status") => RpcMethod::Status,
+        Some(other) => {
+            return Err(IpcResponse::err(
+                id,
+                IpcErrorCode::MethodNotFound,
+                format!("unknown RPC method '{other}'"),
+            ));
+        }
+        None => {
+            return Err(IpcResponse::err(
+                id,
+                IpcErrorCode::InvalidRequest,
+                "missing RPC method",
+            ));
+        }
+    };
+
+    Ok(IpcRequest {
+        jsonrpc: "2.0".to_string(),
+        schema_version: IPC_SCHEMA_VERSION,
+        id,
+        method,
+    })
+}
+
+/// Writes a single newline-delimited JSON frame.
+pub fn write_frame<W: Write, T: Serialize>(writer: &mut W, payload: &T) -> Result<(), IpcError> {
+    let mut encoded = serde_json::to_vec(payload)?;
+    if encoded.len() + 1 > MAX_FRAME_BYTES {
+        return Err(IpcError::FrameTooLarge);
+    }
+    encoded.push(b'\n');
+    writer.write_all(&encoded)?;
+    writer.flush()?;
+    Ok(())
+}
+
+/// Reads a single newline-delimited JSON frame with a bounded size limit.
+pub fn read_frame_line<R: Read>(reader: &mut BufReader<R>) -> Result<String, IpcError> {
+    let mut buf = Vec::new();
+    let bytes = reader.read_until(b'\n', &mut buf)?;
+    if bytes == 0 {
+        return Err(IpcError::UnexpectedEof);
+    }
+    if buf.len() > MAX_FRAME_BYTES {
+        return Err(IpcError::FrameTooLarge);
+    }
+    String::from_utf8(buf).map_err(|e| {
+        IpcError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("invalid UTF-8 in IPC frame: {e}"),
+        ))
+    })
+}
+
+/// Resolves the User Mode socket path (`$XDG_RUNTIME_DIR/resource-cop/daemon.sock`).
+pub fn resolve_user_socket_path() -> Result<PathBuf, IpcError> {
+    let runtime_dir = std::env::var("XDG_RUNTIME_DIR")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| {
+            IpcError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "XDG_RUNTIME_DIR is not set; cannot resolve User Mode socket path",
+            ))
+        })?;
+    Ok(PathBuf::from(runtime_dir)
+        .join("resource-cop")
+        .join("daemon.sock"))
+}
+
+/// Resolves the active socket path, preferring User Mode `$XDG_RUNTIME_DIR` if present,
+/// or falling back to System Guard Mode `/run/resource-cop/daemon.sock` if it exists.
+pub fn resolve_client_socket_path() -> Result<PathBuf, IpcError> {
+    if let Ok(user_sock) = resolve_user_socket_path() {
+        if user_sock.exists() {
+            return Ok(user_sock);
+        }
+    }
+    let sys_sock = PathBuf::from(SYSTEM_SOCKET_PATH);
+    if sys_sock.exists() {
+        return Ok(sys_sock);
+    }
+    resolve_user_socket_path()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rcop_core::{
+        ContainerCapability, CpuIoCapability, FreezeCapability, MemoryCapCapability,
+        PressureSignalCapability, TmpfsCapability, TrayCapability,
+    };
+
+    #[test]
+    fn roundtrips_ping_and_status_requests_and_responses() {
+        let req = IpcRequest::new(42, RpcMethod::Ping);
+        let json = serde_json::to_string(&req).unwrap();
+        let decoded = decode_and_validate_request(&json).unwrap();
+        assert_eq!(decoded, req);
+
+        let caps = PlatformCapabilities {
+            platform: "linux".into(),
+            pressure_signals: PressureSignalCapability {
+                psi_epoll: true,
+                cgroup_memory_pressure: true,
+                mechanism: "psi".into(),
+            },
+            memory_caps: MemoryCapCapability {
+                hard_cap: true,
+                soft_throttle: true,
+                mechanism: "cgroups".into(),
+            },
+            cpu_io_restraint: CpuIoCapability {
+                cpu_quota: true,
+                cpu_weight: true,
+                io_weight: true,
+                nice: true,
+                ionice: true,
+                mechanism: "cgroups".into(),
+            },
+            freeze_thaw: FreezeCapability {
+                cgroup_freeze: true,
+                process_group_signal: true,
+                mechanism: "cgroup.freeze".into(),
+            },
+            container_caps: ContainerCapability {
+                dedicated_slice: true,
+                vm_config_audit: false,
+                mechanism: "slice".into(),
+            },
+            tmpfs_monitoring: TmpfsCapability {
+                statvfs_available: true,
+                open_fd_check: true,
+                mechanism: "statvfs".into(),
+            },
+            tray_support: TrayCapability {
+                status_notifier_item: true,
+                menu_bar: false,
+                notification_area: false,
+                mechanism: "ksni".into(),
+            },
+        };
+
+        let status = StatusResult {
+            schema_version: IPC_SCHEMA_VERSION,
+            daemon_version: "0.1.0".into(),
+            mode: DaemonMode::User,
+            active_profile: ProfileName::Balanced,
+            socket_path: "/run/user/1000/resource-cop/daemon.sock".into(),
+            hardware: HostHardware {
+                ram_bytes: 16 * 1024 * 1024 * 1024,
+                cpu_cores: 8,
+            },
+            capabilities: caps,
+        };
+        let resp = IpcResponse::ok(7, status.clone());
+        let resp_json = serde_json::to_string(&resp).unwrap();
+        let parsed: IpcResponse<StatusResult> = serde_json::from_str(&resp_json).unwrap();
+        assert_eq!(parsed.result, Some(status));
+        assert!(parsed.error.is_none());
+    }
+
+    #[test]
+    fn known_bad_mismatched_and_missing_schema_version_rejected_deterministically() {
+        let wrong_version = r#"{"jsonrpc":"2.0","schema_version":99,"id":1,"method":"ping"}"#;
+        let err = decode_and_validate_request(wrong_version).unwrap_err();
+        let rpc_err = err.error.expect("must contain error");
+        assert_eq!(
+            rpc_err.code,
+            IpcErrorCode::UnsupportedSchemaVersion.as_i32()
+        );
+        assert!(rpc_err.message.contains("99"));
+
+        let missing_version = r#"{"jsonrpc":"2.0","id":2,"method":"status"}"#;
+        let err2 = decode_and_validate_request(missing_version).unwrap_err();
+        let rpc_err2 = err2.error.expect("must contain error");
+        assert_eq!(
+            rpc_err2.code,
+            IpcErrorCode::UnsupportedSchemaVersion.as_i32()
+        );
+        assert!(rpc_err2.message.contains("missing"));
+    }
+}

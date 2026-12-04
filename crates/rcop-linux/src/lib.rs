@@ -1,3 +1,5 @@
+pub mod ipc;
+
 use std::fs;
 use std::path::Path;
 
