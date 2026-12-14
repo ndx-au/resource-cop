@@ -259,6 +259,12 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 
 **Exit.** Independent replay must catch both a memory-only classifier that misses the stall and a classifier that escalates every read burst. Report decision latency and false deferrals against the labeled traces.
 
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P09-S01` | [#59](https://github.com/ndx-au/resource-cop/issues/59) | Classify sustained I/O stalls independently of RAM pressure | `P08-S01` |
+| `P09-S02` | [#60](https://github.com/ndx-au/resource-cop/issues/60) | Defer heavy work and drain clients fairly after contention | `P09-S01`, `P02-S07` |
+| `P09-S03` | [#61](https://github.com/ndx-au/resource-cop/issues/61) | Independently measure I/O decisions and concurrent recovery | `P09-S01`, `P09-S02` |
+
 ### P10 — Reserve space on the actual build volume
 
 **Entry.** M4, after P02–P03. May run alongside P08–P09. The Unix daemon currently checks free space on the root filesystem.
@@ -286,6 +292,13 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 
 **Exit.** Independent review verifies the installed revision, a deliberately misattributed workload that fails the check, and the measured limits. Keep the field gate open until real evidence exists. Never induce a lockup on an operator host.
 
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P11-S01` | [#62](https://github.com/ndx-au/resource-cop/issues/62) | Publish the headless observation protocol and measurement tools | — |
+| `P11-S02` | [#63](https://github.com/ndx-au/resource-cop/issues/63) | Automate headless Debian observation and attribution checks | `P11-S01` |
+| `P11-S03` | [#64](https://github.com/ndx-au/resource-cop/issues/64) | Independently qualify the installed revision on disposable Debian | `P11-S02`, `P08-S04`, `P09-S03`, `P10-S05` |
+| `P11-S04` | [#65](https://github.com/ndx-au/resource-cop/issues/65) | Qualify seven representative observation days on an opted-in host | `P11-S03` |
+
 ### P12 — Offer optional startup capacity to service managers
 
 **Entry.** M5, after P09 and P10. Develop against a simulated consumer independently of P11 field access. Require M4 qualification before recommending live use.
@@ -294,3 +307,10 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 - Verify with a fake client before an optional pairing with Sleepi P11. Test duplicate requests, owner loss, provider restart and lease expiry. Preserve ordinary build budgets without any service manager installed.
 
 **Exit.** An independent two-client test with one slot admits only one simultaneous startup and recovers capacity after owner loss. A bypassed reservation must fail the test. Track real pairing separately from provider conformance.
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P12-S01` | [#66](https://github.com/ndx-au/resource-cop/issues/66) | Publish a versioned local startup capacity contract | `P02-S07` |
+| `P12-S02` | [#67](https://github.com/ndx-au/resource-cop/issues/67) | Reserve startup capacity through the daemon lease provider | `P12-S01`, `P09-S02`, `P10-S02` |
+| `P12-S03` | [#68](https://github.com/ndx-au/resource-cop/issues/68) | Independently verify provider conformance with simulated consumers | `P12-S01`, `P12-S02` |
+| `P12-S04` | [#69](https://github.com/ndx-au/resource-cop/issues/69) | Track optional Sleepi P11 pairing after M4 qualification | `P12-S03`, `P11-S04` |
