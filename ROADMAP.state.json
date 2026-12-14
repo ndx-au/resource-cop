@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-14T22:19:18Z",
+  "reconciled_at_utc": "2026-12-14T22:32:58Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "be0ff39ebedacedc17e7281838fc09fe36e6857bebf6a4ef7af465d83c085804",
   "phases": [
@@ -988,8 +988,8 @@
       "id": "P08",
       "milestone": "M4",
       "title": "Recover evidence after a host stall",
-      "status": "partial",
-      "earliest_eligible_slice": "P08-S02",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P08-S01",
@@ -1019,17 +1019,18 @@
           ],
           "evidence_links": [
             "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715742728",
-            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715791334"
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715791334",
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715883085",
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715901887",
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7716002635",
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7716059352"
           ],
-          "blocking_links": [
-            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715742728",
-            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715791334"
-          ],
+          "blocking_links": [],
           "flags": [],
           "title": "[P08-S02] Persist bounded observation history and pressure onset",
-          "state": "OPEN",
-          "state_reason": "REOPENED",
-          "updated_at_utc": "2026-12-14T22:19:03Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:29:53Z"
         },
         {
           "id": "P08-S03",
@@ -1058,14 +1059,20 @@
             "P08-S03"
           ],
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7715744027"
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7715744027",
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7715811960",
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7715903167",
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7715952226",
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7716003191",
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7716060428",
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7716118644"
           ],
           "blocking_links": [],
           "flags": [],
           "title": "[P08-S04] Independently verify installed reset recovery and watchdog continuity",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:17:14Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:32:21Z"
         }
       ],
       "flags": []
@@ -1074,8 +1081,8 @@
       "id": "P09",
       "milestone": "M4",
       "title": "Defer expensive work during storage stalls",
-      "status": "partial",
-      "earliest_eligible_slice": "P09-S03",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P09-S01",
@@ -1103,14 +1110,17 @@
             "P02-S07"
           ],
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/60#issuecomment-7715756357"
+            "https://github.com/ndx-au/resource-cop/issues/60#issuecomment-7715756357",
+            "https://github.com/ndx-au/resource-cop/issues/60#issuecomment-7715916960",
+            "https://github.com/ndx-au/resource-cop/issues/60#issuecomment-7715996132",
+            "https://github.com/ndx-au/resource-cop/issues/60#issuecomment-7716082000"
           ],
           "blocking_links": [],
           "flags": [],
           "title": "[P09-S02] Defer heavy work and drain clients fairly after contention",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:43Z"
+          "updated_at_utc": "2026-12-14T22:30:49Z"
         },
         {
           "id": "P09-S03",
@@ -1121,14 +1131,17 @@
             "P09-S02"
           ],
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/61#issuecomment-7715757910"
+            "https://github.com/ndx-au/resource-cop/issues/61#issuecomment-7715757910",
+            "https://github.com/ndx-au/resource-cop/issues/61#issuecomment-7715936947",
+            "https://github.com/ndx-au/resource-cop/issues/61#issuecomment-7715997259",
+            "https://github.com/ndx-au/resource-cop/issues/61#issuecomment-7716104892"
           ],
           "blocking_links": [],
           "flags": [],
           "title": "[P09-S03] Independently measure I/O decisions and concurrent recovery",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:17:45Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:31:47Z"
         }
       ],
       "flags": []
@@ -1137,8 +1150,8 @@
       "id": "P10",
       "milestone": "M4",
       "title": "Reserve space on the actual build volume",
-      "status": "partial",
-      "earliest_eligible_slice": "P10-S05",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P10-S01",
@@ -1220,14 +1233,15 @@
             "P10-S04"
           ],
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/58#issuecomment-7715762135"
+            "https://github.com/ndx-au/resource-cop/issues/58#issuecomment-7715762135",
+            "https://github.com/ndx-au/resource-cop/issues/58#issuecomment-7716014842"
           ],
           "blocking_links": [],
           "flags": [],
           "title": "[P10-S05] Independently verify build volume safety and reservation races",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:17:55Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:28:04Z"
         }
       ],
       "flags": []
@@ -1237,20 +1251,22 @@
       "milestone": "M4",
       "title": "Qualify a headless Linux developer VM",
       "status": "partial",
-      "earliest_eligible_slice": "P11-S01",
+      "earliest_eligible_slice": "P11-S02",
       "slices": [
         {
           "id": "P11-S01",
           "issue_number": 62,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/62",
           "dependencies": [],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/62#issuecomment-7715860996"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P11-S01] Publish the headless observation protocol and measurement tools",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:31Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:21:49Z"
         },
         {
           "id": "P11-S02",
@@ -1259,13 +1275,21 @@
           "dependencies": [
             "P11-S01"
           ],
-          "evidence_links": [],
-          "blocking_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/63#issuecomment-7715872510",
+            "https://github.com/ndx-au/resource-cop/issues/63#issuecomment-7716060710",
+            "https://github.com/ndx-au/resource-cop/issues/63#issuecomment-7716125077"
+          ],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/63#issuecomment-7715872510",
+            "https://github.com/ndx-au/resource-cop/issues/63#issuecomment-7716060710",
+            "https://github.com/ndx-au/resource-cop/issues/63#issuecomment-7716125077"
+          ],
           "flags": [],
           "title": "[P11-S02] Automate headless Debian observation and attribution checks",
           "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:33Z"
+          "state_reason": "REOPENED",
+          "updated_at_utc": "2026-12-14T22:32:35Z"
         },
         {
           "id": "P11-S03",
@@ -1277,13 +1301,21 @@
             "P09-S03",
             "P10-S05"
           ],
-          "evidence_links": [],
-          "blocking_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715873958",
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715982718",
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716133551"
+          ],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715873958",
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715982718",
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716133551"
+          ],
           "flags": [],
           "title": "[P11-S03] Independently qualify the installed revision on disposable Debian",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:35Z"
+          "updated_at_utc": "2026-12-14T22:32:55Z"
         },
         {
           "id": "P11-S04",
@@ -1292,13 +1324,19 @@
           "dependencies": [
             "P11-S03"
           ],
-          "evidence_links": [],
-          "blocking_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7715874623",
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716089008"
+          ],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7715874623",
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716089008"
+          ],
           "flags": [],
           "title": "[P11-S04] Qualify seven representative observation days on an opted-in host",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:38Z"
+          "updated_at_utc": "2026-12-14T22:31:06Z"
         }
       ],
       "flags": []
@@ -1307,8 +1345,8 @@
       "id": "P12",
       "milestone": "M5",
       "title": "Offer optional startup capacity to service managers",
-      "status": "partial",
-      "earliest_eligible_slice": "P12-S01",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P12-S01",
@@ -1317,13 +1355,15 @@
           "dependencies": [
             "P02-S07"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/66#issuecomment-7715922600"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P12-S01] Publish a versioned local startup capacity contract",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:54Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:24:20Z"
         },
         {
           "id": "P12-S02",
@@ -1334,13 +1374,15 @@
             "P09-S02",
             "P10-S02"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/67#issuecomment-7715924028"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P12-S02] Reserve startup capacity through the daemon lease provider",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:56Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:24:23Z"
         },
         {
           "id": "P12-S03",
@@ -1350,13 +1392,15 @@
             "P12-S01",
             "P12-S02"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/68#issuecomment-7716024296"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P12-S03] Independently verify provider conformance with simulated consumers",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:58Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:28:26Z"
         },
         {
           "id": "P12-S04",
@@ -1366,13 +1410,17 @@
             "P12-S03",
             "P11-S04"
           ],
-          "evidence_links": [],
-          "blocking_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7715907071"
+          ],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7715907071"
+          ],
           "flags": [],
           "title": "[P12-S04] Track optional Sleepi P11 pairing after M4 qualification",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:09:01Z",
+          "updated_at_utc": "2026-12-14T22:23:40Z",
           "required": false
         }
       ],
