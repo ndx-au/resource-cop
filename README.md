@@ -4,7 +4,7 @@ An ultra-lightweight, thrash-resilient Rust resource governor for developer work
 
 Designed to work alongside **[TMOG (Task Manager OG)](https://tmog.org)**: TMOG provides the 60Hz diagnostic microscope and flight recorder; `resource-cop` provides the active policy, cgroup containment, hygiene, and agent-governance plane.
 
-> **Status:** Planning & architecture finalized (v1.0). Initial target is **Ubuntu 26.04 LTS** (Linux cgroups v2, PSI, systemd, GNOME Wayland), with cross-platform expansion to **macOS** and **Windows 11 + WSL2** on the roadmap.
+> **Status** — Linux watchdog, CLI, tray, MCP and native UI are implemented. See [roadmap state](ROADMAP.state.json) for phase evidence. Linux boot recovery has synthetic fixtures. Headless Debian field qualification and optional service-manager pairing remain separate gates.
 
 ---
 
@@ -21,12 +21,56 @@ Modern developer workstations running Rust/Node/Docker stacks alongside multi-ag
 `resource-cop` addresses all five in one hardened system:
 
 - **Thrash-immune watchdog (`resource-copd`, < 8 MiB RSS):** Pinned in physical RAM (`mlockall`), `OOMScoreAdjust=-1000`, `MemoryMin`, kernel PSI `epoll` triggers, and a 4-tier graduated ladder (Healthy → Advisory → Non-lethal `memory.high` throttle & `cgroup.freeze` → Surgical emergency kill).
-- **Agent-first CLI & leases (`rcop`):** Deterministic `--json` admission control (`rcop budget`), cgroup-scoped command execution (`rcop run --profile rust-build -- cargo test`), PID-safe build concurrency leases (`rcop lease`), emergency TTY TUI (`rcop tui`, < 5 MiB), and an upcoming thin MCP server (`rcop mcp`).
+- **Agent-first CLI & leases (`rcop`):** Deterministic `--json` admission control (`rcop budget`), cgroup-scoped command execution (`rcop run --profile rust-build -- cargo test`), PID-safe build concurrency leases (`rcop lease`), emergency TTY TUI (`rcop tui`, < 5 MiB), and a thin MCP server (`rcop mcp`).
 - **Defense-in-depth toolchain & container capping:** Static config guardrails + runtime cgroup v2 slices for Cargo/Rust, Docker/BuildKit, Podman, Node/TS, Go, Python, JVM/Gradle, Bazel, and local LLMs.
 - **Safe storage & `tmpfs` hygiene:** Allowlisted regenerable artifact scanning with a mandatory **open-FD verification gate** (never deletes files held open by any process; report-first by default).
 - **Minimal tray + on-demand native UI:** Pure-Rust D-Bus StatusNotifierItem tray (`resource-cop-tray`, < 6 MiB) with 1-click **Open in TMOG** handoff, spawning the native `egui` control panel (`resource-cop-ui`) strictly on demand (**0 MiB when closed**; zero Electron/WebView bloat).
 
 ---
+
+## Recover Linux observations after a reset
+
+Run the daemon with `--disable-governor` to observe without automatic containment.
+Select a durable, private directory with `--incidents-dir` on both commands.
+By default the daemon writes under `$XDG_STATE_HOME/resource-cop/incidents`,
+then `$HOME/.local/state/resource-cop/incidents` if the state home is unset,
+or the system state directory when neither is available. Read the same
+directory as the daemon owner. No running daemon is needed for history.
+
+```sh
+rcop incidents --history --last 10
+rcop incidents --previous-boot --last 20 --json
+rcop status --json
+```
+
+History is newest first. Previous boot selects the latest retained boot ID
+different from the current one. An empty result means there is no matching
+intact record. Missing or inaccessible history returns an error. Compare
+`frame.workloads` read and write deltas over `interval_ms` with memory growth
+and PSI. Each scope or service includes nested helpers once. The worker
+descends through systemd slices and user managers, examines up to 256 groups
+and retains eight ranked by I/O bytes, then resident cgroup memory.
+Separate jobs sharing a scope can remain indistinguishable. Long identifiers
+use a cgroup inode. Treat identifiers as private. The recorder omits process
+arguments and environment variables. JSON null means unavailable, including
+the first delta and counter resets. Zero is measured. Delays or intervals
+above 30 seconds mark a stale frame. A truncated frame may omit workloads.
+
+The worker flags onset at 80% memory usage or 5% PSI avg10 memory or I/O
+stall. Each observation or action record occupies one checksummed 4 KiB slot
+in `history-v1.ring`. The oldest slot rotates out after 256 records (1 MiB,
+about 64 minutes at the idle 15-second cadence). PSI events and actions can
+shorten retention. The 512 KiB emergency ring and separate legacy containment
+reports served by plain `rcop incidents` are independent of this cap.
+
+Each journal write requests a data sync. A reset may lose the interval since
+the last successful sync, including one in-flight event and eight queued
+events. A full or stalled destination can extend this gap indefinitely.
+Check `evidence.samples`, `saved` and `dropped` in live status for progress
+and loss since startup. Proposed, skipped, completed and failed actions have
+distinct outcomes. Observation mode records skipped containment. For the
+installed synthetic replay use `python3 scripts/p08-recovery.py` with both
+binaries on PATH and temporary storage on an isolated build volume.
 
 ## Architecture Overview
 
@@ -56,7 +100,7 @@ This public repository is **agent-optimized** and maintains two distinct skill l
 | --- | --- |
 | [PRD.md](PRD.md) | Authoritative Product Requirements Document (v1.0) |
 | [insight.md](insight.md) | Empirical Ubuntu 26.04 workstation incident forensics that motivated this project |
-| [ROADMAP.md](ROADMAP.md) | Phased delivery roadmap (`M0`–`M3`, `P00`–`P07`) with measurable exit gates and issue mappings |
+| [ROADMAP.md](ROADMAP.md) | Phased delivery roadmap (`M0`–`M5`, `P00`–`P12`) with measurable exit gates and issue mappings |
 | [AGENTS.md](AGENTS.md) | Authoritative engineering workflow, verification rules, known-bad controls, and Rust standards |
 | [.progress/README.md](.progress/README.md) | Append-only session history (`dotProgress`) specification |
 | [.github/ISSUE_TEMPLATE/workslice.md](.github/ISSUE_TEMPLATE/workslice.md) | Workslice issue template (`[Pnn-Snn]`) |
