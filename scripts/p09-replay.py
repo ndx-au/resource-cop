@@ -91,6 +91,12 @@ def replay(root):
             check(denied['decision'] == 'deny' and denied['headroom_ram_mib'] >= 16000, denied)
             check(denied['level'] == 'L0_HEALTHY', denied)
             check(denied['io']['retry_ms'] > 0, denied)
+            for role, stats in [('reader','rbytes=1048576 wbytes=0'), ('writer','rbytes=0 wbytes=8388608')]:
+                (groups/f'{role}.scope/io.stat').write_text(f'8:0 {stats}\n')
+            labels = wait_until(lambda: (i if (i := budget()['io'])['readers'] and i['writers'] else None))
+            check(labels['readers'] == ['reader.scope'] and labels['writers'] == ['writer.scope']
+                  and labels['waiters'] == ['blocked.scope'], labels)
+            print('I/O roles', labels['readers'], labels['writers'], labels['waiters'])
             check(call('disk', 'scan', '--json').returncode != 0, 'scan bypassed')
             marker = root / 'launched'
             out = call('run', '--profile', 'rust-build', '--', 'touch', marker)

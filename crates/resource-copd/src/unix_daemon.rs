@@ -166,6 +166,31 @@ const IDLE_SAMPLE_INTERVAL: Duration = Duration::from_secs(15);
 const IDLE_PROC_HYGIENE_INTERVAL: Duration = Duration::from_secs(60);
 
 impl DaemonState {
+    fn io_admission(&mut self, now: Instant) -> rcop_ipc::IoAdmission {
+        let result = self.io.admission(now);
+        #[cfg(target_os = "linux")]
+        let mut result = result;
+        #[cfg(target_os = "linux")]
+        if let Some(groups) = self.history.workloads() {
+            result.attribution_available = true;
+            for group in groups {
+                if group.read_bytes.is_some_and(|n| n > 0) {
+                    result.readers.push(group.id.clone());
+                }
+                if group.write_bytes.is_some_and(|n| n > 0) {
+                    result.writers.push(group.id.clone());
+                }
+                if group.read_bytes == Some(0)
+                    && group.write_bytes == Some(0)
+                    && group.io_some_avg10.is_some_and(|v| v > 0.)
+                {
+                    result.waiters.push(group.id);
+                }
+            }
+        }
+        result
+    }
+
     fn sample_and_evaluate(&mut self, now: Instant, force_proc_scan: bool) {
         #[cfg(target_os = "linux")]
         let snap = {
@@ -519,12 +544,20 @@ pub fn main() -> ExitCode {
         .as_ref()
         .map(|p| p.join("memory.pressure"));
     #[cfg(target_os = "linux")]
-    let mut psi_monitor = PsiMonitor::new(
-        DEFAULT_MEMORY_PSI_TRIGGER,
-        Some(DEFAULT_IO_PSI_TRIGGER),
-        cg_pressure.as_deref(),
-    )
-    .ok();
+    let mut psi_monitor = if args
+        .proc_root
+        .as_deref()
+        .is_some_and(|root| root != Path::new("/proc"))
+    {
+        None
+    } else {
+        PsiMonitor::new(
+            DEFAULT_MEMORY_PSI_TRIGGER,
+            Some(DEFAULT_IO_PSI_TRIGGER),
+            cg_pressure.as_deref(),
+        )
+        .ok()
+    };
 
     let proc_root = args.proc_root.unwrap_or_else(|| PathBuf::from("/proc"));
     let incidents_dir = args.incidents_dir.unwrap_or_else(default_incidents_dir);
@@ -693,9 +726,12 @@ fn run_accept_loop(
         if let Some(idx) = psi_idx {
             if pollfds[idx].revents & libc::POLLIN != 0 {
                 if let Some(ref mut monitor) = psi_monitor {
-                    if let Ok(rcop_linux::psi::PsiWaitResult::Triggered(_)) = monitor.wait(0) {
+                    if let Ok(rcop_linux::psi::PsiWaitResult::Triggered(sources)) = monitor.wait(0)
+                    {
                         let now = Instant::now();
-                        state.sample_and_evaluate(now, true);
+                        let memory_event =
+                            sources.iter().any(|s| *s != rcop_linux::psi::PsiSource::Io);
+                        state.sample_and_evaluate(now, memory_event);
                         last_sample = now;
                     }
                 }
@@ -880,7 +916,7 @@ fn handle_client(
                 }
                 result.storage = Some(preview);
             }
-            let io = state.io.admission(Instant::now());
+            let io = state.io_admission(Instant::now());
             if io.deferred {
                 result.decision = BudgetDecision::Deny;
                 result.recommended_jobs = 0;
@@ -948,7 +984,7 @@ fn handle_client(
                     active_in_slot,
                     capacity: state.leases.slot_capacity(&lease_req.slot, config),
                     storage: None,
-                    io: Some(state.io.admission(now)),
+                    io: Some(state.io_admission(now)),
                 };
                 let _ = write_frame(&mut writer, &IpcResponse::ok(req.id, res));
                 return;
@@ -957,7 +993,7 @@ fn handle_client(
             if heavy && res.lease.is_some() {
                 state.io.granted(now);
             }
-            res.io = Some(state.io.admission(now));
+            res.io = Some(state.io_admission(now));
             let resp = IpcResponse::ok(req.id, res);
             let _ = write_frame(&mut writer, &resp);
         }

@@ -838,7 +838,9 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
                             return ExitCode::from(3);
                         }
                         LeaseAcquireStatus::DeferredIo => {
-                            let io = res.io.as_ref().expect("deferred I/O admission");
+                            let Some(io) = res.io.as_ref() else {
+                                return print_cli_error("missing storage contention details", json);
+                            };
                             if !wait || Instant::now() >= deadline {
                                 if json {
                                     println!("{}", serde_json::to_string(&res).unwrap());

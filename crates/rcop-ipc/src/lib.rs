@@ -259,6 +259,7 @@ pub struct IoAdmission {
     pub sustain_ms: u64,
     pub retry_ms: u64,
     pub queued: usize,
+    pub attribution_available: bool,
     pub readers: Vec<String>,
     pub writers: Vec<String>,
     pub waiters: Vec<String>,

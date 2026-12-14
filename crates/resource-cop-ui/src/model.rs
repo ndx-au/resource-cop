@@ -23,6 +23,9 @@ use rcop_linux::telemetry::read_tmpfs_statvfs;
 
 use crate::prefs::{load_preferences, UiPreferences};
 
+#[cfg(unix)]
+type CleanResult = (usize, u64, Result<DiskScanReport, String>);
+
 pub const PSI_HISTORY_CAP: usize = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -215,7 +218,7 @@ pub struct UiState {
     #[cfg(unix)]
     storage_scan_rx: Option<mpsc::Receiver<Result<DiskScanReport, String>>>,
     #[cfg(unix)]
-    storage_clean_rx: Option<mpsc::Receiver<(usize, u64, Result<DiskScanReport, String>)>>,
+    storage_clean_rx: Option<mpsc::Receiver<CleanResult>>,
     #[cfg_attr(not(unix), allow(dead_code))]
     pub clean_preview_lines: Vec<String>,
     #[cfg_attr(not(unix), allow(dead_code))]

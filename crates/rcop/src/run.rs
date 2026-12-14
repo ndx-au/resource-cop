@@ -216,7 +216,14 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
             Ok(res) if res.storage.is_none() => {
                 return print_cli_error("daemon lacks destination admission", args.report_json)
             }
-            Ok(res) if res.decision == rcop_ipc::BudgetDecision::Deny => {
+            Ok(res)
+                if res.decision == rcop_ipc::BudgetDecision::Deny
+                    && !(args.wait_lease
+                        && res.io.as_ref().is_some_and(|io| {
+                            io.deferred
+                                && res.reasons.as_slice() == std::slice::from_ref(&io.reason)
+                        })) =>
+            {
                 return print_cli_error(&res.reasons.join(", "), args.report_json)
             }
             Err(err) => return print_offline_error(&err, args.report_json),
