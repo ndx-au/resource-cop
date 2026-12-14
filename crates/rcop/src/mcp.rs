@@ -375,6 +375,9 @@ fn call_tool(
                 .unwrap_or(true);
             #[cfg(unix)]
             {
+                if let Err(msg) = rcop_ipc::check_scan(socket) {
+                    return Ok(tool_error_content(&msg));
+                }
                 let opts = DiskScanOptions {
                     include_system_probes: false,
                     ..DiskScanOptions::default()

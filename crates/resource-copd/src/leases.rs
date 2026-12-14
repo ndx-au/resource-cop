@@ -97,6 +97,7 @@ impl LeaseManager {
 
         if denied || !is_pid_alive(pid) || active_in_slot >= capacity {
             return LeaseAcquireResult {
+                io: None,
                 schema_version: IPC_SCHEMA_VERSION,
                 storage,
                 status: if denied {
@@ -139,6 +140,7 @@ impl LeaseManager {
         });
 
         LeaseAcquireResult {
+            io: None,
             schema_version: IPC_SCHEMA_VERSION,
             storage,
             status: LeaseAcquireStatus::Granted,

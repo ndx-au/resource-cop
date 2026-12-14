@@ -226,7 +226,8 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
     // Optional concurrency lease acquisition.
     let mut held_lease = None;
     let mut reservation = None;
-    if args.wait_lease || destination.is_some() {
+    let online = cfg!(target_os = "linux") && sock_opt.as_ref().is_some_and(|s| s.exists());
+    if args.wait_lease || destination.is_some() || online {
         let sock = match resolve_socket(args.socket) {
             Ok(p) => p,
             Err(msg) => return print_offline_error(&msg, args.report_json),
@@ -265,6 +266,15 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
                             &res.storage.and_then(|s| s.reason).unwrap_or_default(),
                             args.report_json,
                         );
+                    }
+                    LeaseAcquireStatus::DeferredIo => {
+                        if !args.wait_lease || Instant::now() >= deadline {
+                            return print_cli_error(
+                                "storage contention: retry later",
+                                args.report_json,
+                            );
+                        }
+                        thread::sleep(Duration::from_millis(250));
                     }
                     LeaseAcquireStatus::DeniedSlotFull => {
                         if !args.wait_lease {

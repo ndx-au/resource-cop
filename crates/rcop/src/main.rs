@@ -367,6 +367,17 @@ impl From<CliBudgetKind> for BudgetKind {
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
+    #[cfg(unix)]
+    if let Commands::Disk {
+        action: DiskCommands::Scan { json, .. },
+    }
+    | Commands::Clean { json, .. } = &cli.command
+    {
+        if let Err(msg) = rcop_ipc::check_scan(cli.socket.as_ref()) {
+            return print_cli_error(&msg, *json);
+        }
+    }
+
     match cli.command {
         Commands::Version { json } => {
             if json {
@@ -809,6 +820,18 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
                                 );
                             }
                             return ExitCode::from(3);
+                        }
+                        LeaseAcquireStatus::DeferredIo => {
+                            let io = res.io.as_ref().expect("deferred I/O admission");
+                            if !wait || Instant::now() >= deadline {
+                                if json {
+                                    println!("{}", serde_json::to_string(&res).unwrap());
+                                } else {
+                                    eprintln!("{}: retry after {} ms", io.reason, io.retry_ms);
+                                }
+                                return ExitCode::from(if wait { 2 } else { 3 });
+                            }
+                            std::thread::sleep(Duration::from_millis(io.retry_ms.clamp(50, 1000)));
                         }
                         LeaseAcquireStatus::DeniedSlotFull => {
                             if !wait {
