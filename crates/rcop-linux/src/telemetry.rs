@@ -188,12 +188,14 @@ pub fn parse_psi_file(content: &str) -> Result<PsiStall, CoreError> {
 
 fn parse_psi_line(rest: &str) -> Result<PsiMetric, CoreError> {
     let mut metric = PsiMetric::default();
+    let mut has_avg10 = false;
     for token in rest.split_whitespace() {
         let Some((k, v)) = token.split_once('=') else {
             continue;
         };
         match k {
             "avg10" => {
+                has_avg10 = true;
                 metric.avg10 = v.parse().map_err(|e| {
                     CoreError::HardwareDetection(format!("invalid PSI avg10 '{v}': {e}"))
                 })?;
@@ -215,6 +217,11 @@ fn parse_psi_line(rest: &str) -> Result<PsiMetric, CoreError> {
             }
             _ => {}
         }
+    }
+    if !has_avg10 || !(0.0..=100.0).contains(&metric.avg10) {
+        return Err(CoreError::HardwareDetection(
+            "missing or invalid PSI avg10".into(),
+        ));
     }
     Ok(metric)
 }

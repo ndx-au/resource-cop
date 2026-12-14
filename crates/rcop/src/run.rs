@@ -151,7 +151,7 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
     let memory_high_bytes = (memory_max_bytes * 90) / 100;
     let cpu_quota_percent = cpu_override.unwrap_or(default_cpu_pct);
 
-    // Optional concurrency lease acquisition.
+    // Online Linux runs always check admission. Waiting for a free slot is optional.
     let mut held_lease: Option<(PathBuf, String)> = None;
     let online = cfg!(target_os = "linux") && sock_opt.as_ref().is_some_and(|s| s.exists());
     if args.wait_lease || online {

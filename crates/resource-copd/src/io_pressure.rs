@@ -1,7 +1,9 @@
 //! Admission only. Never feed storage pressure into memory containment.
 use rcop_ipc::IoAdmission;
 use std::collections::VecDeque;
+#[cfg(target_os = "linux")]
 use std::io::Read;
+#[cfg(target_os = "linux")]
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -15,6 +17,7 @@ const MAX_WAITERS: usize = 64;
 
 // Field 9 after major, minor, name is in-flight I/O. Use max rather than
 // sum: partition, dm and underlying device counters can overlap.
+#[cfg(target_os = "linux")]
 pub fn queue_depth(proc_root: &Path) -> Option<u64> {
     let mut buf = [0u8; 16384];
     let mut input = std::fs::File::open(proc_root.join("diskstats"))
@@ -59,6 +62,7 @@ pub struct IoPressure {
 }
 
 impl IoPressure {
+    #[cfg(target_os = "linux")]
     pub fn sample(&mut self, now: Instant, psi: Option<f64>, depth: Option<u64>) {
         self.psi = psi
             .filter(|p| (0.0..=100.0).contains(p))
@@ -132,6 +136,7 @@ impl IoPressure {
                 0
             },
             queued: self.waiters.len(),
+            attribution_available: false,
             readers: vec![],
             writers: vec![],
             waiters: vec![],
@@ -176,5 +181,57 @@ impl IoPressure {
         if self.recovery.is_some() {
             self.next_grant = Some(now + RETRY);
         }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queueing_and_psi_must_overlap_for_the_full_window() {
+        let t = Instant::now();
+        let mut io = IoPressure::default();
+        for (i, (psi, depth, stalled)) in [
+            (Some(65.), Some(1), false),
+            (Some(65.), Some(8), false),
+            (None, Some(8), false),
+            (Some(65.), None, false),
+            (Some(65.), Some(8), false),
+            (Some(65.), Some(8), true),
+            (Some(10.), Some(8), true),
+            (Some(0.), Some(0), true),
+            (Some(10.), Some(8), true),
+            (None, None, true),
+            (None, None, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let now = t + SUSTAIN * i as u32;
+            io.sample(now, psi, depth);
+            assert_eq!(io.admission(now).deferred, stalled, "sample {i}");
+        }
+    }
+
+    #[test]
+    fn recovery_expires_abandoned_clients_and_never_grants_two_at_once() {
+        let mut io = IoPressure::default();
+        let t = Instant::now();
+        io.sample(t, Some(45.), Some(4));
+        let t = t + SUSTAIN;
+        io.sample(t, Some(45.), Some(4));
+        assert!(!io.permit("build", "abandoned", 1, t));
+        assert!(!io.permit("build", "next", 2, t));
+        assert!(!io.permit("build", "next", 2, t));
+        assert_eq!(io.admission(t).queued, 2);
+        io.sample(t, Some(0.), Some(0));
+        io.sample(t + SUSTAIN, Some(0.), Some(0));
+        assert!(!io.permit("build", "next", 2, t + SUSTAIN));
+        let t = t + GRACE;
+        assert!(io.permit("build", "next", 2, t));
+        io.granted(t);
+        assert!(!io.permit("scan", "last", 3, t));
+        assert!(io.permit("scan", "last", 3, t + RETRY));
     }
 }
