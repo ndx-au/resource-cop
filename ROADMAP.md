@@ -269,6 +269,14 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 
 **Exit.** Independently test low root space above and below its reserve, full scratch, absent mount, symlink aliases and two requests that fit separately but exceed the joint budget. Verify exactly one admission in the race and no writes to a fallback path. A root-only calculation must fail the matrix.
 
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P10-S01` | [#54](https://github.com/ndx-au/resource-cop/issues/54) | Check the requested filesystem at budget and launch | `P02-S07`, `P03-S07` |
+| `P10-S02` | [#55](https://github.com/ndx-au/resource-cop/issues/55) | Reserve bytes atomically across aliased destinations | `P10-S01` |
+| `P10-S03` | [#56](https://github.com/ndx-au/resource-cop/issues/56) | Route build and test outputs into private job scratch | `P10-S02` |
+| `P10-S04` | [#57](https://github.com/ndx-au/resource-cop/issues/57) | Inventory reclaimable build artifacts without launch cleanup | `P03-S07` |
+| `P10-S05` | [#58](https://github.com/ndx-au/resource-cop/issues/58) | Independently verify build volume safety and reservation races | `P10-S01`, `P10-S02`, `P10-S03`, `P10-S04` |
+
 ### P11 — Qualify a headless Linux developer VM
 
 **Entry.** M4, after P08–P10. Automate disposable Debian VM checks separately from the external observation trial.
