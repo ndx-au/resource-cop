@@ -257,6 +257,14 @@ enum Commands {
 
 #[derive(Debug, Subcommand)]
 enum DiskCommands {
+    /// Inventory completed private build outputs without cleanup.
+    #[cfg(target_os = "linux")]
+    Inventory {
+        #[arg(long)]
+        destination: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
     /// Scan RAM-backed mounts, caches, dev artifacts, Docker, and journald.
     Scan {
         /// Additional cache root(s) to scan.
@@ -616,6 +624,10 @@ fn main() -> ExitCode {
             json,
         }),
         Commands::Disk { action } => match action {
+            #[cfg(target_os = "linux")]
+            DiskCommands::Inventory { destination, json } => {
+                disk::execute_inventory(&destination, json)
+            }
             DiskCommands::Scan {
                 cache_roots,
                 dev_roots,

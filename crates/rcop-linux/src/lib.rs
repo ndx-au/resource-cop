@@ -12,6 +12,8 @@ pub mod hardening;
 pub mod history;
 #[cfg(unix)]
 pub mod hygiene;
+#[cfg(target_os = "linux")]
+pub mod inventory;
 #[cfg(unix)]
 pub mod ipc;
 #[cfg(unix)]

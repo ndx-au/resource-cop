@@ -254,3 +254,29 @@ pub fn execute_clean(args: CleanArgs) -> ExitCode {
         ExitCode::SUCCESS
     }
 }
+
+#[cfg(target_os = "linux")]
+pub fn execute_inventory(destination: &std::path::Path, json: bool) -> ExitCode {
+    match rcop_linux::inventory::inventory(destination) {
+        Ok(report) => {
+            if json {
+                match serde_json::to_string(&report) {
+                    Ok(payload) => println!("{payload}"),
+                    Err(err) => return crate::print_cli_error(&err.to_string(), json),
+                }
+            } else {
+                for item in report.items {
+                    println!(
+                        "{}\t{}\t{}",
+                        item.classification,
+                        item.bytes,
+                        item.path.display()
+                    );
+                }
+                println!("Reclaimable bytes: {}", report.reclaimable_bytes);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(err) => crate::print_cli_error(&err.to_string(), json),
+    }
+}
