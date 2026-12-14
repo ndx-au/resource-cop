@@ -293,7 +293,7 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
     let scope_name = format!("rcop-run-{}-{ts}.scope", std::process::id());
 
     #[cfg(target_os = "linux")]
-    if let Some(d) = &destination {
+    let (injected_env, scratch) = if let Some(d) = &destination {
         let checked = match d.recheck(
             args.storage.destination.as_deref().unwrap(),
             args.storage.required_mount.as_deref(),
@@ -309,7 +309,18 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
         {
             return print_cli_error(&reason, args.report_json);
         }
-    }
+        let scratch = match checked.prepare() {
+            Ok(s) => s,
+            Err(err) => {
+                return print_cli_error(&format!("scratch setup failed: {err}"), args.report_json)
+            }
+        };
+        let mut env = injected_env;
+        scratch.inject(&mut env);
+        (env, Some(scratch))
+    } else {
+        (injected_env, None)
+    };
     #[cfg(not(target_os = "linux"))]
     let _ = reservation;
     let started = Instant::now();
@@ -324,6 +335,12 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
     );
     let duration_ms = started.elapsed().as_millis() as u64;
 
+    #[cfg(target_os = "linux")]
+    if let Some(scratch) = scratch {
+        if let Err(err) = scratch.complete() {
+            eprintln!("warning: could not mark scratch complete: {err}");
+        }
+    }
     drop(held_lease);
 
     let report = RunReport {

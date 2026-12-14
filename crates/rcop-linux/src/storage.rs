@@ -109,6 +109,94 @@ impl Destination {
     }
 }
 
+/// Keep an open descriptor throughout execution. A completed job is eligible
+/// for separate, read-only inventory only after the command has returned.
+pub struct Scratch {
+    dir: File,
+    pub path: PathBuf,
+}
+
+fn create_private(path: &Path) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    fs::DirBuilder::new().mode(0o700).create(path)
+}
+
+impl Destination {
+    /// Create only relative to an already verified descriptor. In particular,
+    /// never retry a failed mkdir against a path on the underlying volume.
+    pub fn prepare(self) -> io::Result<Scratch> {
+        let mut parent = self.ancestor;
+        for component in self.suffix.components() {
+            let next = pinned(&parent).join(component.as_os_str());
+            match create_private(&next) {
+                Err(err) if err.kind() == ErrorKind::AlreadyExists => {}
+                other => other?,
+            }
+            parent = directory(&next)?;
+            if mount_id(&parent)? != self.request.mount_id {
+                return Err(io::Error::other("mount changed while creating scratch"));
+            }
+        }
+        let uuid = fs::read_to_string("/proc/sys/kernel/random/uuid")?;
+        let name = format!("rcop-job-{}", uuid.trim());
+        let location = pinned(&parent).join(&name);
+        create_private(&location)?;
+        let dir = directory(&location)?;
+        let path = self.request.destination.join(&name);
+        let scratch = Scratch { dir, path };
+        scratch.validate(self.request.mount_id)?;
+        for subdir in ["tmp", "target", "go-cache", "tests"] {
+            create_private(&pinned(&scratch.dir).join(subdir))?;
+        }
+        scratch.validate(self.request.mount_id)?;
+        Ok(scratch)
+    }
+}
+
+impl Scratch {
+    fn validate(&self, id: u64) -> io::Result<()> {
+        let fresh = directory(&self.path)?;
+        let metadata = self.dir.metadata()?;
+        if mount_id(&self.dir)? != id
+            || mount_id(&fresh)? != id
+            || metadata.ino() != fresh.metadata()?.ino()
+            || metadata.mode() & 0o777 != 0o700
+        {
+            return Err(io::Error::other("scratch identity or permissions changed"));
+        }
+        Ok(())
+    }
+
+    pub fn inject(&self, env: &mut std::collections::BTreeMap<String, String>) {
+        for (dir, keys) in [
+            ("tmp", &["TMPDIR", "TMP", "TEMP", "GOTMPDIR"][..]),
+            (
+                "target",
+                &[
+                    "CARGO_TARGET_DIR",
+                    "CARGO_BUILD_TARGET_DIR",
+                    "CARGO_BUILD_BUILD_DIR",
+                ],
+            ),
+            ("go-cache", &["GOCACHE"]),
+            (
+                "tests",
+                &["TEST_TMPDIR", "CARGO_TARGET_TMPDIR", "RCOP_TEST_OUTPUT_DIR"],
+            ),
+        ] {
+            let value = self.path.join(dir).display().to_string();
+            for key in keys {
+                env.insert((*key).into(), value.clone());
+            }
+        }
+        env.insert("RCOP_SCRATCH".into(), self.path.display().to_string());
+    }
+
+    pub fn complete(&self) -> io::Result<()> {
+        File::create_new(pinned(&self.dir).join(".rcop-complete")).map(drop)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

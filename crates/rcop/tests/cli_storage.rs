@@ -178,3 +178,55 @@ fn concurrent_alias_reservations_release_expire_and_reap() {
         .status
         .success());
 }
+
+#[test]
+fn private_jobs_override_inherited_outputs_and_release_on_exit() {
+    use std::os::unix::fs::MetadataExt;
+    let f = Fixture::new();
+    let dest = f.path("new/nested");
+    let probe = || {
+        let out=f.cli().args(["run","--profile","test","--report-json","--destination"])
+            .arg(&dest).args(["--expected-bytes","1M","--","/bin/sh","-ec",
+                r#"for key in TMPDIR TMP TEMP GOTMPDIR CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR CARGO_BUILD_BUILD_DIR GOCACHE TEST_TMPDIR CARGO_TARGET_TMPDIR RCOP_TEST_OUTPUT_DIR; do
+                    eval "dir=\$$key"
+                    case "$dir" in "$RCOP_SCRATCH"/*) ;; *) exit 42;; esac
+                    printf 'probe' > "$dir/$key"
+                done
+                printf '%s' "$RCOP_SCRATCH""#])
+            .env("PATH","").env("CARGO_TARGET_DIR",f.path("fallback"))
+            .env("GOCACHE",f.path("fallback")).env("TEST_TMPDIR",f.path("fallback"))
+            .output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let job = PathBuf::from(String::from_utf8(out.stdout).unwrap());
+        assert_eq!(job.parent(), Some(dest.as_path()));
+        assert!(job.join(".rcop-complete").is_file());
+        let meta = job.metadata().unwrap();
+        assert_eq!(meta.mode() & 0o777, 0o700);
+        assert_eq!(meta.uid(), f.root.path().metadata().unwrap().uid());
+        for p in [
+            "tmp/TMPDIR",
+            "target/CARGO_TARGET_DIR",
+            "go-cache/GOCACHE",
+            "tests/TEST_TMPDIR",
+        ] {
+            assert_eq!(fs::read(job.join(p)).unwrap(), b"probe");
+        }
+        assert_eq!(f.budget(&dest, "1")["storage"]["reserved_bytes"], 0);
+        job
+    };
+    let first = probe();
+    let second = probe();
+    assert_ne!(first, second);
+    assert!(!f.path("fallback").exists());
+    fs::write(f.path("file"), b"unchanged").unwrap();
+    let rejected = f
+        .cli()
+        .args(["run", "--profile", "test", "--destination"])
+        .arg(f.path("file"))
+        .args(["--expected-bytes", "1M", "--", "touch"])
+        .arg(f.path("launched"))
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    assert!(!f.path("launched").exists());
+}
