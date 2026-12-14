@@ -137,7 +137,12 @@ struct ThrottledScope {
     frozen: bool,
 }
 
+#[cfg(target_os = "linux")]
+mod startup;
+
 struct DaemonState {
+    #[cfg(target_os = "linux")]
+    startup: startup::Provider,
     hardening: HardeningStatus,
     scan_pool: ProcScanPool,
     allowlist: ProtectedAllowlist,
@@ -579,6 +584,8 @@ pub fn main() -> ExitCode {
         throttled_scopes: Vec::new(),
         manually_frozen_scopes: Vec::new(),
         io: Default::default(),
+        #[cfg(target_os = "linux")]
+        startup: startup::Provider::default(),
         leases: leases::LeaseManager::new(),
         #[cfg(not(target_os = "linux"))]
         incidents_recorded: 0,
@@ -821,6 +828,17 @@ fn handle_client(
     };
 
     match req.method {
+        RpcMethod::StartupLease => {
+            #[cfg(target_os = "linux")]
+            let resp = startup::handle(state, config, creds.pid.max(0) as u32, req);
+            #[cfg(not(target_os = "linux"))]
+            let resp = IpcResponse::<serde_json::Value>::err(
+                req.id,
+                IpcErrorCode::MethodNotFound,
+                "startup leases require Linux",
+            );
+            let _ = write_frame(&mut writer, &resp);
+        }
         RpcMethod::Ping => {
             let resp = IpcResponse::ok(
                 req.id,
@@ -897,11 +915,17 @@ fn handle_client(
                 None => BudgetRequest::default(),
             };
             let active_leases = state.leases.summaries(Instant::now());
+            #[cfg(target_os = "linux")]
+            let adjusted = state
+                .startup
+                .available(state.latest_telemetry.as_ref(), &active_leases);
+            #[cfg(not(target_os = "linux"))]
+            let adjusted = state.latest_telemetry.clone();
             let mut result = evaluate_budget(
                 &budget_req,
                 config,
                 state.governor.level(),
-                state.latest_telemetry.as_ref(),
+                adjusted.as_ref(),
                 state.latest_root_fs.as_ref(),
                 &active_leases,
             );
@@ -949,6 +973,16 @@ fn handle_client(
                     return;
                 }
             };
+            #[cfg(target_os = "linux")]
+            if lease_req.slot == "startup" {
+                let resp = IpcResponse::<serde_json::Value>::err(
+                    req.id,
+                    IpcErrorCode::InvalidRequest,
+                    "use startup_lease for cold starts",
+                );
+                let _ = write_frame(&mut writer, &resp);
+                return;
+            }
             let holder_pid = if lease_req.pid == 0 {
                 creds.pid.max(0) as u32
             } else {

@@ -43,3 +43,12 @@ On socket failure, timeout, malformed reply, unsupported method or version,
 synthesize the example `unavailable` result locally and defer new starts.
 An invalid request returns IPC error -32600. Never launch on an ambiguous
 response. No live service changes or provider-driven shutdown are part of v1.
+
+## Replay without a service manager
+
+With the Linux `resource-copd` and `rcop` executables on PATH, run
+`python3 scripts/p12-startup.py`. It creates its own observation-only daemon,
+synthetic telemetry, disposable socket and two simulated consumer processes.
+It checks actual RAM and disk accounting, verifies the same estimates compete
+with ordinary build leases and rejects mutations of the observed race,
+recovery, restart and build budget results.
