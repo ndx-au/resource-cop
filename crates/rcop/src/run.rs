@@ -100,6 +100,7 @@ pub struct RunReport {
 }
 
 pub struct RunArgs {
+    pub storage: crate::storage::StorageArgs,
     pub socket: Option<PathBuf>,
     pub profile: RunProfile,
     pub ram: Option<String>,
@@ -151,6 +152,29 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
     let memory_high_bytes = (memory_max_bytes * 90) / 100;
     let cpu_quota_percent = cpu_override.unwrap_or(default_cpu_pct);
 
+    let destination = match args.storage.inspect(None) {
+        Ok(d) => d,
+        Err(msg) => return print_cli_error(&msg, args.report_json),
+    };
+    if let Some(d) = &destination {
+        let Some(sock) = &sock_opt else {
+            return print_offline_error("storage requires daemon", args.report_json);
+        };
+        let req = rcop_ipc::BudgetRequest {
+            storage: Some(d.request.clone()),
+            ..Default::default()
+        };
+        match send_rpc_with_params::<_, rcop_ipc::BudgetResult>(sock, RpcMethod::Budget, &req) {
+            Ok(res) if res.storage.is_none() => {
+                return print_cli_error("daemon lacks destination admission", args.report_json)
+            }
+            Ok(res) if res.decision == rcop_ipc::BudgetDecision::Deny => {
+                return print_cli_error(&res.reasons.join(", "), args.report_json)
+            }
+            Err(err) => return print_offline_error(&err, args.report_json),
+            _ => {}
+        }
+    }
     // Optional concurrency lease acquisition.
     let mut held_lease: Option<(PathBuf, String)> = None;
     if args.wait_lease {
@@ -201,6 +225,15 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
         .unwrap_or(0);
     let scope_name = format!("rcop-run-{}-{ts}.scope", std::process::id());
 
+    #[cfg(target_os = "linux")]
+    if let Some(d) = &destination {
+        if let Err(err) = d.recheck(
+            args.storage.destination.as_deref().unwrap(),
+            args.storage.required_mount.as_deref(),
+        ) {
+            return print_cli_error(&err.to_string(), args.report_json);
+        }
+    }
     let started = Instant::now();
     let outcome = run_in_transient_scope(
         &scope_name,

@@ -263,6 +263,7 @@ fn call_tool(
                 Err(msg) => return Ok(tool_error_content(&format!("daemon offline: {msg}"))),
             };
             let req = BudgetRequest {
+                storage: None,
                 need_ram_bytes,
                 need_disk_bytes,
                 kind,

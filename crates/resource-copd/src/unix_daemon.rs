@@ -782,7 +782,7 @@ fn handle_client(
                 None => BudgetRequest::default(),
             };
             let active_leases = state.leases.summaries(Instant::now());
-            let result = evaluate_budget(
+            let mut result = evaluate_budget(
                 &budget_req,
                 config,
                 state.governor.level(),
@@ -790,6 +790,17 @@ fn handle_client(
                 state.latest_root_fs.as_ref(),
                 &active_leases,
             );
+            if let Some(storage) = &budget_req.storage {
+                let preview = storage.preview(0, 0);
+                result.headroom_disk_mib = preview.remaining_bytes / (1 << 20);
+                if let Some(reason) = &preview.reason {
+                    result.reasons.push(reason.clone());
+                    result.decision = BudgetDecision::Deny;
+                    result.recommended_jobs = 0;
+                    result.recommended_memory_max_mib = 0;
+                }
+                result.storage = Some(preview);
+            }
             let resp = IpcResponse::ok(req.id, result);
             let _ = write_frame(&mut writer, &resp);
         }
@@ -1292,6 +1303,7 @@ fn evaluate_budget(
     };
 
     BudgetResult {
+        storage: None,
         schema_version: IPC_SCHEMA_VERSION,
         decision,
         level,

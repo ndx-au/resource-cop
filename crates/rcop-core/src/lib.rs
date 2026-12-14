@@ -8,6 +8,7 @@ pub mod hygiene;
 pub mod platform;
 pub mod polkit;
 pub mod processes;
+pub mod storage;
 pub mod telemetry;
 pub mod tmog;
 

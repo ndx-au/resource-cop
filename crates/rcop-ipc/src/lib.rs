@@ -215,6 +215,8 @@ pub enum BudgetKind {
 /// Request parameters for `budget`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BudgetRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<rcop_core::storage::StorageRequest>,
     #[serde(default)]
     pub need_ram_bytes: Option<u64>,
     #[serde(default)]
@@ -246,6 +248,8 @@ impl BudgetDecision {
 /// Payload returned by `budget` (schema v1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BudgetResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<rcop_core::storage::StoragePreview>,
     pub schema_version: u32,
     pub decision: BudgetDecision,
     pub level: GovernorLevel,

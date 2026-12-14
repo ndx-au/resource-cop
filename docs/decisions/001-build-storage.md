@@ -1,0 +1,5 @@
+# Build storage admission
+
+Linux clients opt in with `rcop budget --destination "$BUILD" --expected-bytes 2G --required-mount "$VOLUME" --json`. Use the same options on `rcop run --profile rust-build` before `-- cargo build`. A preview leaves capacity and directories untouched. Omit `--required-mount` only when any filesystem backing the path is acceptable. Existing callers can still use `--need-disk` alone for the legacy root check.
+
+The caller resolves the nearest existing directory in its mount namespace and reads unprivileged available bytes there and on root. The watchdog never walks client directories. These are cooperative estimates from trusted local clients, like the requested byte count, and cannot enforce quotas on unrelated writers. Protect 1 GiB on root independently, including when scratch aliases root. Distinguish the device number used for pooling from the Linux mount ID used to detect a replacement mount. Keep the original directory descriptor open while waiting and compare both identity and resolved path before setup. Missing estimates, missing mounts, unsupported platforms and legacy providers fail closed for opted-in launches.
