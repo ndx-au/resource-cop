@@ -3,7 +3,9 @@
 use std::os::unix::io::{AsRawFd, OwnedFd, RawFd};
 use std::time::{Duration, Instant};
 
+use rcop_core::storage::{StoragePreview, StorageRequest};
 use rcop_core::Config;
+use rcop_ipc::LeaseAcquireRequest;
 use rcop_ipc::{
     LeaseAcquireResult, LeaseAcquireStatus, LeaseActionResult, LeaseSummary, IPC_SCHEMA_VERSION,
 };
@@ -16,6 +18,7 @@ struct ActiveLease {
     pid: u32,
     pidfd: Option<OwnedFd>,
     expires_at: Instant,
+    reservation: Option<(u64, u64)>,
 }
 
 /// Daemon-managed concurrency lease table with kernel `pidfd` + TTL auto-reaping.
@@ -60,23 +63,47 @@ impl LeaseManager {
             .collect()
     }
 
+    pub fn preview(&self, request: &StorageRequest) -> StoragePreview {
+        let reserved = |fs| {
+            self.leases
+                .iter()
+                .filter_map(|l| l.reservation)
+                .filter(|(device, _)| *device == fs)
+                .fold(0u64, |n, (_, bytes)| n.saturating_add(bytes))
+        };
+        request.preview(
+            reserved(request.filesystem),
+            reserved(request.root_filesystem),
+        )
+    }
+
+    /// Reap, check and grant under one exclusive borrow. Removing the lease
+    /// releases its bytes on every exit path, including pidfd events and TTL.
     pub fn acquire(
         &mut self,
-        slot: &str,
-        owner: &str,
+        req: &LeaseAcquireRequest,
         pid: u32,
-        ttl_s: u64,
         config: &Config,
         now: Instant,
     ) -> LeaseAcquireResult {
         self.reap_dead_and_expired(now);
+        let slot = req.slot.as_str();
+        let owner = req.owner.as_str();
+        let ttl_s = req.ttl_s;
+        let storage = req.storage.as_ref().map(|r| self.preview(r));
+        let denied = storage.as_ref().is_some_and(|p| p.reason.is_some());
         let capacity = self.slot_capacity(slot, config);
         let active_in_slot = self.leases.iter().filter(|l| l.slot == slot).count();
 
-        if !is_pid_alive(pid) || active_in_slot >= capacity {
+        if denied || !is_pid_alive(pid) || active_in_slot >= capacity {
             return LeaseAcquireResult {
                 schema_version: IPC_SCHEMA_VERSION,
-                status: LeaseAcquireStatus::DeniedSlotFull,
+                storage,
+                status: if denied {
+                    LeaseAcquireStatus::DeniedStorage
+                } else {
+                    LeaseAcquireStatus::DeniedSlotFull
+                },
                 lease: None,
                 active_in_slot,
                 capacity,
@@ -105,10 +132,15 @@ impl LeaseManager {
             pid,
             pidfd,
             expires_at,
+            reservation: req
+                .storage
+                .as_ref()
+                .map(|s| (s.filesystem, s.expected_bytes)),
         });
 
         LeaseAcquireResult {
             schema_version: IPC_SCHEMA_VERSION,
+            storage,
             status: LeaseAcquireStatus::Granted,
             lease: Some(summary),
             active_in_slot: active_in_slot + 1,

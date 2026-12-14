@@ -96,3 +96,85 @@ fn preview_resolves_aliases_and_denies_without_fallback() {
         assert!(!f.path("missing").exists());
     }
 }
+
+#[test]
+fn concurrent_alias_reservations_release_expire_and_reap() {
+    let f = Fixture::new();
+    let a = f.path("real");
+    let b = f.path("alias");
+    fs::create_dir(&a).unwrap();
+    symlink(&a, &b).unwrap();
+    let preview = f.budget(&a, "1");
+    let free = preview["storage"]["remaining_bytes"].as_u64().unwrap();
+    let estimate = free / 2 + free / 8;
+    let bytes = estimate.to_string();
+    assert!(estimate > 0 && estimate.saturating_mul(2) > free);
+    let acquire = |dest: &Path, slot: &str, pid: u32, ttl: &str| {
+        let mut cmd = f.cli();
+        cmd.args([
+            "lease",
+            "acquire",
+            "--json",
+            "--slot",
+            slot,
+            "--pid",
+            &pid.to_string(),
+            "--ttl",
+            ttl,
+            "--destination",
+        ])
+        .arg(dest)
+        .args(["--expected-bytes", &bytes])
+        .stdout(Stdio::piped());
+        cmd
+    };
+    let pid = std::process::id();
+    // Different slots ensure the byte pool is the only shared constraint.
+    let first = acquire(&a, "build", pid, "30s").spawn().unwrap();
+    let second = acquire(&b, "agent", pid, "30s").spawn().unwrap();
+    let mut replies = [first, second].map(|child| {
+        let out = child.wait_with_output().unwrap();
+        serde_json::from_slice::<Value>(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"))
+    });
+    replies.sort_by_key(|v| v["status"].as_str().unwrap().to_owned());
+    assert_eq!(replies[0]["status"], "denied_storage", "{replies:?}");
+    assert_eq!(replies[1]["status"], "granted");
+    let preview = f.budget(&b, &bytes);
+    assert_eq!(preview["storage"]["reserved_bytes"], estimate);
+    assert_eq!(preview["decision"], "deny");
+    let id = replies[1]["lease"]["id"].as_str().unwrap();
+    assert!(f
+        .cli()
+        .args(["lease", "release", "--id", id])
+        .output()
+        .unwrap()
+        .status
+        .success());
+    let wait_free = || {
+        let deadline = Instant::now() + Duration::from_secs(4);
+        while f.budget(&a, "1")["storage"]["reserved_bytes"] != 0 {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    wait_free();
+    assert!(acquire(&b, "build", pid, "1s")
+        .output()
+        .unwrap()
+        .status
+        .success());
+    assert_eq!(f.budget(&a, "1")["storage"]["reserved_bytes"], estimate);
+    wait_free();
+    let mut owner = Command::new("sleep").arg("5").spawn().unwrap();
+    let held = acquire(&a, "agent", owner.id(), "30s").output().unwrap();
+    assert!(held.status.success(), "{held:?}");
+    assert_eq!(f.budget(&b, "1")["storage"]["reserved_bytes"], estimate);
+    owner.kill().unwrap();
+    owner.wait().unwrap();
+    wait_free();
+    assert!(acquire(&b, "build", pid, "1s")
+        .output()
+        .unwrap()
+        .status
+        .success());
+}

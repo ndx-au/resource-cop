@@ -791,7 +791,7 @@ fn handle_client(
                 &active_leases,
             );
             if let Some(storage) = &budget_req.storage {
-                let preview = storage.preview(0, 0);
+                let preview = state.leases.preview(storage);
                 result.headroom_disk_mib = preview.remaining_bytes / (1 << 20);
                 if let Some(reason) = &preview.reason {
                     result.reasons.push(reason.clone());
@@ -831,14 +831,9 @@ fn handle_client(
             } else {
                 lease_req.pid
             };
-            let res = state.leases.acquire(
-                &lease_req.slot,
-                &lease_req.owner,
-                holder_pid,
-                lease_req.ttl_s,
-                config,
-                Instant::now(),
-            );
+            let res = state
+                .leases
+                .acquire(&lease_req, holder_pid, config, Instant::now());
             let resp = IpcResponse::ok(req.id, res);
             let _ = write_frame(&mut writer, &resp);
         }

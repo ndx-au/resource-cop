@@ -315,6 +315,7 @@ fn call_tool(
                 Err(msg) => return Ok(tool_error_content(&format!("daemon offline: {msg}"))),
             };
             let req = LeaseAcquireRequest {
+                storage: None,
                 slot: slot.to_string(),
                 owner,
                 pid: std::process::id(),
