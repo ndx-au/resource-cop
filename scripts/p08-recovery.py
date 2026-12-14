@@ -122,6 +122,28 @@ def run(root):
         print("Recovered", actual[0]["sequence"], "from boot-a. Blocked writer", held)
     finally:
         stop(child)
+    # A torn very first write has no complete slot to recover from.
+    for prefix, valid in ((b"RCOP", True), (b"RCXX", False)):
+        dest = root / prefix.decode()
+        dest.mkdir()
+        ring = dest / "history-v1.ring"
+        ring.write_bytes(prefix)
+        ring.chmod(0o600)
+        child = start(dest)
+        try:
+            wait_for(lambda: status().get("samples", 0) >= 6)
+            stats = status()
+            print("First header", prefix, stats["saved"], "saved,", stats["dropped"], "dropped")
+            if valid:
+                assert stats["saved"] > 0
+                recovered = json.loads(read(dest, "--last", "256", "--json"))["records"]
+                assert recovered[-1]["sequence"] == 1
+                assert recovered[-1]["frame"]["boot_id"] == "boot-b"
+            else:
+                assert stats["saved"] == 0 and stats["dropped"] > 0
+                assert ring.read_bytes() == prefix
+        finally:
+            stop(child)
     # Unwritable history leaves only the in-memory ring. It cannot recover.
     unusable = root / "no-history"
     unusable.write_text("fixture")
