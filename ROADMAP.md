@@ -242,6 +242,13 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 
 **Exit.** Through the installed daemon and CLI, identify the dominant synthetic workload before a simulated reset. Demonstrate bounded storage and unchanged emergency ring limits. A control that retains only the in-memory ring must fail recovery.
 
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P08-S01` | [#50](https://github.com/ndx-au/resource-cop/issues/50) | Attribute bounded Linux telemetry to concurrent workloads | `P01-S07`, `P02-S07`, `P03-S07` |
+| `P08-S02` | [#51](https://github.com/ndx-au/resource-cop/issues/51) | Persist bounded observation history and pressure onset | `P08-S01` |
+| `P08-S03` | [#52](https://github.com/ndx-au/resource-cop/issues/52) | Read redacted previous-boot evidence from the CLI | `P08-S02` |
+| `P08-S04` | [#53](https://github.com/ndx-au/resource-cop/issues/53) | Independently verify installed reset recovery and watchdog continuity | `P08-S01`, `P08-S02`, `P08-S03` |
+
 ### P09 — Defer expensive work during storage stalls
 
 **Entry.** M4, after P08 telemetry. Reuse Linux PSI triggers and the existing governor and lease paths.

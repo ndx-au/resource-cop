@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-14T22:02:30Z",
+  "reconciled_at_utc": "2026-12-14T22:07:48Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "a9ce9e7ce89ef40006cb862f0bc9110249aa29b0e9f26e80fd35d0ef4f80f8e4",
+  "roadmap_sha256": "e298badb8f9941d7154292f59c16d721ba0bfeec68db70b2f3a54900f536cf77",
   "phases": [
     {
       "id": "P00",
@@ -633,8 +633,10 @@
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T09:13:16Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/commit/55dbd3ddb943319179cad21c8a77804a2bd40474",
-            "https://github.com/ndx-au/resource-cop/issues/33"
+            "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401716319",
+            "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401870864",
+            "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7406297254",
+            "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7407013704"
           ],
           "blocking_links": [],
           "flags": []
@@ -750,7 +752,9 @@
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T08:42:46Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/39"
+            "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7402981347",
+            "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7403102185",
+            "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7406295279"
           ],
           "blocking_links": [],
           "flags": []
@@ -865,9 +869,7 @@
           "flags": []
         }
       ],
-      "flags": [
-        "upstream_m2_external_qualification_partial"
-      ]
+      "flags": []
     },
     {
       "id": "P07",
@@ -977,20 +979,81 @@
           "flags": []
         }
       ],
-      "flags": [
-        "upstream_m2_external_qualification_partial"
-      ]
+      "flags": []
     },
     {
       "id": "P08",
       "milestone": "M4",
       "title": "Recover evidence after a host stall",
-      "status": "unplanned",
-      "earliest_eligible_slice": null,
-      "slices": [],
-      "flags": [
-        "missing_issue_mappings"
-      ]
+      "status": "partial",
+      "earliest_eligible_slice": "P08-S01",
+      "slices": [
+        {
+          "id": "P08-S01",
+          "issue_number": 50,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/50",
+          "dependencies": [
+            "P01-S07",
+            "P02-S07",
+            "P03-S07"
+          ],
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "title": "[P08-S01] Attribute bounded Linux telemetry to concurrent workloads",
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-14T22:07:22Z"
+        },
+        {
+          "id": "P08-S02",
+          "issue_number": 51,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/51",
+          "dependencies": [
+            "P08-S01"
+          ],
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "title": "[P08-S02] Persist bounded observation history and pressure onset",
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-14T22:07:24Z"
+        },
+        {
+          "id": "P08-S03",
+          "issue_number": 52,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/52",
+          "dependencies": [
+            "P08-S02"
+          ],
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "title": "[P08-S03] Read redacted previous-boot evidence from the CLI",
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-14T22:07:28Z"
+        },
+        {
+          "id": "P08-S04",
+          "issue_number": 53,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/53",
+          "dependencies": [
+            "P08-S01",
+            "P08-S02",
+            "P08-S03"
+          ],
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "title": "[P08-S04] Independently verify installed reset recovery and watchdog continuity",
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-14T22:07:31Z"
+        }
+      ],
+      "flags": []
     },
     {
       "id": "P09",
