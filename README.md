@@ -6,6 +6,8 @@ Designed to work alongside **[TMOG (Task Manager OG)](https://tmog.org)**: TMOG 
 
 > **Status** — Linux watchdog, CLI, tray, MCP and native UI are implemented. See [roadmap state](ROADMAP.state.json) for phase evidence. Linux boot recovery has synthetic fixtures. Headless Debian field qualification and optional service-manager pairing remain separate gates.
 
+See the [optional startup capacity contract](docs/decisions/0002-startup-capacity.md) for simulated Linux service managers.
+
 ---
 
 ## Why `resource-cop`?

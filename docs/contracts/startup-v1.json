@@ -1,0 +1,11 @@
+{
+  "begin": {"jsonrpc":"2.0","schema_version":1,"id":1,"method":"startup_lease","params":{"version":1,"op":"begin"}},
+  "acquire": {"jsonrpc":"2.0","schema_version":1,"id":2,"method":"startup_lease","params":{"version":1,"op":"acquire","request_id":"example-1","ttl_s":15,"ram_bytes":67108864,"storage":{"destination":"/scratch","required_mount":null,"filesystem":2,"mount_id":8,"expected_bytes":1048576,"available_bytes":10485760,"root_filesystem":1,"root_available_bytes":4294967296}}},
+  "release": {"jsonrpc":"2.0","schema_version":1,"id":3,"method":"startup_lease","params":{"version":1,"op":"release","request_id":"example-1"}},
+  "ready": {"version":1,"request_id":"example-1","status":"ready","reason":"request_created","remaining_ms":120000},
+  "retry": {"version":1,"request_id":"example-1","status":"retry","reason":"slot_full","retry_ms":250},
+  "grant": {"version":1,"request_id":"example-1","status":"granted","reason":"capacity_reserved","remaining_ms":15000},
+  "released": {"version":1,"request_id":"example-1","status":"released","reason":"reservation_released"},
+  "expired": {"version":1,"request_id":"example-1","status":"expired","reason":"expired_or_unknown"},
+  "unavailable": {"version":1,"request_id":"example-1","status":"unavailable","reason":"provider_unavailable"}
+}
