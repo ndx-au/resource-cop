@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-14T22:09:33Z",
+  "reconciled_at_utc": "2026-12-14T22:19:18Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "be0ff39ebedacedc17e7281838fc09fe36e6857bebf6a4ef7af465d83c085804",
   "phases": [
@@ -633,6 +633,8 @@
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T09:13:16Z",
           "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/55dbd3ddb943319179cad21c8a77804a2bd40474",
+            "https://github.com/ndx-au/resource-cop/issues/33",
             "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401716319",
             "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7401870864",
             "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7406297254",
@@ -752,6 +754,7 @@
           "state_reason": "COMPLETED",
           "updated_at_utc": "2026-12-04T08:42:46Z",
           "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/39",
             "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7402981347",
             "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7403102185",
             "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7406295279"
@@ -986,7 +989,7 @@
       "milestone": "M4",
       "title": "Recover evidence after a host stall",
       "status": "partial",
-      "earliest_eligible_slice": "P08-S01",
+      "earliest_eligible_slice": "P08-S02",
       "slices": [
         {
           "id": "P08-S01",
@@ -997,13 +1000,15 @@
             "P02-S07",
             "P03-S07"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/50#issuecomment-7715742140"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P08-S01] Attribute bounded Linux telemetry to concurrent workloads",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:07:22Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:24Z"
         },
         {
           "id": "P08-S02",
@@ -1012,13 +1017,19 @@
           "dependencies": [
             "P08-S01"
           ],
-          "evidence_links": [],
-          "blocking_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715742728",
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715791334"
+          ],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715742728",
+            "https://github.com/ndx-au/resource-cop/issues/51#issuecomment-7715791334"
+          ],
           "flags": [],
           "title": "[P08-S02] Persist bounded observation history and pressure onset",
           "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:07:24Z"
+          "state_reason": "REOPENED",
+          "updated_at_utc": "2026-12-14T22:19:03Z"
         },
         {
           "id": "P08-S03",
@@ -1027,13 +1038,15 @@
           "dependencies": [
             "P08-S02"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/52#issuecomment-7715743328"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P08-S03] Read redacted previous-boot evidence from the CLI",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:07:28Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:27Z"
         },
         {
           "id": "P08-S04",
@@ -1044,13 +1057,15 @@
             "P08-S02",
             "P08-S03"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/53#issuecomment-7715744027"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P08-S04] Independently verify installed reset recovery and watchdog continuity",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:07:31Z"
+          "updated_at_utc": "2026-12-14T22:17:14Z"
         }
       ],
       "flags": []
@@ -1060,7 +1075,7 @@
       "milestone": "M4",
       "title": "Defer expensive work during storage stalls",
       "status": "partial",
-      "earliest_eligible_slice": "P09-S01",
+      "earliest_eligible_slice": "P09-S03",
       "slices": [
         {
           "id": "P09-S01",
@@ -1069,13 +1084,15 @@
           "dependencies": [
             "P08-S01"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/59#issuecomment-7715754912"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P09-S01] Classify sustained I/O stalls independently of RAM pressure",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:12Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:40Z"
         },
         {
           "id": "P09-S02",
@@ -1085,13 +1102,15 @@
             "P09-S01",
             "P02-S07"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/60#issuecomment-7715756357"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P09-S02] Defer heavy work and drain clients fairly after contention",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:14Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:43Z"
         },
         {
           "id": "P09-S03",
@@ -1101,13 +1120,15 @@
             "P09-S01",
             "P09-S02"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/61#issuecomment-7715757910"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P09-S03] Independently measure I/O decisions and concurrent recovery",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:16Z"
+          "updated_at_utc": "2026-12-14T22:17:45Z"
         }
       ],
       "flags": []
@@ -1117,7 +1138,7 @@
       "milestone": "M4",
       "title": "Reserve space on the actual build volume",
       "status": "partial",
-      "earliest_eligible_slice": "P10-S01",
+      "earliest_eligible_slice": "P10-S05",
       "slices": [
         {
           "id": "P10-S01",
@@ -1127,13 +1148,15 @@
             "P02-S07",
             "P03-S07"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/54#issuecomment-7715756305"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P10-S01] Check the requested filesystem at budget and launch",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:07:53Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:43Z"
         },
         {
           "id": "P10-S02",
@@ -1142,13 +1165,15 @@
           "dependencies": [
             "P10-S01"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/55#issuecomment-7715757848"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P10-S02] Reserve bytes atomically across aliased destinations",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:07:56Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:47Z"
         },
         {
           "id": "P10-S03",
@@ -1157,13 +1182,15 @@
           "dependencies": [
             "P10-S02"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/56#issuecomment-7715759194"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P10-S03] Route build and test outputs into private job scratch",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:07:59Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:50Z"
         },
         {
           "id": "P10-S04",
@@ -1172,13 +1199,15 @@
           "dependencies": [
             "P03-S07"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/57#issuecomment-7715760674"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P10-S04] Inventory reclaimable build artifacts without launch cleanup",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:01Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-14T22:17:53Z"
         },
         {
           "id": "P10-S05",
@@ -1190,13 +1219,15 @@
             "P10-S03",
             "P10-S04"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/58#issuecomment-7715762135"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P10-S05] Independently verify build volume safety and reservation races",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:08:03Z"
+          "updated_at_utc": "2026-12-14T22:17:55Z"
         }
       ],
       "flags": []
