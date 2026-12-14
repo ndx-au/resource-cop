@@ -1,5 +1,7 @@
 mod audit;
 mod disk;
+#[cfg(target_os = "linux")]
+mod incident_history;
 mod install;
 mod mcp;
 mod processes;
@@ -87,8 +89,11 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// View recent Black-Box containment incident snapshots.
+    /// View containment snapshots or offline Linux observation history.
     Incidents {
+        #[cfg(target_os = "linux")]
+        #[command(flatten)]
+        history: incident_history::Options,
         /// Maximum number of recent incidents to display.
         #[arg(long, default_value_t = 10)]
         last: usize,
@@ -530,7 +535,18 @@ fn main() -> ExitCode {
         Commands::Thaw { target, json } => {
             handle_freeze_thaw_command(cli.socket, target, false, json)
         }
-        Commands::Incidents { last, json } => handle_incidents_command(cli.socket, last, json),
+        Commands::Incidents {
+            last,
+            json,
+            #[cfg(target_os = "linux")]
+            history,
+        } => {
+            #[cfg(target_os = "linux")]
+            if history.history || history.previous_boot || history.incidents_dir.is_some() {
+                return history.show(last, json);
+            }
+            handle_incidents_command(cli.socket, last, json)
+        }
         Commands::Run {
             profile,
             ram,
