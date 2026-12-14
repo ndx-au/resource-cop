@@ -5,6 +5,7 @@ mod mcp;
 mod processes;
 mod run;
 mod skill;
+mod storage;
 mod tui;
 
 use std::io::{BufReader, BufWriter};
@@ -53,6 +54,8 @@ enum Commands {
     },
     /// Admission-control pre-flight check for RAM, disk, and build concurrency.
     Budget {
+        #[command(flatten)]
+        storage: storage::StorageArgs,
         /// Minimum RAM headroom needed (e.g. 4G, 512M, 2GiB).
         #[arg(long, value_name = "SIZE")]
         need_ram: Option<String>,
@@ -98,6 +101,8 @@ enum Commands {
     },
     /// Execute a command inside an isolated transient cgroup v2 scope with profile limits.
     Run {
+        #[command(flatten)]
+        storage: storage::StorageArgs,
         /// Workload resource profile.
         #[arg(long, value_enum)]
         profile: run::RunProfile,
@@ -472,6 +477,7 @@ fn main() -> ExitCode {
             }
         }
         Commands::Budget {
+            storage,
             need_ram,
             need_disk,
             kind,
@@ -489,9 +495,14 @@ fn main() -> ExitCode {
                 Ok(p) => p,
                 Err(msg) => return print_offline_error(&msg, json),
             };
+            let dest = match storage.inspect(need_disk_bytes) {
+                Ok(d) => d,
+                Err(msg) => return print_cli_error(&msg, json),
+            };
             let req_params = BudgetRequest {
+                storage: dest.map(|d| d.request),
                 need_ram_bytes,
-                need_disk_bytes,
+                need_disk_bytes: need_disk_bytes.filter(|_| storage.destination.is_none()),
                 kind: kind.map(Into::into),
             };
             match send_rpc_with_params::<BudgetRequest, BudgetResult>(
@@ -500,9 +511,16 @@ fn main() -> ExitCode {
                 &req_params,
             ) {
                 Ok(res) => {
+                    if req_params.storage.is_some() && res.storage.is_none() {
+                        return print_cli_error("daemon lacks destination admission", json);
+                    }
                     if json {
                         println!("{}", serde_json::to_string(&res).unwrap());
                     } else {
+                        if let Some(p) = &res.storage {
+                            println!("destination={} filesystem={} reserved={} root_reserve={} remaining={}",
+                                p.request.destination.display(),p.request.filesystem,p.reserved_bytes,p.root_reserve_bytes,p.remaining_bytes);
+                        }
                         println!("decision: {:?} (level: {:?})", res.decision, res.level);
                         println!(
                             "headroom: {} MiB RAM, {} MiB disk",
@@ -532,6 +550,7 @@ fn main() -> ExitCode {
         }
         Commands::Incidents { last, json } => handle_incidents_command(cli.socket, last, json),
         Commands::Run {
+            storage,
             profile,
             ram,
             cpu,
@@ -539,6 +558,7 @@ fn main() -> ExitCode {
             report_json,
             cmd,
         } => run::execute_run(run::RunArgs {
+            storage,
             socket: cli.socket,
             profile,
             ram,

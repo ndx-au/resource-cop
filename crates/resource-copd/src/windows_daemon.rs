@@ -210,6 +210,7 @@ impl WindowsDaemonState {
                 };
                 let avail_mib = self.latest_telemetry.memory.available_bytes / (1024 * 1024);
                 let res = BudgetResult {
+                    storage: None,
                     schema_version: IPC_SCHEMA_VERSION,
                     decision,
                     level,

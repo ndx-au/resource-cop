@@ -20,6 +20,8 @@ pub mod pidfd;
 pub mod processes;
 #[cfg(target_os = "linux")]
 pub mod psi;
+#[cfg(target_os = "linux")]
+pub mod storage;
 #[cfg(unix)]
 pub mod telemetry;
 
