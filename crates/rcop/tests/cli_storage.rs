@@ -297,3 +297,80 @@ fn inventory_preserves_active_and_protected_artifacts() {
     assert_eq!(fs::read(&outside).unwrap(), b"private");
     assert_eq!(fs::read_link(deps.join("escape.o")).unwrap(), outside);
 }
+
+#[test]
+fn destination_changed_while_waiting_cannot_launch() {
+    let f = Fixture::new();
+    let original = f.path("original");
+    let replacement = f.path("replacement");
+    let alias = f.path("alias");
+    fs::create_dir(&original).unwrap();
+    fs::create_dir(&replacement).unwrap();
+    symlink(&original, &alias).unwrap();
+    let held = f
+        .cli()
+        .args([
+            "lease",
+            "acquire",
+            "--slot",
+            "heavy-test",
+            "--json",
+            "--ttl",
+            "10s",
+        ])
+        .output()
+        .unwrap();
+    assert!(held.status.success(), "{held:?}");
+    let lease: Value = serde_json::from_slice(&held.stdout).unwrap();
+    let child = f
+        .cli()
+        .args(["run", "--profile", "test", "--wait-lease", "--destination"])
+        .arg(alias.join("build"))
+        .args(["--expected-bytes", "1M", "--", "/usr/bin/touch"])
+        .arg(f.path("launched"))
+        .env("PATH", "")
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Synchronize on the wrapper actually pinning the original directory.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !fs::read_dir(format!("/proc/{}/fd", child.id()))
+        .unwrap()
+        .flatten()
+        .any(|e| fs::read_link(e.path()).ok().as_ref() == Some(&original))
+    {
+        assert!(
+            Instant::now() < deadline,
+            "wrapper never pinned original directory"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    symlink(&replacement, f.path("next")).unwrap();
+    fs::rename(f.path("next"), &alias).unwrap();
+    assert!(f
+        .cli()
+        .args([
+            "lease",
+            "release",
+            "--id",
+            lease["lease"]["id"].as_str().unwrap()
+        ])
+        .output()
+        .unwrap()
+        .status
+        .success());
+    let out = child.wait_with_output().unwrap();
+    assert!(!out.status.success(), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("changed during admission"),
+        "{out:?}"
+    );
+    for path in [
+        original.join("build"),
+        replacement.join("build"),
+        f.path("launched"),
+    ] {
+        assert!(!path.exists());
+    }
+    assert_eq!(f.budget(&original, "1")["storage"]["reserved_bytes"], 0);
+}
