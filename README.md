@@ -4,7 +4,7 @@ An ultra-lightweight, thrash-resilient Rust resource governor for developer work
 
 Designed to work alongside **[TMOG (Task Manager OG)](https://tmog.org)**: TMOG provides the 60Hz diagnostic microscope and flight recorder; `resource-cop` provides the active policy, cgroup containment, hygiene, and agent-governance plane.
 
-> **Status** — Linux watchdog, CLI, tray, MCP and native UI are implemented. See [roadmap state](ROADMAP.state.json) for phase evidence. Linux boot recovery has synthetic fixtures. Headless Debian field qualification and optional service-manager pairing remain separate gates.
+> **Status** — Linux watchdog, CLI, tray, MCP and native UI are implemented. See [roadmap state](ROADMAP.state.json) for phase evidence. Linux reset recovery has passed a disposable Debian 13 guest rehearsal. Headless Debian field qualification and optional service-manager pairing remain separate gates.
 
 See the [optional startup capacity contract](docs/decisions/0002-startup-capacity.md) for simulated Linux service managers.
 
@@ -73,6 +73,34 @@ and loss since startup. Proposed, skipped, completed and failed actions have
 distinct outcomes. Observation mode records skipped containment. For the
 installed synthetic replay use `python3 scripts/p08-recovery.py` with both
 binaries on PATH and temporary storage on an isolated build volume.
+
+## Admit a build on a dedicated volume
+
+Set `VOLUME` to the required Linux mount point and `BUILD` to a scratch
+directory on it. With the daemon running, preview the expected peak bytes
+for this job, then repeat the request at launch.
+
+```sh
+rcop budget --kind build --destination "${BUILD:?}" --required-mount "${VOLUME:?}" --expected-bytes 2G --json
+rcop run --profile rust-build --wait-lease --destination "${BUILD:?}" --required-mount "${VOLUME:?}" --expected-bytes 2G -- cargo build
+```
+
+A preview reserves nothing. Launch checks the mount again and reserves
+bytes across cooperating clients on the same filesystem. The estimate
+does not cap actual usage. The wrapper gives each job private temporary,
+Cargo, Go and test paths. Outputs remain after exit. Inspect eligible
+Cargo artifacts separately with `rcop disk inventory --destination "${BUILD:?}" --json`.
+See [storage admission](docs/decisions/001-build-storage.md) for the root
+reserve, mount checks and inventory limits.
+
+A host with ample RAM can still defer builds or scans during sustained
+storage stalls. Check `io.reason`, `io.retry_ms` and the observed queue
+depth in budget JSON. Retry after the indicated delay. I/O pressure alone
+never triggers memory containment. See [I/O admission](docs/decisions/p09-storage-admission.md)
+for hysteresis, missing counters and paced recovery.
+
+For a headless deployment, follow the [Debian rehearsal and field protocol](docs/headless.md).
+Keep startup coordination on simulated consumers until M4 qualification.
 
 ## Architecture Overview
 
