@@ -381,11 +381,15 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
 
     #[cfg(unix)]
-    if let Commands::Disk {
-        action: DiskCommands::Scan { json, .. },
-    }
-    | Commands::Clean { json, .. } = &cli.command
-    {
+    if let Some(json) = match &cli.command {
+        Commands::Disk { action } => Some(match action {
+            DiskCommands::Scan { json, .. } => json,
+            #[cfg(target_os = "linux")]
+            DiskCommands::Inventory { json, .. } => json,
+        }),
+        Commands::Clean { json, .. } => Some(json),
+        _ => None,
+    } {
         if let Err(msg) = rcop_ipc::check_scan(cli.socket.as_ref()) {
             return print_cli_error(&msg, *json);
         }

@@ -102,6 +102,15 @@ def replay(root):
     def lease(owner):
         return ['lease', 'acquire', '--slot', 'build', '--owner', owner, '--json']
 
+    def inventory():
+        return call('disk', 'inventory', '--destination', root, '--json')
+
+    def inventory_allowed(stage):
+        result = inventory()
+        check(result.returncode == 0 and json.loads(result.stdout)['items'] == [], result)
+        print('inventory allowed', stage)
+
+    inventory_allowed('standalone')
     inject(0, 0)
     with subprocess.Popen(['resource-copd', '--socket', socket, '--config', config,
                            '--proc-root', proc, '--incidents-dir', root / 'history',
@@ -130,6 +139,11 @@ def replay(root):
             print('I/O roles', labels['readers'], labels['writers'], labels['waiters'])
             scan = call('disk', 'scan', '--json')
             check(scan.returncode != 0 and b'sustained_io_stall' in scan.stdout + scan.stderr, scan)
+            report = inventory()
+            check(budget()['decision'] == 'deny', 'stall ended unexpectedly')
+            check(report.returncode != 0 and b'sustained_io_stall' in report.stdout + report.stderr,
+                  report)
+            print('inventory deferred during sustained stall')
             marker = root / 'launched'
             out = call('run', '--profile', 'rust-build', '--', 'touch', marker)
             check(out.returncode != 0 and b'storage contention' in out.stdout + out.stderr
@@ -166,6 +180,8 @@ def replay(root):
                     c.wait()
             for entry in budget()['active_leases']:
                 check(call('lease','release','--id',entry['id']).returncode == 0, entry)
+            wait_until(lambda: not budget()['io']['deferred'])
+            inventory_allowed('recovery')
             (proc/'diskstats').unlink()
             missing = observe('io_telemetry_missing', clock())
             check(missing['decision'] == 'allow' and missing['io']['max_in_flight'] is None, missing)
