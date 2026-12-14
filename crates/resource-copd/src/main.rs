@@ -1,4 +1,6 @@
 #[cfg(unix)]
+mod io_pressure;
+#[cfg(unix)]
 mod leases;
 #[cfg(unix)]
 mod unix_daemon;

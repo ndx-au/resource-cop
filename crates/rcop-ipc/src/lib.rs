@@ -243,9 +243,30 @@ impl BudgetDecision {
     }
 }
 
+/// Host-wide advisory signal. Percentages on the wire avoid floating-point ambiguity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IoAdmission {
+    pub deferred: bool,
+    pub reason: String,
+    pub scope: String,
+    pub psi_some_avg10_basis_points: Option<u16>,
+    pub max_in_flight: Option<u64>,
+    pub enter_pct: u8,
+    pub exit_pct: u8,
+    pub min_in_flight: u64,
+    pub sustain_ms: u64,
+    pub retry_ms: u64,
+    pub queued: usize,
+    pub readers: Vec<String>,
+    pub writers: Vec<String>,
+    pub waiters: Vec<String>,
+}
+
 /// Payload returned by `budget` (schema v1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BudgetResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub io: Option<IoAdmission>,
     pub schema_version: u32,
     pub decision: BudgetDecision,
     pub level: GovernorLevel,
@@ -272,11 +293,14 @@ pub struct LeaseAcquireRequest {
 pub enum LeaseAcquireStatus {
     Granted,
     DeniedSlotFull,
+    DeferredIo,
 }
 
 /// Payload returned by `lease_acquire` (schema v1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeaseAcquireResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub io: Option<IoAdmission>,
     pub schema_version: u32,
     pub status: LeaseAcquireStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -545,6 +569,38 @@ pub fn resolve_client_socket_path() -> Result<PathBuf, IpcError> {
         return Ok(sys_sock);
     }
     resolve_user_socket_path()
+}
+
+/// Check the Linux watchdog before entering a heavy disk walk. Keep standalone
+/// scans available when there is no daemon. A live, unresponsive provider does
+/// not count as approval.
+#[cfg(unix)]
+pub fn check_scan(socket: Option<&PathBuf>) -> Result<(), String> {
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+    let Some(path) = socket
+        .cloned()
+        .or_else(|| resolve_client_socket_path().ok())
+    else {
+        return Ok(());
+    };
+    if !cfg!(target_os = "linux") || !path.exists() {
+        return Ok(());
+    }
+    let mut stream = UnixStream::connect(&path).map_err(|e| e.to_string())?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .map_err(|e| e.to_string())?;
+    let request = IpcRequest::new(1, RpcMethod::Budget);
+    write_frame(&mut stream, &request).map_err(|e| e.to_string())?;
+    let raw = read_frame_line(&mut BufReader::new(stream)).map_err(|e| e.to_string())?;
+    let response: IpcResponse<BudgetResult> =
+        serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let budget = response.result.ok_or("scan admission unavailable")?;
+    if let Some(io) = budget.io.filter(|io| io.deferred) {
+        return Err(format!("{}: defer scan for {} ms", io.reason, io.retry_ms));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

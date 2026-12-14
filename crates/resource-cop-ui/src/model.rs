@@ -213,9 +213,9 @@ pub struct UiState {
     #[cfg(unix)]
     pub storage_cleaning: bool,
     #[cfg(unix)]
-    storage_scan_rx: Option<mpsc::Receiver<DiskScanReport>>,
+    storage_scan_rx: Option<mpsc::Receiver<Result<DiskScanReport, String>>>,
     #[cfg(unix)]
-    storage_clean_rx: Option<mpsc::Receiver<(usize, u64, DiskScanReport)>>,
+    storage_clean_rx: Option<mpsc::Receiver<(usize, u64, Result<DiskScanReport, String>)>>,
     #[cfg_attr(not(unix), allow(dead_code))]
     pub clean_preview_lines: Vec<String>,
     #[cfg_attr(not(unix), allow(dead_code))]
@@ -319,9 +319,15 @@ impl UiState {
         self.clean_preview_lines.clear();
         self.clean_confirm_armed = false;
         let ctx_clone = ctx.clone();
+        let socket = self.socket_override.clone();
         std::thread::spawn(move || {
+            if let Err(msg) = rcop_ipc::check_scan(socket.as_ref()) {
+                let _ = tx.send(Err(msg));
+                ctx_clone.request_repaint();
+                return;
+            }
             let report = scan_disk(&DiskScanOptions::default());
-            let _ = tx.send(report);
+            let _ = tx.send(Ok(report));
             ctx_clone.request_repaint();
         });
     }
@@ -349,7 +355,13 @@ impl UiState {
         self.storage_cleaning = true;
         self.clean_confirm_armed = false;
         let ctx_clone = ctx.clone();
+        let socket = self.socket_override.clone();
         std::thread::spawn(move || {
+            if let Err(msg) = rcop_ipc::check_scan(socket.as_ref()) {
+                let _ = tx.send((0, 0, Err(msg)));
+                ctx_clone.request_repaint();
+                return;
+            }
             let opts = DiskScanOptions::default();
             let roots = allowlist_roots_from_options(&opts);
             let mut freed_bytes: u64 = 0;
@@ -364,7 +376,7 @@ impl UiState {
                 }
             }
             let report = scan_disk(&opts);
-            let _ = tx.send((deleted_count, freed_bytes, report));
+            let _ = tx.send((deleted_count, freed_bytes, Ok(report)));
             ctx_clone.request_repaint();
         });
     }
@@ -374,13 +386,25 @@ impl UiState {
         {
             if let Some(ref rx) = self.storage_scan_rx {
                 if let Ok(report) = rx.try_recv() {
-                    self.disk_report = Some(report);
+                    match report {
+                        Ok(report) => self.disk_report = Some(report),
+                        Err(message) => self.action_banner = Some(message),
+                    }
                     self.storage_scanning = false;
                     self.storage_scan_rx = None;
                 }
             }
             if let Some(ref rx) = self.storage_clean_rx {
                 if let Ok((deleted_count, freed_bytes, report)) = rx.try_recv() {
+                    let report = match report {
+                        Ok(report) => report,
+                        Err(message) => {
+                            self.storage_cleaning = false;
+                            self.storage_clean_rx = None;
+                            self.action_banner = Some(message);
+                            return;
+                        }
+                    };
                     self.disk_report = Some(report);
                     self.clean_preview_lines.clear();
                     self.storage_cleaning = false;

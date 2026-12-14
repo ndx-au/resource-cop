@@ -210,6 +210,7 @@ impl WindowsDaemonState {
                 };
                 let avail_mib = self.latest_telemetry.memory.available_bytes / (1024 * 1024);
                 let res = BudgetResult {
+                    io: None,
                     schema_version: IPC_SCHEMA_VERSION,
                     decision,
                     level,
@@ -363,6 +364,7 @@ impl WindowsDaemonState {
                 let active_in_slot = self.leases.iter().filter(|l| l.slot == params.slot).count();
                 if active_in_slot >= capacity {
                     let res = LeaseAcquireResult {
+                        io: None,
                         schema_version: IPC_SCHEMA_VERSION,
                         status: LeaseAcquireStatus::DeniedSlotFull,
                         lease: None,
@@ -382,6 +384,7 @@ impl WindowsDaemonState {
                     expires_at: Instant::now() + Duration::from_secs(ttl),
                 });
                 let res = LeaseAcquireResult {
+                    io: None,
                     schema_version: IPC_SCHEMA_VERSION,
                     status: LeaseAcquireStatus::Granted,
                     lease: Some(LeaseSummary {

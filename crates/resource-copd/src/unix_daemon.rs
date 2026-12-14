@@ -153,6 +153,7 @@ struct DaemonState {
     proc_root: PathBuf,
     throttled_scopes: Vec<ThrottledScope>,
     manually_frozen_scopes: Vec<PathBuf>,
+    io: crate::io_pressure::IoPressure,
     leases: leases::LeaseManager,
     incidents_recorded: u64,
     last_proc_scan: Instant,
@@ -174,8 +175,14 @@ impl DaemonState {
                 Some(&mut self.swap_tracker),
                 cg_psi.as_deref(),
             ) else {
+                self.io.sample(now, None, None);
                 return;
             };
+            self.io.sample(
+                now,
+                snap.psi.io.map(|i| i.some.avg10),
+                crate::io_pressure::queue_depth(&self.proc_root),
+            );
             snap
         };
         #[cfg(target_os = "macos")]
@@ -480,6 +487,7 @@ pub fn main() -> ExitCode {
         proc_root: args.proc_root.unwrap_or_else(|| PathBuf::from("/proc")),
         throttled_scopes: Vec::new(),
         manually_frozen_scopes: Vec::new(),
+        io: Default::default(),
         leases: leases::LeaseManager::new(),
         incidents_recorded: 0,
         last_proc_scan: Instant::now(),
@@ -535,7 +543,7 @@ fn run_accept_loop(
     signal_wake_read_fd: Option<RawFd>,
 ) {
     let mut last_sample = Instant::now();
-    let sample_interval = if state.watch_cgroup.is_some() {
+    let idle_interval = if state.watch_cgroup.is_some() {
         Duration::from_millis(100)
     } else {
         IDLE_SAMPLE_INTERVAL
@@ -586,6 +594,11 @@ fn run_accept_loop(
         }
 
         let elapsed = Instant::now().duration_since(last_sample);
+        let sample_interval = if state.io.active() || state.proc_root != Path::new("/proc") {
+            idle_interval.min(Duration::from_millis(500))
+        } else {
+            idle_interval
+        };
         let mut remaining = sample_interval.saturating_sub(elapsed);
         if !pidfds.is_empty() || !state.leases.is_empty() {
             remaining = remaining.min(Duration::from_millis(250));
@@ -782,7 +795,7 @@ fn handle_client(
                 None => BudgetRequest::default(),
             };
             let active_leases = state.leases.summaries(Instant::now());
-            let result = evaluate_budget(
+            let mut result = evaluate_budget(
                 &budget_req,
                 config,
                 state.governor.level(),
@@ -790,6 +803,14 @@ fn handle_client(
                 state.latest_root_fs.as_ref(),
                 &active_leases,
             );
+            let io = state.io.admission(Instant::now());
+            if io.deferred {
+                result.decision = BudgetDecision::Deny;
+                result.recommended_jobs = 0;
+                result.recommended_memory_max_mib = 0;
+                result.reasons.push(io.reason.clone());
+            }
+            result.io = Some(io);
             let resp = IpcResponse::ok(req.id, result);
             let _ = write_frame(&mut writer, &resp);
         }
@@ -820,14 +841,52 @@ fn handle_client(
             } else {
                 lease_req.pid
             };
-            let res = state.leases.acquire(
+            let now = Instant::now();
+            let heavy = matches!(
+                lease_req.slot.as_str(),
+                "build"
+                    | "scan"
+                    | "heavy-test"
+                    | "docker"
+                    | "agent"
+                    | "startup"
+                    | "test"
+                    | "container"
+            );
+            if heavy
+                && !state
+                    .io
+                    .permit(&lease_req.slot, &lease_req.owner, holder_pid, now)
+            {
+                let active_in_slot = state
+                    .leases
+                    .summaries(now)
+                    .iter()
+                    .filter(|l| l.slot == lease_req.slot)
+                    .count();
+                let res = rcop_ipc::LeaseAcquireResult {
+                    schema_version: IPC_SCHEMA_VERSION,
+                    status: rcop_ipc::LeaseAcquireStatus::DeferredIo,
+                    lease: None,
+                    active_in_slot,
+                    capacity: state.leases.slot_capacity(&lease_req.slot, config),
+                    io: Some(state.io.admission(now)),
+                };
+                let _ = write_frame(&mut writer, &IpcResponse::ok(req.id, res));
+                return;
+            }
+            let mut res = state.leases.acquire(
                 &lease_req.slot,
                 &lease_req.owner,
                 holder_pid,
                 lease_req.ttl_s,
                 config,
-                Instant::now(),
+                now,
             );
+            if heavy && res.lease.is_some() {
+                state.io.granted(now);
+            }
+            res.io = Some(state.io.admission(now));
             let resp = IpcResponse::ok(req.id, res);
             let _ = write_frame(&mut writer, &resp);
         }
@@ -1292,6 +1351,7 @@ fn evaluate_budget(
     };
 
     BudgetResult {
+        io: None,
         schema_version: IPC_SCHEMA_VERSION,
         decision,
         level,

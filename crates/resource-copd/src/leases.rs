@@ -75,6 +75,7 @@ impl LeaseManager {
 
         if !is_pid_alive(pid) || active_in_slot >= capacity {
             return LeaseAcquireResult {
+                io: None,
                 schema_version: IPC_SCHEMA_VERSION,
                 status: LeaseAcquireStatus::DeniedSlotFull,
                 lease: None,
@@ -108,6 +109,7 @@ impl LeaseManager {
         });
 
         LeaseAcquireResult {
+            io: None,
             schema_version: IPC_SCHEMA_VERSION,
             status: LeaseAcquireStatus::Granted,
             lease: Some(summary),
