@@ -230,3 +230,70 @@ fn private_jobs_override_inherited_outputs_and_release_on_exit() {
     assert!(!rejected.status.success());
     assert!(!f.path("launched").exists());
 }
+
+#[test]
+fn inventory_preserves_active_and_protected_artifacts() {
+    use rcop_linux::storage::Destination;
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let scratch = Destination::inspect(root.path(), None, 1)
+        .unwrap()
+        .prepare()
+        .unwrap();
+    let deps = scratch.path.join("target/debug/deps");
+    fs::create_dir_all(&deps).unwrap();
+    let paths = [
+        "idle.rmeta",
+        "held.o",
+        "deployed.o",
+        "evidence.json",
+        "linked.rlib",
+    ]
+    .map(|s| deps.join(s));
+    for p in &paths {
+        fs::write(p, b"unchanged").unwrap();
+    }
+    let held = fs::File::open(&paths[1]).unwrap();
+    fs::set_permissions(&paths[2], fs::Permissions::from_mode(0o755)).unwrap();
+    fs::hard_link(&paths[4], root.path().join("linked")).unwrap();
+    let outside = root.path().join("evidence");
+    fs::write(&outside, b"private").unwrap();
+    symlink(&outside, deps.join("escape.o")).unwrap();
+    let scan = || {
+        let out = Command::new(env!("CARGO_BIN_EXE_rcop"))
+            .args(["disk", "inventory", "--json", "--destination"])
+            .arg(root.path())
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    assert_eq!(scan()["reclaimable_bytes"], 0);
+    scratch.complete().unwrap();
+    let report = scan();
+    let items = report["items"].as_array().unwrap();
+    assert_eq!(items.len(), 6);
+    assert_eq!(report["reclaimable_bytes"], 9, "{report}");
+    for item in items {
+        let name = Path::new(item["path"].as_str().unwrap())
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let expected = match name {
+            "held.o" => "in_use",
+            "idle.rmeta" => "reclaimable",
+            _ => "protected_artifact",
+        };
+        assert_eq!(item["classification"], expected, "{name}");
+    }
+    drop(held);
+    assert_eq!(scan()["reclaimable_bytes"], 18);
+    fs::write(scratch.path.join(".git"), b"gitdir: elsewhere").unwrap();
+    assert_eq!(scan()["reclaimable_bytes"], 0);
+    for p in paths {
+        assert_eq!(fs::read(p).unwrap(), b"unchanged");
+    }
+    assert_eq!(fs::read(&outside).unwrap(), b"private");
+    assert_eq!(fs::read_link(deps.join("escape.o")).unwrap(), outside);
+}

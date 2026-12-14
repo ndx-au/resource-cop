@@ -8,6 +8,8 @@ pub mod disk;
 pub mod hardening;
 #[cfg(unix)]
 pub mod hygiene;
+#[cfg(target_os = "linux")]
+pub mod inventory;
 #[cfg(unix)]
 pub mod ipc;
 #[cfg(unix)]
