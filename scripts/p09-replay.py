@@ -15,6 +15,37 @@ def check(condition, message):
         raise AssertionError(message)
 
 
+def validate(burst, sustained, labels, status, grants, launched):
+    check(burst == 'allow', 'false burst deferral')
+    check(sustained == 'deny', 'missed sustained stall')
+    check(labels['readers'] == ['reader.scope'] and labels['writers'] == ['writer.scope']
+          and labels['waiters'] == ['blocked.scope'], 'incorrect I/O attribution')
+    check(status['incidents_recorded'] == 0 and not status['frozen_scopes'], 'containment')
+    check(not launched, 'unchecked launch')
+    check([name for name, _ in grants] == ['compiler', 'indexer', 'agent'], 'unfair recovery')
+    check(all(b[1]-a[1] >= 180 for a, b in zip(grants, grants[1:])), 'simultaneous drain')
+
+
+def controls(**observed):
+    validate(**observed)
+    mutations = {
+        'memory-only classifier': dict(sustained='allow'),
+        'every-burst classifier': dict(burst='deny'),
+        'blocked reader blamed': dict(labels=dict(observed['labels'], readers=['blocked.scope'])),
+        'containment': dict(status=dict(observed['status'], incidents_recorded=1)),
+        'unchecked launch': dict(launched=True),
+        'starvation': dict(grants=observed['grants'][:-1]),
+        'simultaneous drain': dict(grants=[(name, 0) for name, _ in observed['grants']]),
+    }
+    for name, patch in mutations.items():
+        try:
+            validate(**(observed | patch))
+        except AssertionError as exc:
+            print('rejected control', name, '-', exc)
+        else:
+            raise AssertionError(f'accepted bad control: {name}')
+
+
 def wait_until(probe, timeout=6):
     end = clock() + timeout
     while clock() < end:
@@ -97,10 +128,12 @@ def replay(root):
             check(labels['readers'] == ['reader.scope'] and labels['writers'] == ['writer.scope']
                   and labels['waiters'] == ['blocked.scope'], labels)
             print('I/O roles', labels['readers'], labels['writers'], labels['waiters'])
-            check(call('disk', 'scan', '--json').returncode != 0, 'scan bypassed')
+            scan = call('disk', 'scan', '--json')
+            check(scan.returncode != 0 and b'sustained_io_stall' in scan.stdout + scan.stderr, scan)
             marker = root / 'launched'
             out = call('run', '--profile', 'rust-build', '--', 'touch', marker)
-            check(out.returncode != 0 and not marker.exists(), 'build bypassed')
+            check(out.returncode != 0 and b'storage contention' in out.stdout + out.stderr
+                  and not marker.exists(), out)
             status = json.loads(call('status', '--json').stdout)
             check(status['incidents_recorded'] == 0 and not status['frozen_scopes'], status)
             print('io-only containment incidents', status['incidents_recorded'])
@@ -124,8 +157,8 @@ def replay(root):
                         grants.append((result['lease']['owner'], round((clock()-start)*1000)))
                     time.sleep(.01)
                 print('recovery order and ms', grants)
-                check([name for name, _ in grants] == ['compiler', 'indexer', 'agent'], grants)
-                check(all(b[1]-a[1] >= 180 for a, b in zip(grants, grants[1:])), grants)
+                controls(burst=burst['decision'], sustained=denied['decision'], labels=labels,
+                         status=status, grants=grants, launched=marker.exists())
             finally:
                 for c in clients:
                     if c.poll() is None:
