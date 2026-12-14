@@ -73,17 +73,27 @@ def verify(data, records, current, revision, installed, settings):
     require(current != data['boot'] and records and
             all(r['frame']['boot_id'] == data['boot'] for r in records), 'previous boot')
     require(data['peak_bytes'] < 12 << 20, 'memory ceiling')
+    # An orderly restart can journal a skipped thaw when no scopes were frozen.
     require(data['restart'] and not data['actions'] and all(
-        r['outcome'] == 'skipped' and r['action'] == 'containment' for r in records),
-        'observation only')
-    rows = [r for r in records if data['start'] < r['sequence'] <= data['end']]
-    require(len(rows) == data['end'] - data['start'] > 0 and all(
-        not r['frame']['stale'] and not r['dropped'] for r in rows), 'coverage')
+        r['outcome'] == 'skipped' and r['action'] in ('containment', 'thaw')
+        for r in records), 'observation only')
+    start, end = data['start'], data['end']
+    require(type(start) is int and type(end) is int and 0 <= start < end and
+            all(type(r['sequence']) is int for r in records), 'coverage')
+    rows = [r for r in records if start < r['sequence'] <= end]
+    require(len(rows) == end - start and len({r['sequence'] for r in rows}) == len(rows)
+            and all(not r['frame']['stale'] and not r['dropped'] for r in rows), 'coverage')
     counts = {}
     for role, expected in GROUPS.items():
         name = f'system.slice/rcop-p11-{role}.service'
-        observed = sum(w['write_bytes'] or 0 for r in rows for w in r['frame']['workloads']
-                       if w['id'] == name)
+        observed = 0
+        for row in rows:
+            workloads = row['frame']['workloads']
+            require(isinstance(workloads, list), 'workload coverage')
+            deltas = [w.get('write_bytes') for w in workloads if w['id'] == name]
+            require(len(deltas) == 1, 'workload coverage')
+            require(type(deltas[0]) is int and deltas[0] >= 0, 'write delta')
+            observed += deltas[0]
         process, system = data['counters'][role]
         require(expected <= process <= expected + 524288 and
                 abs(system - process) <= 524288 and abs(observed - system) <= 524288,
@@ -206,7 +216,31 @@ def fixture():
                 installed=data['digests'], settings='unchanged')
     print(json.dumps(verify(**args)))
     swapped = [dict(g, id=groups[1-i]['id']) for i, g in enumerate(groups)]
+    def sample(seq, workloads):
+        return dict(row, sequence=seq, frame=dict(row['frame'], workloads=workloads))
+
+    def window(second, first=row):
+        return dict(data=dict(data, end=5), records=[second, first])
+
+    half = [dict(g, write_bytes=g['write_bytes'] // 2) for g in groups]
+    zero = [dict(g, write_bytes=0) for g in groups]
+    thaw = dict(row, sequence=2, action='thaw')
+    verify(**(args | window(sample(5, half), sample(4, half))))
+    verify(**(args | window(sample(5, zero))))
+    verify(**(args | dict(records=[row, thaw])))
     for change, reason in [
+        (window(sample(4, half), sample(4, half)), 'coverage'),
+        (window(sample(6, zero)), 'coverage'),
+        (window(sample(5, zero[:1])), 'workload coverage'),
+        (window(sample(5, zero + zero[:1])), 'workload coverage'),
+        (window(sample(5, None)), 'workload coverage'),
+        (window(sample(5, [dict(g, write_bytes=None) for g in groups])), 'write delta'),
+        (window(sample(5, [dict(zero[0], write_bytes=-1), zero[1]])), 'write delta'),
+        (window(sample(5, [dict(zero[0], write_bytes=False), zero[1]])), 'write delta'),
+        (dict(records=[row, dict(thaw, outcome='completed')]), 'observation only'),
+        (dict(records=[row, dict(thaw, outcome='failed')]), 'observation only'),
+        (dict(records=[row, dict(thaw, action='freeze')]), 'observation only'),
+        (dict(data=dict(data, actions=1)), 'observation only'),
         (dict(records=[dict(row, frame=dict(row['frame'], workloads=swapped))]), 'attribution'),
         (dict(settings='changed'), 'protections'),
         (dict(records=[]), 'previous boot'),
