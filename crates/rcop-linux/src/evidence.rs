@@ -90,6 +90,31 @@ pub struct Frame {
     pub truncated: bool,
 }
 
+/// Fixed-size subset sent through the watchdog's bounded queue.
+pub struct Observation {
+    timestamp_unix_ms: u64,
+    memory_some_avg10: Option<f64>,
+    memory_full_avg10: Option<f64>,
+    io_some_avg10: Option<f64>,
+    io_full_avg10: Option<f64>,
+    zram_physical_bytes: Option<u64>,
+    available_bytes: u64,
+}
+
+impl From<&TelemetrySnapshot> for Observation {
+    fn from(snap: &TelemetrySnapshot) -> Self {
+        Self {
+            timestamp_unix_ms: snap.timestamp_unix_ms,
+            memory_some_avg10: snap.psi.memory.map(|p| p.some.avg10),
+            memory_full_avg10: snap.psi.memory.and_then(|p| p.full).map(|p| p.avg10),
+            io_some_avg10: snap.psi.io.map(|p| p.some.avg10),
+            io_full_avg10: snap.psi.io.and_then(|p| p.full).map(|p| p.avg10),
+            zram_physical_bytes: snap.zram.map(|z| z.mem_used_total_bytes),
+            available_bytes: snap.memory.available_bytes,
+        }
+    }
+}
+
 pub struct Collector {
     proc_root: PathBuf,
     root: PathBuf,
@@ -111,7 +136,8 @@ impl Collector {
         }
     }
 
-    pub fn sample(&mut self, snap: &TelemetrySnapshot, sampled_ms: u64, now: u64) -> Frame {
+    pub fn sample(&mut self, snap: impl Into<Observation>, sampled_ms: u64, now: u64) -> Frame {
+        let snap = snap.into();
         let age = now.saturating_sub(sampled_ms);
         let interval = self
             .last_ms
@@ -147,20 +173,20 @@ impl Collector {
             monotonic_ms: sampled_ms,
             sample_age_ms: age,
             stale,
-            memory_some_avg10: snap.psi.memory.map(|p| p.some.avg10),
-            memory_full_avg10: snap.psi.memory.and_then(|p| p.full).map(|p| p.avg10),
-            io_some_avg10: snap.psi.io.map(|p| p.some.avg10),
-            io_full_avg10: snap.psi.io.and_then(|p| p.full).map(|p| p.avg10),
+            memory_some_avg10: snap.memory_some_avg10,
+            memory_full_avg10: snap.memory_full_avg10,
+            io_some_avg10: snap.io_some_avg10,
+            io_full_avg10: snap.io_full_avg10,
             available_bytes: read(&self.proc_root.join("meminfo")).and_then(|s| {
                 s.lines()
                     .find_map(|l| l.strip_prefix("MemAvailable:"))?
                     .split_whitespace()
                     .next()?
                     .parse::<u64>()
-                    .ok()?
-                    .checked_mul(1024)
+                    .ok()?;
+                Some(snap.available_bytes)
             }),
-            zram_physical_bytes: snap.zram.map(|z| z.mem_used_total_bytes),
+            zram_physical_bytes: snap.zram_physical_bytes,
             swap_in_pages_per_sec: rates.0,
             swap_out_pages_per_sec: rates.1,
             interval_ms: interval,
