@@ -749,6 +749,7 @@ mod tests {
                 process_count: 4,
             }],
             incidents_recorded: 1,
+            evidence: None,
         }
     }
 

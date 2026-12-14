@@ -195,6 +195,7 @@ impl WindowsDaemonState {
                         .collect(),
                     top_memory_groups: self.top_groups.clone(),
                     incidents_recorded: 0,
+                    evidence: None,
                 };
                 serde_json::to_string(&IpcResponse::ok(id, res)).unwrap_or_default()
             }
