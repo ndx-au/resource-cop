@@ -119,10 +119,13 @@ impl Journal {
         let file = open(dir, true)?;
         let mut last = 0;
         scan(&file, |r| last = last.max(r.sequence))?;
-        if last == 0 && file.metadata()?.len() > 0 {
-            let mut header = [0; 7];
-            file.read_exact_at(&mut header, 0)?;
-            if header != MAGIC {
+        if last == 0 {
+            // The very first write may have torn inside the header. Require
+            // every byte present to match before reusing this incomplete slot.
+            let len = file.metadata()?.len().min(MAGIC.len() as u64) as usize;
+            let mut header = [0; MAGIC.len()];
+            file.read_exact_at(&mut header[..len], 0)?;
+            if header[..len] != MAGIC[..len] {
                 return Err(io::Error::other("unknown history format"));
             }
         }
@@ -152,6 +155,24 @@ mod tests {
     use super::*;
     use crate::evidence::Collector;
     use rcop_core::TelemetrySnapshot;
+
+    #[test]
+    fn recover_torn_first_header_without_overwriting_unknown_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let path = dir.join(NAME);
+        drop(Journal::start(dir).unwrap());
+        for len in 1..=MAGIC.len() {
+            let mut prefix = MAGIC[..len].to_vec();
+            fs::write(&path, &prefix).unwrap();
+            assert!(history(dir).unwrap().is_empty());
+            assert_eq!(Journal::start(dir).unwrap().last, 0);
+            prefix[len - 1] ^= 1;
+            fs::write(&path, &prefix).unwrap();
+            assert!(Journal::start(dir).is_err());
+            assert_eq!(fs::read(&path).unwrap(), prefix);
+        }
+    }
 
     #[test]
     fn rotate_recover_and_reject_oversize() {
