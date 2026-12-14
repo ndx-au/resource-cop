@@ -110,6 +110,54 @@ pub struct RunArgs {
     pub cmd: Vec<String>,
 }
 
+/// Keep reservations alive through long builds and release even on setup errors.
+struct HeldLease {
+    socket: PathBuf,
+    id: String,
+    stop: std::sync::mpsc::Sender<()>,
+}
+impl HeldLease {
+    fn new(socket: PathBuf, id: String) -> Self {
+        let (stop, wait) = std::sync::mpsc::channel();
+        let lease = Self {
+            socket: socket.clone(),
+            id: id.clone(),
+            stop,
+        };
+        thread::spawn(move || {
+            let renew = rcop_ipc::LeaseRenewRequest { id, ttl_s: 900 };
+            while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) =
+                wait.recv_timeout(Duration::from_secs(300))
+            {
+                match send_rpc_with_params::<_, LeaseActionResult>(
+                    &socket,
+                    RpcMethod::LeaseRenew,
+                    &renew,
+                ) {
+                    Ok(res) if res.ok => {}
+                    _ => {
+                        eprintln!("warning: build lease renewal failed");
+                        break;
+                    }
+                }
+            }
+        });
+        lease
+    }
+}
+impl Drop for HeldLease {
+    fn drop(&mut self) {
+        let _ = self.stop.send(());
+        let _ = send_rpc_with_params::<_, LeaseActionResult>(
+            &self.socket,
+            RpcMethod::LeaseRelease,
+            &LeaseReleaseRequest {
+                id: self.id.clone(),
+            },
+        );
+    }
+}
+
 pub fn execute_run(args: RunArgs) -> ExitCode {
     if args.cmd.is_empty() {
         return print_cli_error("no command specified after --", args.report_json);
@@ -176,13 +224,15 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
         }
     }
     // Optional concurrency lease acquisition.
-    let mut held_lease: Option<(PathBuf, String)> = None;
-    if args.wait_lease {
+    let mut held_lease = None;
+    let mut reservation = None;
+    if args.wait_lease || destination.is_some() {
         let sock = match resolve_socket(args.socket) {
             Ok(p) => p,
             Err(msg) => return print_offline_error(&msg, args.report_json),
         };
         let req = LeaseAcquireRequest {
+            storage: destination.as_ref().map(|d| d.request.clone()),
             slot: args.profile.lease_slot().to_string(),
             owner: format!("rcop-run-{}", args.profile.as_str()),
             pid: std::process::id(),
@@ -197,12 +247,29 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
             ) {
                 Ok(res) => match res.status {
                     LeaseAcquireStatus::Granted => {
-                        if let Some(l) = res.lease {
-                            held_lease = Some((sock.clone(), l.id));
+                        let Some(l) = res.lease else {
+                            return print_cli_error("missing lease", args.report_json);
+                        };
+                        held_lease = Some(HeldLease::new(sock.clone(), l.id));
+                        if destination.is_some() && res.storage.is_none() {
+                            return print_cli_error(
+                                "daemon lacks storage reservations",
+                                args.report_json,
+                            );
                         }
+                        reservation = res.storage;
                         break;
                     }
+                    LeaseAcquireStatus::DeniedStorage => {
+                        return print_cli_error(
+                            &res.storage.and_then(|s| s.reason).unwrap_or_default(),
+                            args.report_json,
+                        );
+                    }
                     LeaseAcquireStatus::DeniedSlotFull => {
+                        if !args.wait_lease {
+                            return print_cli_error("concurrency slot full", args.report_json);
+                        }
                         if Instant::now() >= deadline {
                             return print_cli_error(
                                 "timed out waiting for concurrency lease",
@@ -227,13 +294,24 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
 
     #[cfg(target_os = "linux")]
     if let Some(d) = &destination {
-        if let Err(err) = d.recheck(
+        let checked = match d.recheck(
             args.storage.destination.as_deref().unwrap(),
             args.storage.required_mount.as_deref(),
         ) {
-            return print_cli_error(&err.to_string(), args.report_json);
+            Ok(checked) => checked,
+            Err(err) => return print_cli_error(&err.to_string(), args.report_json),
+        };
+        let p = reservation.as_ref().expect("storage lease checked");
+        if let Some(reason) = checked
+            .request
+            .preview(p.reserved_bytes, p.root_reserved_bytes)
+            .reason
+        {
+            return print_cli_error(&reason, args.report_json);
         }
     }
+    #[cfg(not(target_os = "linux"))]
+    let _ = reservation;
     let started = Instant::now();
     let outcome = run_in_transient_scope(
         &scope_name,
@@ -246,14 +324,7 @@ pub fn execute_run(args: RunArgs) -> ExitCode {
     );
     let duration_ms = started.elapsed().as_millis() as u64;
 
-    // Always release acquired lease.
-    if let Some((sock, lease_id)) = held_lease {
-        let _ = send_rpc_with_params::<LeaseReleaseRequest, LeaseActionResult>(
-            &sock,
-            RpcMethod::LeaseRelease,
-            &LeaseReleaseRequest { id: lease_id },
-        );
-    }
+    drop(held_lease);
 
     let report = RunReport {
         schema_version: IPC_SCHEMA_VERSION,

@@ -61,6 +61,7 @@ fn acquire_build_lease(sock: &Path) -> LeaseAcquireResult {
         2,
         RpcMethod::LeaseAcquire,
         &LeaseAcquireRequest {
+            storage: None,
             slot: "build".to_string(),
             owner: "p04-s05-test".to_string(),
             pid: std::process::id(),

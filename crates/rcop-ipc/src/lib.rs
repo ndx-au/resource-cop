@@ -264,6 +264,8 @@ pub struct BudgetResult {
 /// Request parameters for `lease_acquire`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeaseAcquireRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<rcop_core::storage::StorageRequest>,
     pub slot: String,
     pub owner: String,
     pub pid: u32,
@@ -276,11 +278,14 @@ pub struct LeaseAcquireRequest {
 pub enum LeaseAcquireStatus {
     Granted,
     DeniedSlotFull,
+    DeniedStorage,
 }
 
 /// Payload returned by `lease_acquire` (schema v1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeaseAcquireResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<rcop_core::storage::StoragePreview>,
     pub schema_version: u32,
     pub status: LeaseAcquireStatus,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -289,6 +289,8 @@ enum SkillCommands {
 enum LeaseCommands {
     /// Acquire a concurrency lease for a named slot (e.g. build, docker, heavy-test).
     Acquire {
+        #[command(flatten)]
+        storage: storage::StorageArgs,
         /// Slot name.
         #[arg(long, default_value = "build")]
         slot: String,
@@ -732,6 +734,7 @@ fn handle_incidents_command(socket_override: Option<PathBuf>, last: usize, json:
 fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands) -> ExitCode {
     match action {
         LeaseCommands::Acquire {
+            storage,
             slot,
             ttl,
             owner,
@@ -756,7 +759,8 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
             let holder_pid = pid.unwrap_or_else(std::os::unix::process::parent_id);
             #[cfg(not(unix))]
             let holder_pid = pid.unwrap_or_else(std::process::id);
-            let req = LeaseAcquireRequest {
+            let mut req = LeaseAcquireRequest {
+                storage: None,
                 slot,
                 owner,
                 pid: holder_pid,
@@ -764,6 +768,10 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
             };
             let deadline = Instant::now() + Duration::from_secs(wait_secs);
             loop {
+                req.storage = match storage.inspect(None) {
+                    Ok(d) => d.map(|d| d.request),
+                    Err(msg) => return print_cli_error(&msg, json),
+                };
                 match send_rpc_with_params::<LeaseAcquireRequest, LeaseAcquireResult>(
                     &sock,
                     RpcMethod::LeaseAcquire,
@@ -771,6 +779,16 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
                 ) {
                     Ok(res) => match res.status {
                         LeaseAcquireStatus::Granted => {
+                            if req.storage.is_some() && res.storage.is_none() {
+                                if let Some(l) = res.lease {
+                                    let _ = send_rpc_with_params::<_, LeaseActionResult>(
+                                        &sock,
+                                        RpcMethod::LeaseRelease,
+                                        &LeaseReleaseRequest { id: l.id },
+                                    );
+                                }
+                                return print_cli_error("daemon lacks destination admission", json);
+                            }
                             if json {
                                 println!("{}", serde_json::to_string(&res).unwrap());
                             } else if let Some(ref l) = res.lease {
@@ -780,6 +798,17 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
                                 );
                             }
                             return ExitCode::SUCCESS;
+                        }
+                        LeaseAcquireStatus::DeniedStorage => {
+                            if json {
+                                println!("{}", serde_json::to_string(&res).unwrap());
+                            } else {
+                                eprintln!(
+                                    "denied: {}",
+                                    res.storage.and_then(|s| s.reason).unwrap_or_default()
+                                );
+                            }
+                            return ExitCode::from(3);
                         }
                         LeaseAcquireStatus::DeniedSlotFull => {
                             if !wait {
