@@ -2,6 +2,8 @@
 mod io_pressure;
 #[cfg(unix)]
 mod leases;
+#[cfg(target_os = "linux")]
+mod recorder;
 #[cfg(unix)]
 mod unix_daemon;
 #[cfg(target_os = "windows")]

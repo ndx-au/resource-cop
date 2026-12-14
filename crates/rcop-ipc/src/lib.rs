@@ -398,6 +398,16 @@ pub struct SetProfileResult {
     pub active_profile: ProfileName,
 }
 
+/// Observation journal progress, including losses since daemon startup.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EvidenceStatus {
+    pub samples: u64,
+    pub dropped: u64,
+    pub saved: u64,
+    pub queue_capacity: usize,
+    pub workloads: Option<serde_json::Value>,
+}
+
 /// Payload returned by `status` (schema v1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusResult {
@@ -428,6 +438,8 @@ pub struct StatusResult {
     pub top_memory_groups: Vec<MemoryGroupSummary>,
     #[serde(default)]
     pub incidents_recorded: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<EvidenceStatus>,
 }
 
 /// Validates and decodes an incoming JSON-RPC request line.
@@ -682,6 +694,7 @@ mod tests {
             frozen_scopes: Vec::new(),
             top_memory_groups: Vec::new(),
             incidents_recorded: 0,
+            evidence: None,
         };
         let resp = IpcResponse::ok(7, status.clone());
         let resp_json = serde_json::to_string(&resp).unwrap();
