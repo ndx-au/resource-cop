@@ -295,7 +295,7 @@ pub fn collect_telemetry_from_proc_root(
         None => 0.0,
     };
 
-    let zram = read_first_zram_stat();
+    let zram = read_first_zram_stat(proc_root);
 
     let pressure_dir = proc_root.join("pressure");
     let psi = PsiTelemetry {
@@ -331,11 +331,11 @@ fn read_optional_psi(path: &Path) -> Option<PsiStall> {
     parse_psi_file(&raw).ok()
 }
 
-fn read_first_zram_stat() -> Option<ZramTelemetry> {
+fn read_first_zram_stat(proc_root: &Path) -> Option<ZramTelemetry> {
     let mut total = ZramTelemetry::default();
     let mut found = false;
     for idx in 0..8 {
-        let path = format!("/sys/block/zram{idx}/mm_stat");
+        let path = proc_root.join(format!("../sys/block/zram{idx}/mm_stat"));
         if let Ok(raw) = fs::read_to_string(&path) {
             if let Ok(stat) = parse_zram_mm_stat(&raw) {
                 found = true;
