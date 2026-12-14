@@ -153,6 +153,14 @@ impl WindowsDaemonState {
         };
         let id = req.id;
         match req.method {
+            RpcMethod::StartupLease => {
+                serde_json::to_string(&IpcResponse::<serde_json::Value>::err(
+                    id,
+                    IpcErrorCode::MethodNotFound,
+                    "startup leases require Linux",
+                ))
+                .unwrap_or_default()
+            }
             RpcMethod::Ping => {
                 let res = PingResult {
                     pong: true,

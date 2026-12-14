@@ -113,7 +113,11 @@ impl LeaseManager {
 
         let seq = self.next_seq;
         self.next_seq = self.next_seq.saturating_add(1);
-        let id = format!("ls_{seq:04x}_{pid}");
+        let id = if slot == "startup" && cfg!(target_os = "linux") {
+            format!("startup:{owner}")
+        } else {
+            format!("ls_{seq:04x}_{pid}")
+        };
         let clamped_ttl = ttl_s.clamp(1, 86_400);
         let expires_at = now + Duration::from_secs(clamped_ttl);
         let pidfd = open_pidfd(pid);
@@ -153,7 +157,11 @@ impl LeaseManager {
     pub fn renew(&mut self, id: &str, ttl_s: u64, now: Instant) -> LeaseActionResult {
         self.reap_dead_and_expired(now);
         let clamped_ttl = ttl_s.clamp(1, 86_400);
-        if let Some(lease) = self.leases.iter_mut().find(|l| l.id == id) {
+        if let Some(lease) = self
+            .leases
+            .iter_mut()
+            .find(|l| l.id == id && !l.id.starts_with("startup:"))
+        {
             lease.expires_at = now + Duration::from_secs(clamped_ttl);
             let summary = LeaseSummary {
                 id: lease.id.clone(),
@@ -179,8 +187,21 @@ impl LeaseManager {
     }
 
     pub fn release(&mut self, id: &str, now: Instant) -> LeaseActionResult {
+        self.release_inner(id, now, false)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn release_startup(&mut self, id: &str, now: Instant) -> LeaseActionResult {
+        self.release_inner(id, now, true)
+    }
+
+    fn release_inner(&mut self, id: &str, now: Instant, startup: bool) -> LeaseActionResult {
         self.reap_dead_and_expired(now);
-        if let Some(pos) = self.leases.iter().position(|l| l.id == id) {
+        if let Some(pos) = self
+            .leases
+            .iter()
+            .position(|l| l.id == id && l.id.starts_with("startup:") == startup)
+        {
             let removed = self.leases.remove(pos);
             let remaining_s = removed.expires_at.saturating_duration_since(now).as_secs();
             LeaseActionResult {

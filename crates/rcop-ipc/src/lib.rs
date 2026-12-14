@@ -63,6 +63,26 @@ pub enum IpcError {
     Remote { code: i32, message: String },
 }
 
+/// Parameters for the optional Linux startup capacity contract.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StartupRequest {
+    Begin {
+        version: u32,
+    },
+    Acquire {
+        version: u32,
+        request_id: String,
+        ttl_s: u64,
+        ram_bytes: u64,
+        storage: rcop_core::storage::StorageRequest,
+    },
+    Release {
+        version: u32,
+        request_id: String,
+    },
+}
+
 /// Typed RPC methods supported in schema v1.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,6 +90,7 @@ pub enum RpcMethod {
     Ping,
     Status,
     Budget,
+    StartupLease,
     LeaseAcquire,
     LeaseRenew,
     LeaseRelease,
@@ -499,6 +520,7 @@ pub fn decode_and_validate_request(
         Some("ping") => RpcMethod::Ping,
         Some("status") => RpcMethod::Status,
         Some("budget") => RpcMethod::Budget,
+        Some("startup_lease") => RpcMethod::StartupLease,
         Some("lease_acquire") => RpcMethod::LeaseAcquire,
         Some("lease_renew") => RpcMethod::LeaseRenew,
         Some("lease_release") => RpcMethod::LeaseRelease,
