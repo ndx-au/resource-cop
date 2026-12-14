@@ -1,7 +1,7 @@
 //! The watchdog only performs nonblocking sends. Neither journal recovery nor
 //! history I/O can make the sampling thread wait.
 use rcop_core::{write_incident_snapshot, IncidentSnapshot, TelemetrySnapshot};
-use rcop_linux::evidence::{monotonic_ms, Collector, Workload, STALE_MS};
+use rcop_linux::evidence::{monotonic_ms, Collector, Observation, Workload, STALE_MS};
 use rcop_linux::history::{Journal, Outcome, Record};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -11,7 +11,7 @@ const QUEUE: usize = 8;
 
 enum Event {
     Sample {
-        snap: TelemetrySnapshot,
+        snap: Observation,
         time: u64,
         onset: bool,
         action: &'static str,
@@ -76,7 +76,7 @@ impl Recorder {
                             action,
                             outcome,
                         } => {
-                            let frame = collector.sample(&snap, time, monotonic_ms());
+                            let frame = collector.sample(snap, time, monotonic_ms());
                             if let Ok(mut latest) = shared.latest.lock() {
                                 *latest = frame
                                     .workloads
@@ -129,7 +129,7 @@ impl Recorder {
         let onset = pressure && !self.pressure;
         self.pressure = pressure;
         self.send(Event::Sample {
-            snap: snap.clone(),
+            snap: snap.into(),
             time: monotonic_ms(),
             onset,
             action,
