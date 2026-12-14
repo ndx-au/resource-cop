@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-04T09:13:18Z",
+  "reconciled_at_utc": "2026-12-14T22:02:30Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "5f25f1dd389182bb2f44e0b4b16848793e42c10a3bfb7d2af29c392573cf88fa",
+  "roadmap_sha256": "a9ce9e7ce89ef40006cb862f0bc9110249aa29b0e9f26e80fd35d0ef4f80f8e4",
   "phases": [
     {
       "id": "P00",
@@ -979,6 +979,61 @@
       ],
       "flags": [
         "upstream_m2_external_qualification_partial"
+      ]
+    },
+    {
+      "id": "P08",
+      "milestone": "M4",
+      "title": "Recover evidence after a host stall",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "missing_issue_mappings"
+      ]
+    },
+    {
+      "id": "P09",
+      "milestone": "M4",
+      "title": "Defer expensive work during storage stalls",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "missing_issue_mappings"
+      ]
+    },
+    {
+      "id": "P10",
+      "milestone": "M4",
+      "title": "Reserve space on the actual build volume",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "missing_issue_mappings"
+      ]
+    },
+    {
+      "id": "P11",
+      "milestone": "M4",
+      "title": "Qualify a headless Linux developer VM",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "missing_issue_mappings"
+      ]
+    },
+    {
+      "id": "P12",
+      "milestone": "M5",
+      "title": "Offer optional startup capacity to service managers",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "missing_issue_mappings"
       ]
     }
   ]

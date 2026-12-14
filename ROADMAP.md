@@ -1,7 +1,7 @@
 # Roadmap
 
 - **Authoritative PRD:** [PRD.md](PRD.md) (Finalized v1.0, grounded in [insight.md](insight.md))
-- **Plan Revision:** `1.0` (2026-12-04)
+- **Plan Revision:** `1.1` (2026-12-15)
 - **Execution Workflow:** [AGENTS.md](AGENTS.md) — Compose phase slices at phase entry via `$ndx-compose-workslices Pnn`, track live execution on GitHub issues, and record derived state in `ROADMAP.state.json` once the first real issue mappings exist.
 
 ---
@@ -41,6 +41,14 @@
 - **Dependencies:** `M2` complete. External qualification: physical or CI macOS 14+ host (for `P06`) and Windows 11 + WSL2 host (for `P07`) — evidence recorded on P06/P07 exit gate issues.
 - **Release / Qualification Criteria:**
   - Native CI builds and integration suites pass on `macos-latest` (`P06`) and `windows-latest` (`P07`), with platform capability matrices accurately reflected in `rcop status --json` and `resource-cop-ui`.
+
+### M4 — Keep a headless developer host responsive
+
+P08–P11 extend the Linux baseline. Operators can recover evidence across restarts, defer competing work and reserve space on the intended filesystem. Qualify against the P11 field measurements. Compose P08 first and P10 independently. Map each phase to live issues at entry, including independent verification and separate external gates.
+
+### M5 — Coordinate service startup capacity
+
+P12 extends the P02 lease model. A local service manager can stagger cold starts without giving the governor control of service lifecycle. Qualify the provider with independent clients and record paired results separately.
 
 ---
 
@@ -218,3 +226,56 @@
 | `P07-S03` | [#47](https://github.com/ndx-au/resource-cop/issues/47) | Windows Notification Area tray (`tray-icon`) & `resource-cop-ui` capability badges | `P07-S01` |
 | `P07-S04` | [#48](https://github.com/ndx-au/resource-cop/issues/48) | `windows-latest` GitHub Actions CI job & Windows integration test suite (Gate 1) | `P07-S01`, `P07-S02`, `P07-S03` |
 | `P07-S05` | [#49](https://github.com/ndx-au/resource-cop/issues/49) | P07 integrated gate verification (Gates 1–4) and independent phase exit review | `P07-S01`, `P07-S02`, `P07-S03`, `P07-S04` |
+
+---
+
+### P08 — Recover evidence after a host stall
+
+**Entry.** M4 starts from the Linux collector, Black-Box ring and CLI in P01–P03. No desktop session required. Start here. The incident writer currently runs on L2/L3 actions, so observation alone can lose the lead-up to a reset.
+
+**Compose in this order**
+
+1. Extend bounded frames with boot ID, monotonic time, sample age, memory and I/O PSI (some and full), available RAM, swap rates, physical zram use and per-cgroup memory and I/O deltas. Group related agents, helpers and compilers by workload. Distinguish stale, unsupported and zero readings. Avoid double-counting parent and child groups.
+2. Persist rotating summaries and pressure-onset records in observation mode. Set explicit byte, queue and retention limits. Keep disk writes and directory walks off the emergency path. Surface dropped samples and distinguish proposed, skipped, failed and completed actions.
+3. Expose previous-boot history through the CLI with machine-readable output. Omit command arguments and environment values by default. Update the README to distinguish delivered features from pending qualification.
+4. Independently replay a stalled writer, full destination, abrupt daemon exit and truncated final record. Recover the last intact sample with its original boot ID. Verify the watchdog continues sampling without taking containment actions.
+
+**Exit.** Through the installed daemon and CLI, identify the dominant synthetic workload before a simulated reset. Demonstrate bounded storage and unchanged emergency ring limits. A control that retains only the in-memory ring must fail recovery.
+
+### P09 — Defer expensive work during storage stalls
+
+**Entry.** M4, after P08 telemetry. Reuse Linux PSI triggers and the existing governor and lease paths.
+
+1. Replay healthy, brief burst, sustained I/O-only, memory-only and combined traces. Corroborate I/O pressure with measured latency or queueing. Attribute competing readers and writers separately from tasks waiting on I/O.
+2. Publish the reason, scope, thresholds and retry delay in budget and lease responses. Defer new heavy scans and builds under sustained contention. Apply hysteresis and release queued work gradually. Never freeze, kill or invoke memory containment solely from I/O pressure.
+3. Verify through concurrent CLI clients that a brief burst admits work, a sustained stall with ample RAM defers it, and recovery drains the queue without starvation. Exercise missing telemetry and preserve memory-only protections.
+
+**Exit.** Independent replay must catch both a memory-only classifier that misses the stall and a classifier that escalates every read burst. Report decision latency and false deferrals against the labeled traces.
+
+### P10 — Reserve space on the actual build volume
+
+**Entry.** M4, after P02–P03. May run alongside P08–P09. The Unix daemon currently checks free space on the root filesystem.
+
+1. Extend budget and run requests with a destination, expected bytes and optional required mount. Check the nearest existing parent, filesystem identity and independent root reserve. Revalidate at launch and reject a missing or replaced mount without falling back to root. Preserve legacy clients.
+2. Reserve bytes atomically per filesystem across concurrent leases. Release on completion, expiry and owner death. Map aliases to one pool. Show effective paths, reserves and denial reasons in a preview.
+3. Give each job private scratch and explicit temporary, Cargo, Go and test output paths. Inventory reclaimable artifacts separately from launch. Preserve active outputs, deployed executables, worktrees, evidence and all existing deletion safeguards.
+
+**Exit.** Independently test low root space above and below its reserve, full scratch, absent mount, symlink aliases and two requests that fit separately but exceed the joint budget. Verify exactly one admission in the race and no writes to a fallback path. A root-only calculation must fail the matrix.
+
+### P11 — Qualify a headless Linux developer VM
+
+**Entry.** M4, after P08–P10. Automate disposable Debian VM checks separately from the external observation trial.
+
+- Install and restart without a GUI. Run observation-only beside an existing OOM manager and service limits. Compare workload attribution with independent process and system counters. Exercise mixed builds, background indexing and reset recovery only in disposable fixtures.
+- Before the field trial, publish workload, baseline, latency probe and overhead limits consistent with the PRD. Over seven representative days on an opted-in host, report p95 interactive latency, CPU, RSS, bytes written, missing samples and predicted false deferrals. Keep raw host records private.
+
+**Exit.** Independent review verifies the installed revision, a deliberately misattributed workload that fails the check, and the measured limits. Keep the field gate open until real evidence exists. Never induce a lockup on an operator host.
+
+### P12 — Offer optional startup capacity to service managers
+
+**Entry.** M5, after P09 and P10. Develop against a simulated consumer independently of P11 field access. Require M4 qualification before recommending live use.
+
+- Publish a versioned local lease contract and shared examples for acquire, retry, release, expiry and unavailable provider. Include a request ID, workload estimate, bounded lifetime and reason. Make retries idempotent. Reserve capacity across simultaneous cold starts. The consumer owns service state and shutdown.
+- Verify with a fake client before an optional pairing with Sleepi P11. Test duplicate requests, owner loss, provider restart and lease expiry. Preserve ordinary build budgets without any service manager installed.
+
+**Exit.** An independent two-client test with one slot admits only one simultaneous startup and recovers capacity after owner loss. A bypassed reservation must fail the test. Track real pairing separately from provider conformance.
