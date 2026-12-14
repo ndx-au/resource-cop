@@ -158,19 +158,34 @@ mod tests {
 
     #[test]
     fn recover_torn_first_header_without_overwriting_unknown_files() {
-        let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path();
-        let path = dir.join(NAME);
-        drop(Journal::start(dir).unwrap());
+        // Never reuse a locked inode between cases. A concurrent child can
+        // inherit an open file description until exec closes it.
+        fn fixture(prefix: &[u8]) -> tempfile::TempDir {
+            let dir = tempfile::tempdir().unwrap();
+            OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(dir.path().join(NAME))
+                .unwrap()
+                .write_all_at(prefix, 0)
+                .unwrap();
+            dir
+        }
+
         for len in 1..=MAGIC.len() {
             let mut prefix = MAGIC[..len].to_vec();
-            fs::write(&path, &prefix).unwrap();
-            assert!(history(dir).unwrap().is_empty());
-            assert_eq!(Journal::start(dir).unwrap().last, 0);
+            let valid = fixture(&prefix);
+            assert!(history(valid.path()).unwrap().is_empty());
+            assert_eq!(Journal::start(valid.path()).unwrap().last, 0);
+
             prefix[len - 1] ^= 1;
-            fs::write(&path, &prefix).unwrap();
-            assert!(Journal::start(dir).is_err());
-            assert_eq!(fs::read(&path).unwrap(), prefix);
+            let invalid = fixture(&prefix);
+            let error = Journal::start(invalid.path())
+                .err()
+                .expect("invalid prefix accepted");
+            assert_eq!(error.to_string(), "unknown history format");
+            assert_eq!(fs::read(invalid.path().join(NAME)).unwrap(), prefix);
         }
     }
 
