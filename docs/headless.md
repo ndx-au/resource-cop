@@ -66,3 +66,54 @@ controls. Run `python3 scripts/p11-report.py --revision "$SHA" "$PRIVATE_JSON"`
 for aggregates. A nonzero exit rejects the input or measurements. Eligibility
 only opens review. Independently verify provenance, workload mix, revision,
 timestamps, idle duration and the raw observations. Never relabel simulations.
+
+## Disposable guest rehearsal
+
+Run `python3 scripts/p11-guest.py fixture` without privileges for a deterministic
+check of the verifier. It exercises the same comparisons as recovery. It never
+launches services or proves guest qualification.
+
+Use a fresh, isolated, headless Debian 13 QEMU/KVM guest with a persistent
+disposable disk, Python 3.11+, tcc, cgroup v2 with block I/O accounting, systemd
+as PID 1 and systemd-oomd already active across boots. Do not use an operator
+machine. Provision an empty `/etc/rcop-disposable` marker **in the guest**.
+Build the release CLI and daemon from one recorded commit, independently
+match their SHA-256 values to the build artifacts, then copy both binaries and
+the harness to the guest. Set SHA to that full commit ID and BIN to their
+directory. The supplied revision label alone cannot authenticate a build.
+
+As root inside that guest, run
+
+```sh
+python3 scripts/p11-guest.py prepare --bin-dir "$BIN" --revision "$SHA"
+```
+
+The script installs fresh copies under `/var/lib/rcop-p11`, starts and restarts
+a transient observation-only daemon, then runs two short services. One compiles
+four translation units and writes 8 MiB of synthetic build output. The other
+indexes the guest filesystem type list and writes 2 MiB of repeated index
+entries. Each service remains present for the next telemetry sample. Procfs
+worker writes exclude compiler descendants. The cgroup totals include them.
+Allow 512 KiB per comparison for compiler objects and block accounting.
+The test needs one visible block device layer. Stacked devices or missing
+counters require investigation if measured totals diverge. No pressure is
+induced. The daemon uses its normal sample interval.
+
+Wait for `Guest ready for external reset`. Reset only the disposable guest from
+its hypervisor, preserving the disk. This verifies a flushed checkpoint. The
+separate P08 harness tests a torn final write. Once the OOM manager is active,
+run as root in the same guest
+
+```sh
+python3 scripts/p11-guest.py recover --revision "$SHA"
+```
+
+Retain the serial output, private `trial.json` and journal in the guest state
+directory for review. Compare installed digests with the build and check for
+unchanged OOM manager PID during the workload, unchanged service limits across
+boots, no actions or dropped observations, a distinct previous boot, and
+matching process, system and journal write deltas. Report only the aggregate
+JSON, build digests and verdict. A short sampled memory check covers the hard
+ceiling at the observation points only. Require separate hour-long CPU and
+24-hour memory measurements under the protocol above for #64. The guest
+rehearsal cannot replace #65. Discard the disposable guest after review.
