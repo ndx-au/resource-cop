@@ -166,6 +166,23 @@ fn chaos_harness_l1_to_l2_containment_under_500ms_and_auto_thaw() {
     );
 
     // Verify valid Black-Box incident JSON snapshot was emitted.
+    // The incident worker writes after the action without blocking the watchdog.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < deadline {
+        if fs::read_dir(&inc_dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|e| {
+                e.path().extension().is_some_and(|x| x == "json")
+                    && fs::read(e.path())
+                        .is_ok_and(|s| serde_json::from_slice::<IncidentSnapshot>(&s).is_ok())
+            })
+        {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
     let json_files: Vec<_> = fs::read_dir(&inc_dir)
         .expect("incidents dir")
         .filter_map(|e| e.ok())
@@ -267,6 +284,8 @@ fn known_bad_4b_protected_pid_in_l3_selector_fails_closed_against_live_daemon() 
 
     let daemon = Command::new(daemon_bin())
         .args(["--socket", sock.to_str().unwrap()])
+        .arg("--incidents-dir")
+        .arg(tmp.path().join("incidents"))
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()

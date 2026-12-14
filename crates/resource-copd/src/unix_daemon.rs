@@ -11,10 +11,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
 use rcop_core::{
-    write_incident_snapshot, BlackBoxFrame, BlackBoxRingBuffer, Config, GovernorAction,
-    GovernorLevel, GovernorStateMachine, GovernorThresholds, HardeningStatus, HostHardware,
-    IncidentSnapshot, PlatformBackend, ProcessCandidate, ProtectedAllowlist, TelemetrySnapshot,
-    TmpfsTelemetry, TopMemoryGroup, SYSTEM_POLICY_PATH,
+    BlackBoxFrame, BlackBoxRingBuffer, Config, GovernorAction, GovernorLevel, GovernorStateMachine,
+    GovernorThresholds, HardeningStatus, HostHardware, IncidentSnapshot, PlatformBackend,
+    ProcessCandidate, ProtectedAllowlist, TelemetrySnapshot, TmpfsTelemetry, TopMemoryGroup,
+    SYSTEM_POLICY_PATH,
 };
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
@@ -154,6 +154,9 @@ struct DaemonState {
     throttled_scopes: Vec<ThrottledScope>,
     manually_frozen_scopes: Vec<PathBuf>,
     leases: leases::LeaseManager,
+    #[cfg(target_os = "linux")]
+    history: crate::recorder::Recorder,
+    #[cfg(not(target_os = "linux"))]
     incidents_recorded: u64,
     last_proc_scan: Instant,
 }
@@ -209,6 +212,19 @@ impl DaemonState {
 
         self.ring
             .push(BlackBoxFrame::from_telemetry(&snap, top_groups));
+        #[cfg(target_os = "linux")]
+        {
+            use rcop_linux::history::Outcome;
+            let (name, outcome) = match action {
+                GovernorAction::ContainL2 { .. } => ("L2", Outcome::Proposed),
+                GovernorAction::EscalateL3 { .. } => ("L3", Outcome::Proposed),
+                GovernorAction::Advisory { .. } => ("advisory", Outcome::Observed),
+                GovernorAction::ThawToL0 { .. } => ("thaw", Outcome::Proposed),
+                _ if !self.governor.is_enabled() => ("containment", Outcome::Skipped),
+                _ => ("none", Outcome::Observed),
+            };
+            self.history.sample(&snap, name, outcome);
+        }
         self.latest_telemetry = Some(snap);
         self.latest_root_fs = read_tmpfs_statvfs(Path::new("/")).ok();
         self.latest_top_groups = top_five;
@@ -227,7 +243,26 @@ impl DaemonState {
         }
     }
 
+    fn action_result(&mut self, action: &'static str, success: Option<bool>) {
+        #[cfg(target_os = "linux")]
+        if let Some(snap) = &self.latest_telemetry {
+            use rcop_linux::history::Outcome;
+            self.history.sample(
+                snap,
+                action,
+                match success {
+                    Some(true) => Outcome::Completed,
+                    Some(false) => Outcome::Failed,
+                    None => Outcome::Skipped,
+                },
+            );
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = (action, success);
+    }
+
     fn apply_l2_containment(&mut self, reason: &str) {
+        let mut success = None;
         let mut target_desc = "none".to_string();
         if let Some(ref cg_dir) = self.watch_cgroup {
             if !self.cgroup_contains_protected(cg_dir) {
@@ -236,9 +271,11 @@ impl DaemonState {
                     .iter()
                     .any(|s| s.cgroup_dir == *cg_dir);
                 if !already {
-                    let prev = set_memory_high(cg_dir, 64 * 1024 * 1024)
-                        .unwrap_or_else(|_| "max".to_string());
+                    let high = set_memory_high(cg_dir, 64 * 1024 * 1024);
+                    let high_ok = high.is_ok();
+                    let prev = high.unwrap_or_else(|_| "max".into());
                     let frozen = freeze_cgroup(cg_dir).is_ok();
+                    success = Some(high_ok && frozen);
                     self.throttled_scopes.push(ThrottledScope {
                         cgroup_dir: cg_dir.clone(),
                         previous_memory_high: prev,
@@ -248,10 +285,12 @@ impl DaemonState {
                 }
             }
         }
+        self.action_result("L2", success);
         self.record_incident("L2", reason, "memory.high + cgroup.freeze", &target_desc);
     }
 
     fn apply_l3_emergency(&mut self, reason: &str) {
+        let mut success = None;
         let mut target_desc = "none".to_string();
         let candidates: Vec<ProcessCandidate> = self
             .scan_pool
@@ -269,22 +308,28 @@ impl DaemonState {
         if let Ok(target) = self.allowlist.select_l3_target(&candidates) {
             if let Some(ref cg_dir) = self.watch_cgroup {
                 if cgroup_contains_pid(cg_dir, target.pid) {
-                    let _ =
-                        surgical_terminate_pid(target, &self.allowlist, Duration::from_millis(250));
+                    success = Some(
+                        surgical_terminate_pid(target, &self.allowlist, Duration::from_millis(250))
+                            .is_ok(),
+                    );
                     target_desc = format!("pid={} ({})", target.pid, target.comm);
                 }
             }
         }
+        self.action_result("L3", success);
         self.record_incident("L3", reason, "surgical_terminate_pid", &target_desc);
     }
 
     fn thaw_all_scopes(&mut self) {
+        let any = !self.throttled_scopes.is_empty();
+        let mut success = true;
         for scope in self.throttled_scopes.drain(..) {
             if scope.frozen {
-                let _ = thaw_cgroup(&scope.cgroup_dir);
+                success &= thaw_cgroup(&scope.cgroup_dir).is_ok();
             }
-            let _ = restore_memory_high(&scope.cgroup_dir, &scope.previous_memory_high);
+            success &= restore_memory_high(&scope.cgroup_dir, &scope.previous_memory_high).is_ok();
         }
+        self.action_result("thaw", any.then_some(success));
     }
 
     fn cgroup_contains_protected(&self, cg_dir: &Path) -> bool {
@@ -313,7 +358,10 @@ impl DaemonState {
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
         let snapshot = IncidentSnapshot::capture(&self.ring, ts_ms, level, trigger, action, target);
-        if write_incident_snapshot(&self.incidents_dir, &snapshot).is_ok() {
+        #[cfg(target_os = "linux")]
+        self.history.report(snapshot);
+        #[cfg(not(target_os = "linux"))]
+        if rcop_core::write_incident_snapshot(&self.incidents_dir, &snapshot).is_ok() {
             self.incidents_recorded = self.incidents_recorded.saturating_add(1);
         }
     }
@@ -363,6 +411,12 @@ fn build_top_five_groups(entries: &[rcop_linux::hardening::ProcEntry]) -> Vec<Me
     groups
 }
 
+#[cfg(target_os = "linux")]
+fn default_incidents_dir() -> PathBuf {
+    rcop_linux::history::default_dir()
+}
+
+#[cfg(not(target_os = "linux"))]
 fn default_incidents_dir() -> PathBuf {
     if let Ok(state_home) = std::env::var("XDG_STATE_HOME") {
         if !state_home.is_empty() {
@@ -465,6 +519,8 @@ pub fn main() -> ExitCode {
     )
     .ok();
 
+    let proc_root = args.proc_root.unwrap_or_else(|| PathBuf::from("/proc"));
+    let incidents_dir = args.incidents_dir.unwrap_or_else(default_incidents_dir);
     let mut state = DaemonState {
         hardening,
         scan_pool,
@@ -475,12 +531,15 @@ pub fn main() -> ExitCode {
         latest_telemetry: None,
         latest_root_fs: None,
         latest_top_groups: Vec::new(),
-        incidents_dir: args.incidents_dir.unwrap_or_else(default_incidents_dir),
+        #[cfg(target_os = "linux")]
+        history: crate::recorder::Recorder::start(proc_root.clone(), incidents_dir.clone()),
+        incidents_dir,
         watch_cgroup: args.watch_cgroup,
-        proc_root: args.proc_root.unwrap_or_else(|| PathBuf::from("/proc")),
+        proc_root,
         throttled_scopes: Vec::new(),
         manually_frozen_scopes: Vec::new(),
         leases: leases::LeaseManager::new(),
+        #[cfg(not(target_os = "linux"))]
         incidents_recorded: 0,
         last_proc_scan: Instant::now(),
     };
@@ -760,6 +819,13 @@ fn handle_client(
                     active_leases,
                     frozen_scopes,
                     top_memory_groups: state.latest_top_groups.clone(),
+                    #[cfg(target_os = "linux")]
+                    evidence: Some(state.history.status()),
+                    #[cfg(not(target_os = "linux"))]
+                    evidence: None,
+                    #[cfg(target_os = "linux")]
+                    incidents_recorded: state.history.reports(),
+                    #[cfg(not(target_os = "linux"))]
                     incidents_recorded: state.incidents_recorded,
                 },
             );

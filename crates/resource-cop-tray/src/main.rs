@@ -1053,6 +1053,7 @@ mod tests {
             frozen_scopes: Vec::new(),
             top_memory_groups: Vec::new(),
             incidents_recorded: 0,
+            evidence: None,
         };
         let line = format_summary_line(&st);
         assert!(line.contains("RAM 16.0/32.0G"));
