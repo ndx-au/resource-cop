@@ -82,8 +82,16 @@ fn ops_man_p11_passive_mesh_and_snapshot_conformance_vectors_pass_offline() {
 
     // Snapshot v1 passive conformance fixtures
     for (file, expected_avail, expected_freshness) in [
-        ("snapshot-fresh.json", Availability::Online, Freshness::Fresh),
-        ("snapshot-stale.json", Availability::Online, Freshness::Stale),
+        (
+            "snapshot-fresh.json",
+            Availability::Online,
+            Freshness::Fresh,
+        ),
+        (
+            "snapshot-stale.json",
+            Availability::Online,
+            Freshness::Stale,
+        ),
         (
             "snapshot-expired.json",
             Availability::Online,
