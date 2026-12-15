@@ -10,6 +10,8 @@ use rcop_core::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub mod snapshot;
+
 /// Current IPC protocol schema version.
 pub const IPC_SCHEMA_VERSION: u32 = 1;
 
@@ -99,6 +101,7 @@ pub enum RpcMethod {
     Thaw,
     Incidents,
     SetProfile,
+    Snapshot,
 }
 
 /// Versioned JSON-RPC request envelope.
@@ -529,6 +532,7 @@ pub fn decode_and_validate_request(
         Some("thaw") => RpcMethod::Thaw,
         Some("incidents") => RpcMethod::Incidents,
         Some("set_profile") => RpcMethod::SetProfile,
+        Some("snapshot") => RpcMethod::Snapshot,
         Some(other) => {
             return Err(IpcResponse::err(
                 id,

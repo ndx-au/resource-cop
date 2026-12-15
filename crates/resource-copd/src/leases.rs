@@ -63,6 +63,14 @@ impl LeaseManager {
             .collect()
     }
 
+    /// Total bytes reserved across all active leases without reaping.
+    pub fn reserved_bytes(&self) -> u64 {
+        self.leases
+            .iter()
+            .filter_map(|l| l.reservation)
+            .fold(0u64, |acc, (_, bytes)| acc.saturating_add(bytes))
+    }
+
     pub fn preview(&self, request: &StorageRequest) -> StoragePreview {
         let reserved = |fs| {
             self.leases

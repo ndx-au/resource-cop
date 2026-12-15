@@ -109,16 +109,37 @@ pub fn history(dir: &Path) -> io::Result<Vec<Record>> {
     Ok(records)
 }
 
+/// Read-only `(retained, observed)` counts from an existing ring without creating or locking it.
+pub fn coverage(dir: &Path) -> io::Result<(u64, u64)> {
+    let file = match open(dir, false) {
+        Ok(f) => f,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok((0, 0)),
+        Err(err) => return Err(err),
+    };
+    let mut retained = 0u64;
+    let mut observed = 0u64;
+    scan(&file, |r| {
+        retained = retained.saturating_add(1).min(SLOTS as u64);
+        observed = observed.max(r.sequence);
+    })?;
+    Ok((retained, observed))
+}
+
 pub struct Journal {
     file: File,
     last: u64,
+    retained: u64,
 }
 
 impl Journal {
     pub fn start(dir: &Path) -> io::Result<Self> {
         let file = open(dir, true)?;
         let mut last = 0;
-        scan(&file, |r| last = last.max(r.sequence))?;
+        let mut retained = 0u64;
+        scan(&file, |r| {
+            last = last.max(r.sequence);
+            retained = retained.saturating_add(1).min(SLOTS as u64);
+        })?;
         if last == 0 {
             // The very first write may have torn inside the header. Require
             // every byte present to match before reusing this incomplete slot.
@@ -129,7 +150,19 @@ impl Journal {
                 return Err(io::Error::other("unknown history format"));
             }
         }
-        Ok(Self { file, last })
+        Ok(Self {
+            file,
+            last,
+            retained,
+        })
+    }
+
+    pub fn last(&self) -> u64 {
+        self.last
+    }
+
+    pub fn retained(&self) -> u64 {
+        self.retained
     }
 
     pub fn append(&mut self, record: &mut Record) -> io::Result<()> {
@@ -146,6 +179,7 @@ impl Journal {
             .write_all_at(&slot, (self.last % SLOTS as u64) * SLOT as u64)?;
         self.file.sync_data()?;
         self.last = record.sequence;
+        self.retained = self.retained.saturating_add(1).min(SLOTS as u64);
         Ok(())
     }
 }

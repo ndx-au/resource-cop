@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ndx-au/resource-cop/blob/main/docs/contracts/snapshot-v1.json",
+  "title": "resource-cop local snapshot v1",
+  "description": "Read-only document printed by `rcop snapshot --json`. This is not the NDU mesh summary. Missing observations are null. The label normal is not a value. Age <= 30000 is fresh, 30001 through 60000 is stale, and greater than 60000 is expired. A missing sample is unknown with a null age. An unreachable daemon is availability offline with null capabilities, pressure, capacity, admission, and journal. Live journal capacity is 256. retained 1000 is not a live export. rcop snapshot --json exits 0 for every document this schema accepts and does not reuse budget exit codes 2 or 3. Exit 1 only when no document can be produced.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "availability",
+    "freshness",
+    "sample_age_ms",
+    "capabilities",
+    "pressure",
+    "capacity",
+    "admission",
+    "journal"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "availability": {"enum": ["online", "offline"]},
+    "freshness": {"enum": ["fresh", "stale", "expired", "unknown"]},
+    "sample_age_ms": {"type": ["integer", "null"], "minimum": 0},
+    "capabilities": {"anyOf": [{"$ref": "#/$defs/capabilities"}, {"type": "null"}]},
+    "pressure": {"anyOf": [{"$ref": "#/$defs/pressure"}, {"type": "null"}]},
+    "capacity": {"anyOf": [{"$ref": "#/$defs/capacity"}, {"type": "null"}]},
+    "admission": {"anyOf": [{"$ref": "#/$defs/admission"}, {"type": "null"}]},
+    "journal": {"anyOf": [{"$ref": "#/$defs/journal"}, {"type": "null"}]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"freshness": {"const": "unknown"}}, "required": ["freshness"]},
+      "then": {"properties": {"sample_age_ms": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"freshness": {"const": "fresh"}}, "required": ["freshness"]},
+      "then": {"properties": {"sample_age_ms": {"type": "integer", "maximum": 30000}}}
+    },
+    {
+      "if": {"properties": {"freshness": {"const": "stale"}}, "required": ["freshness"]},
+      "then": {"properties": {"sample_age_ms": {"type": "integer", "minimum": 30001, "maximum": 60000}}}
+    },
+    {
+      "if": {"properties": {"freshness": {"const": "expired"}}, "required": ["freshness"]},
+      "then": {"properties": {"sample_age_ms": {"type": "integer", "minimum": 60001}}}
+    },
+    {
+      "if": {"properties": {"availability": {"const": "offline"}}, "required": ["availability"]},
+      "then": {
+        "properties": {
+          "freshness": {"const": "unknown"},
+          "sample_age_ms": {"type": "null"},
+          "capabilities": {"type": "null"},
+          "pressure": {"type": "null"},
+          "capacity": {"type": "null"},
+          "admission": {"type": "null"},
+          "journal": {"type": "null"}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "label": {"type": "string", "pattern": "^[a-z0-9_]{1,64}$", "not": {"const": "normal"}},
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "psi_epoll",
+        "cgroup_memory_pressure",
+        "memory_hard_cap",
+        "memory_soft_throttle",
+        "cpu_quota",
+        "cpu_weight",
+        "io_weight",
+        "nice",
+        "ionice",
+        "cgroup_freeze",
+        "process_group_signal",
+        "dedicated_slice",
+        "vm_config_audit",
+        "statvfs_available",
+        "open_fd_check",
+        "status_notifier_item",
+        "menu_bar",
+        "notification_area"
+      ],
+      "properties": {
+        "platform": {"$ref": "#/$defs/label"},
+        "psi_epoll": {"type": "boolean"},
+        "cgroup_memory_pressure": {"type": "boolean"},
+        "memory_hard_cap": {"type": "boolean"},
+        "memory_soft_throttle": {"type": "boolean"},
+        "cpu_quota": {"type": "boolean"},
+        "cpu_weight": {"type": "boolean"},
+        "io_weight": {"type": "boolean"},
+        "nice": {"type": "boolean"},
+        "ionice": {"type": "boolean"},
+        "cgroup_freeze": {"type": "boolean"},
+        "process_group_signal": {"type": "boolean"},
+        "dedicated_slice": {"type": "boolean"},
+        "vm_config_audit": {"type": "boolean"},
+        "statvfs_available": {"type": "boolean"},
+        "open_fd_check": {"type": "boolean"},
+        "status_notifier_item": {"type": "boolean"},
+        "menu_bar": {"type": "boolean"},
+        "notification_area": {"type": "boolean"}
+      }
+    },
+    "pressure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["governor", "memory", "io"],
+      "properties": {
+        "governor": {"enum": ["l0_healthy", "l1_advisory", "l2_containment", "l3_surgical_emergency"]},
+        "memory": {"anyOf": [{"enum": ["below_advisory", "advisory", "containment", "emergency"]}, {"type": "null"}]},
+        "io": {"anyOf": [{"enum": ["below_advisory", "advisory", "containment", "emergency"]}, {"type": "null"}]}
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "build_slots",
+        "build_slots_used",
+        "startup_slots",
+        "startup_slots_used",
+        "lease_count",
+        "reserved_bytes",
+        "available_ram_bytes",
+        "available_disk_bytes"
+      ],
+      "properties": {
+        "build_slots": {"type": "integer", "minimum": 0},
+        "build_slots_used": {"type": "integer", "minimum": 0},
+        "startup_slots": {"type": "integer", "minimum": 0},
+        "startup_slots_used": {"type": "integer", "minimum": 0},
+        "lease_count": {"type": "integer", "minimum": 0},
+        "reserved_bytes": {"type": "integer", "minimum": 0},
+        "available_ram_bytes": {"type": ["integer", "null"], "minimum": 0},
+        "available_disk_bytes": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "reasons", "retry_ms"],
+      "properties": {
+        "decision": {"enum": ["allow", "allow_constrained", "deny"]},
+        "reasons": {"type": "array", "items": {"$ref": "#/$defs/label"}},
+        "retry_ms": {"type": "integer", "minimum": 0}
+      }
+    },
+    "journal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capacity", "retained", "dropped", "saved", "samples", "truncated", "omitted"],
+      "properties": {
+        "capacity": {"const": 256},
+        "retained": {"type": "integer", "minimum": 0, "maximum": 256},
+        "dropped": {"type": "integer", "minimum": 0},
+        "saved": {"type": "integer", "minimum": 0},
+        "samples": {"type": "integer", "minimum": 0},
+        "truncated": {"type": "boolean"},
+        "omitted": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

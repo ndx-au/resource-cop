@@ -16,6 +16,7 @@ use rcop_core::{
     ProcessCandidate, ProtectedAllowlist, TelemetrySnapshot, TmpfsTelemetry, TopMemoryGroup,
     SYSTEM_POLICY_PATH,
 };
+use rcop_ipc::snapshot::{assemble, SnapshotParts, SnapshotQuery};
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
     BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, FreezeThawRequest,
@@ -151,6 +152,7 @@ struct DaemonState {
     ring: BlackBoxRingBuffer,
     governor: GovernorStateMachine,
     latest_telemetry: Option<TelemetrySnapshot>,
+    latest_sampled_unix_ms: Option<u64>,
     latest_root_fs: Option<TmpfsTelemetry>,
     latest_top_groups: Vec<MemoryGroupSummary>,
     incidents_dir: PathBuf,
@@ -165,6 +167,13 @@ struct DaemonState {
     #[cfg(not(target_os = "linux"))]
     incidents_recorded: u64,
     last_proc_scan: Instant,
+}
+
+fn unix_now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
 }
 
 const IDLE_SAMPLE_INTERVAL: Duration = Duration::from_secs(15);
@@ -263,6 +272,7 @@ impl DaemonState {
             self.history.sample(&snap, name, outcome);
         }
         self.latest_telemetry = Some(snap);
+        self.latest_sampled_unix_ms = Some(unix_now_ms());
         self.latest_root_fs = read_tmpfs_statvfs(Path::new("/")).ok();
         self.latest_top_groups = top_five;
 
@@ -574,6 +584,7 @@ pub fn main() -> ExitCode {
         ring,
         governor: GovernorStateMachine::new(thresholds),
         latest_telemetry: None,
+        latest_sampled_unix_ms: None,
         latest_root_fs: None,
         latest_top_groups: Vec::new(),
         #[cfg(target_os = "linux")]
@@ -950,6 +961,94 @@ fn handle_client(
             result.io = Some(io);
             let resp = IpcResponse::ok(req.id, result);
             let _ = write_frame(&mut writer, &resp);
+        }
+        RpcMethod::Snapshot => {
+            let query: SnapshotQuery = match req.params {
+                Some(val) => match serde_json::from_value(val) {
+                    Ok(parsed) => parsed,
+                    Err(err) => {
+                        let resp: IpcResponse<serde_json::Value> = IpcResponse::err(
+                            req.id,
+                            IpcErrorCode::InvalidRequest,
+                            format!("invalid snapshot params: {err}"),
+                        );
+                        let _ = write_frame(&mut writer, &resp);
+                        return;
+                    }
+                },
+                None => SnapshotQuery::default(),
+            };
+            let now = Instant::now();
+            let active_leases = state.leases.summaries(now);
+            #[cfg(target_os = "linux")]
+            let adjusted = state
+                .startup
+                .available(state.latest_telemetry.as_ref(), &active_leases);
+            #[cfg(not(target_os = "linux"))]
+            let adjusted = state.latest_telemetry.clone();
+            let mut budget = evaluate_budget(
+                &BudgetRequest::default(),
+                config,
+                state.governor.level(),
+                adjusted.as_ref(),
+                state.latest_root_fs.as_ref(),
+                &active_leases,
+            );
+            let io = state.io.preview(now);
+            let retry_ms = if io.deferred {
+                budget.decision = BudgetDecision::Deny;
+                budget.reasons.push(io.reason.clone());
+                io.retry_ms
+            } else {
+                if budget.reasons.is_empty() {
+                    budget.reasons.push(io.reason.clone());
+                }
+                0
+            };
+            #[cfg(target_os = "linux")]
+            let journal = Some(state.history.journal_parts());
+            #[cfg(not(target_os = "linux"))]
+            let journal = None;
+            let parts = SnapshotParts {
+                capabilities: backend.capabilities(),
+                governor: state.governor.level(),
+                sampled_unix_ms: state.latest_sampled_unix_ms,
+                as_of_unix_ms: query.as_of_unix_ms.unwrap_or_else(unix_now_ms),
+                memory_some_avg10: state
+                    .latest_telemetry
+                    .as_ref()
+                    .and_then(|t| t.psi.memory)
+                    .map(|p| p.some.avg10),
+                io_some_avg10: state
+                    .latest_telemetry
+                    .as_ref()
+                    .and_then(|t| t.psi.io)
+                    .map(|p| p.some.avg10),
+                build_slots: config.builds.max_concurrent_builds.max(1) as u64,
+                build_slots_used: active_leases.iter().filter(|l| l.slot == "build").count() as u64,
+                startup_slots: 1,
+                startup_slots_used: active_leases.iter().filter(|l| l.slot == "startup").count()
+                    as u64,
+                lease_count: active_leases.len() as u64,
+                reserved_bytes: state.leases.reserved_bytes(),
+                available_ram_bytes: adjusted.as_ref().map(|t| t.memory.available_bytes),
+                available_disk_bytes: state.latest_root_fs.as_ref().map(|f| f.available_bytes),
+                decision: budget.decision,
+                reasons: budget.reasons,
+                retry_ms,
+                journal,
+            };
+            match assemble(&parts) {
+                Ok(doc) => {
+                    let resp = IpcResponse::ok(req.id, doc);
+                    let _ = write_frame(&mut writer, &resp);
+                }
+                Err(err) => {
+                    let resp: IpcResponse<serde_json::Value> =
+                        IpcResponse::err(req.id, IpcErrorCode::InternalError, err);
+                    let _ = write_frame(&mut writer, &resp);
+                }
+            }
         }
         RpcMethod::LeaseAcquire => {
             let Some(val) = req.params else {

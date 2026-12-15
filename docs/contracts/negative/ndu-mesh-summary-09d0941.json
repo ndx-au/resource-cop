@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "peer": "7c2a9cb6-8b39-4e58-a69e-b2cb3648d799",
+  "session": "e40a491c-ade4-4410-b2c6-244dd561e208",
+  "seq": 42,
+  "providers": {
+    "ops-mon": {"age_ms": 100, "cpu_percent": 18.5, "memory_available_bytes": 4294967296},
+    "resource-cop": {"age_ms": 200, "pressure": "normal"},
+    "sleepi": {"age_ms": 250, "awake": 2, "asleep": 3}
+  }
+}

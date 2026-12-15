@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io::{BufReader, BufWriter};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
 use rcop_core::{
@@ -12,6 +12,7 @@ use rcop_core::{
     HardeningStatus, HostHardware, MlockStatus, OomScoreStatus, PlatformBackend, ProcessGroupBy,
     ProfileName, ProtectedAllowlist, TelemetrySnapshot, DEFAULT_MAX_MCP_DUPES,
 };
+use rcop_ipc::snapshot::{assemble, SnapshotParts, SnapshotQuery};
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, write_frame, BudgetDecision, BudgetResult,
     DaemonMode, FreezeThawRequest, FreezeThawResult, IncidentsResult, IpcErrorCode, IpcResponse,
@@ -63,6 +64,7 @@ struct WindowsDaemonState {
     governor: GovernorStateMachine,
     pressure_monitor: WindowsPressureMonitor,
     latest_telemetry: TelemetrySnapshot,
+    latest_sampled_unix_ms: Option<u64>,
     top_groups: Vec<MemoryGroupSummary>,
     allowlist: WindowsProtectedAllowlist,
     frozen_pids: HashMap<u32, String>,
@@ -79,8 +81,11 @@ impl WindowsDaemonState {
         pipe_name: String,
     ) -> Self {
         let mut pressure_monitor = WindowsPressureMonitor::new();
-        let latest_telemetry = win_telemetry::collect_windows_telemetry(&mut pressure_monitor, 5.0)
-            .unwrap_or_default();
+        let (latest_telemetry, latest_sampled_unix_ms) =
+            match win_telemetry::collect_windows_telemetry(&mut pressure_monitor, 5.0) {
+                Ok(snap) => (snap, Some(windows_unix_now_ms())),
+                Err(_) => (TelemetrySnapshot::default(), None),
+            };
         let mut service_sm = WindowsServiceStateMachine::default();
         service_sm.mark_running();
         Self {
@@ -91,6 +96,7 @@ impl WindowsDaemonState {
             governor: GovernorStateMachine::new(GovernorThresholds::default()),
             pressure_monitor,
             latest_telemetry,
+            latest_sampled_unix_ms,
             top_groups: Vec::new(),
             allowlist: WindowsProtectedAllowlist::default(),
             frozen_pids: HashMap::new(),
@@ -105,6 +111,7 @@ impl WindowsDaemonState {
         {
             let _ = self.governor.evaluate(&snap, Instant::now());
             self.latest_telemetry = snap;
+            self.latest_sampled_unix_ms = Some(windows_unix_now_ms());
         }
         let samples = win_telemetry::sample_windows_processes();
         let deltas = HashMap::new();
@@ -469,8 +476,78 @@ impl WindowsDaemonState {
                 };
                 serde_json::to_string(&IpcResponse::ok(id, res)).unwrap_or_default()
             }
+            RpcMethod::Snapshot => {
+                let query: SnapshotQuery = match req.params {
+                    Some(val) => match serde_json::from_value(val) {
+                        Ok(parsed) => parsed,
+                        Err(err) => {
+                            return serde_json::to_string(&IpcResponse::<serde_json::Value>::err(
+                                id,
+                                IpcErrorCode::InvalidRequest,
+                                format!("invalid snapshot params: {err}"),
+                            ))
+                            .unwrap_or_default();
+                        }
+                    },
+                    None => SnapshotQuery::default(),
+                };
+                let level = self.governor.level();
+                let decision = match level {
+                    GovernorLevel::L0Healthy => BudgetDecision::Allow,
+                    GovernorLevel::L1Advisory => BudgetDecision::AllowConstrained,
+                    GovernorLevel::L2Containment | GovernorLevel::L3SurgicalEmergency => {
+                        BudgetDecision::Deny
+                    }
+                };
+                let parts = SnapshotParts {
+                    capabilities: self.backend.capabilities(),
+                    governor: level,
+                    sampled_unix_ms: self.latest_sampled_unix_ms,
+                    as_of_unix_ms: query.as_of_unix_ms.unwrap_or_else(windows_unix_now_ms),
+                    memory_some_avg10: None,
+                    io_some_avg10: None,
+                    build_slots: self.config.builds.max_concurrent_builds.max(1) as u64,
+                    build_slots_used: self.leases.iter().filter(|l| l.slot == "build").count()
+                        as u64,
+                    startup_slots: 1,
+                    startup_slots_used: self.leases.iter().filter(|l| l.slot == "startup").count()
+                        as u64,
+                    lease_count: self.leases.len() as u64,
+                    reserved_bytes: 0,
+                    available_ram_bytes: self
+                        .latest_sampled_unix_ms
+                        .map(|_| self.latest_telemetry.memory.available_bytes),
+                    available_disk_bytes: None,
+                    decision,
+                    reasons: vec![match level {
+                        GovernorLevel::L0Healthy => "io_clear",
+                        GovernorLevel::L1Advisory => "governor_l1_advisory",
+                        GovernorLevel::L2Containment => "governor_l2_containment",
+                        GovernorLevel::L3SurgicalEmergency => "governor_l3_surgical_emergency",
+                    }
+                    .to_string()],
+                    retry_ms: 0,
+                    journal: None,
+                };
+                match assemble(&parts) {
+                    Ok(doc) => serde_json::to_string(&IpcResponse::ok(id, doc)).unwrap_or_default(),
+                    Err(err) => serde_json::to_string(&IpcResponse::<serde_json::Value>::err(
+                        id,
+                        IpcErrorCode::InternalError,
+                        err,
+                    ))
+                    .unwrap_or_default(),
+                }
+            }
         }
     }
+}
+
+fn windows_unix_now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
 }
 
 pub fn main() -> ExitCode {

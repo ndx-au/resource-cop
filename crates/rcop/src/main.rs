@@ -19,6 +19,9 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
+use rcop_ipc::snapshot::{
+    offline_snapshot, snapshot_exit_code, validate_snapshot, SnapshotDocument, SnapshotQuery,
+};
 use rcop_ipc::{
     read_frame_line, resolve_client_socket_path, write_frame, BudgetKind, BudgetRequest,
     BudgetResult, FreezeThawRequest, FreezeThawResult, IncidentsRequest, IncidentsResult,
@@ -53,6 +56,15 @@ enum Commands {
         /// Output schema v1 JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// Print the versioned read-only observation snapshot.
+    Snapshot {
+        /// Print the schema v1 snapshot document. Required.
+        #[arg(long, required = true)]
+        json: bool,
+        /// Fixture clock in Unix milliseconds. Hidden from operator help.
+        #[arg(long, hide = true)]
+        as_of_unix_ms: Option<u64>,
     },
     /// Admission-control pre-flight check for RAM, disk, and build concurrency.
     Budget {
@@ -378,7 +390,18 @@ impl From<CliBudgetKind> for BudgetKind {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(err) => {
+            let code = err.exit_code();
+            let _ = err.print();
+            if code != 0 && std::env::args().any(|arg| arg == "snapshot") {
+                print_snapshot_usage();
+                return ExitCode::FAILURE;
+            }
+            return ExitCode::from(u8::try_from(code).unwrap_or(1));
+        }
+    };
 
     #[cfg(unix)]
     if let Some(json) = match &cli.command {
@@ -505,6 +528,16 @@ fn main() -> ExitCode {
                 }
                 Err(msg) => print_offline_error(&msg, json),
             }
+        }
+        Commands::Snapshot {
+            json,
+            as_of_unix_ms,
+        } => {
+            if !json {
+                print_snapshot_usage();
+                return ExitCode::FAILURE;
+            }
+            handle_snapshot(cli.socket, as_of_unix_ms)
         }
         Commands::Budget {
             storage,
@@ -1136,6 +1169,88 @@ fn print_cli_error(message: &str, json: bool) -> ExitCode {
         eprintln!("error: {message}");
     }
     ExitCode::FAILURE
+}
+
+fn print_snapshot_usage() {
+    eprintln!("usage: rcop snapshot --json");
+    eprintln!("example: rcop snapshot --json");
+    eprintln!("https://github.com/ndx-au/resource-cop/wiki");
+}
+
+enum SnapshotFetchError {
+    Offline,
+    Protocol(String),
+}
+
+fn fetch_snapshot(
+    socket_path: &std::path::Path,
+    query: &SnapshotQuery,
+) -> Result<SnapshotDocument, SnapshotFetchError> {
+    let req = IpcRequest::with_params(1, RpcMethod::Snapshot, query)
+        .map_err(|e| SnapshotFetchError::Protocol(format!("failed to encode IPC params: {e}")))?;
+
+    #[cfg(unix)]
+    let (mut writer, mut reader) = {
+        let stream = UnixStream::connect(socket_path).map_err(|_| SnapshotFetchError::Offline)?;
+        let writer_stream = stream.try_clone().map_err(|e| {
+            SnapshotFetchError::Protocol(format!("failed to clone IPC stream: {e}"))
+        })?;
+        (BufWriter::new(writer_stream), BufReader::new(stream))
+    };
+
+    #[cfg(target_os = "windows")]
+    let (mut writer, mut reader) = {
+        let pipe_str = socket_path.to_string_lossy();
+        let pipe_name = if pipe_str.starts_with(r"\\.\pipe\") {
+            pipe_str.to_string()
+        } else {
+            rcop_windows::service::live::current_user_sid_string()
+                .map(|sid| rcop_windows::service::resolve_windows_pipe_name(Some(&sid)))
+                .unwrap_or_else(|_| rcop_windows::service::WINDOWS_NAMED_PIPE_PATH.to_string())
+        };
+        let pipe_file = rcop_windows::service::live::connect_named_pipe_client(&pipe_name)
+            .map_err(|_| SnapshotFetchError::Offline)?;
+        let writer_file = pipe_file.try_clone().map_err(|e| {
+            SnapshotFetchError::Protocol(format!("failed to clone Named Pipe handle: {e}"))
+        })?;
+        (BufWriter::new(writer_file), BufReader::new(pipe_file))
+    };
+
+    write_frame(&mut writer, &req)
+        .map_err(|e| SnapshotFetchError::Protocol(format!("failed to send IPC request: {e}")))?;
+    let line = read_frame_line(&mut reader)
+        .map_err(|e| SnapshotFetchError::Protocol(format!("failed to read IPC response: {e}")))?;
+    let resp: IpcResponse<SnapshotDocument> = serde_json::from_str(&line)
+        .map_err(|e| SnapshotFetchError::Protocol(format!("invalid IPC JSON response: {e}")))?;
+    if let Some(err) = resp.error {
+        return Err(SnapshotFetchError::Protocol(format!(
+            "daemon returned RPC error ({}): {}",
+            err.code, err.message
+        )));
+    }
+    resp.result
+        .ok_or_else(|| SnapshotFetchError::Protocol("daemon returned empty RPC result".to_string()))
+}
+
+fn handle_snapshot(socket_override: Option<PathBuf>, as_of_unix_ms: Option<u64>) -> ExitCode {
+    let query = SnapshotQuery { as_of_unix_ms };
+    let doc = match resolve_socket(socket_override) {
+        Ok(sock) => match fetch_snapshot(&sock, &query) {
+            Ok(doc) => doc,
+            Err(SnapshotFetchError::Offline) => offline_snapshot(),
+            Err(SnapshotFetchError::Protocol(msg)) => {
+                eprintln!("error: {msg}");
+                return ExitCode::FAILURE;
+            }
+        },
+        Err(_) => offline_snapshot(),
+    };
+    if let Err(err) = validate_snapshot(&doc) {
+        eprintln!("error: invalid snapshot: {err}");
+        return ExitCode::FAILURE;
+    }
+    println!("{}", serde_json::to_string(&doc).unwrap());
+    ExitCode::from(snapshot_exit_code(&doc))
 }
 
 fn print_offline_error(message: &str, json: bool) -> ExitCode {

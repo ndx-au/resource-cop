@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "availability": "online",
+  "freshness": "fresh",
+  "sample_age_ms": 1000,
+  "capabilities": {
+    "platform": "linux",
+    "psi_epoll": true,
+    "cgroup_memory_pressure": true,
+    "memory_hard_cap": true,
+    "memory_soft_throttle": true,
+    "cpu_quota": true,
+    "cpu_weight": true,
+    "io_weight": true,
+    "nice": true,
+    "ionice": true,
+    "cgroup_freeze": true,
+    "process_group_signal": true,
+    "dedicated_slice": true,
+    "vm_config_audit": false,
+    "statvfs_available": true,
+    "open_fd_check": true,
+    "status_notifier_item": true,
+    "menu_bar": false,
+    "notification_area": false
+  },
+  "pressure": {
+    "governor": "l0_healthy",
+    "memory": "below_advisory",
+    "io": "below_advisory"
+  },
+  "capacity": {
+    "build_slots": 2,
+    "build_slots_used": 0,
+    "startup_slots": 1,
+    "startup_slots_used": 0,
+    "lease_count": 0,
+    "reserved_bytes": 0,
+    "available_ram_bytes": 8589934592,
+    "available_disk_bytes": 107374182400
+  },
+  "admission": {
+    "decision": "allow",
+    "reasons": ["io_clear"],
+    "retry_ms": 0
+  },
+  "journal": {
+    "capacity": 256,
+    "retained": 4,
+    "dropped": 0,
+    "saved": 4,
+    "samples": 4,
+    "truncated": false,
+    "omitted": 0
+  }
+}

@@ -106,6 +106,11 @@ impl IoPressure {
 
     pub fn admission(&mut self, now: Instant) -> IoAdmission {
         self.expire(now);
+        self.preview(now)
+    }
+
+    /// Read-only admission view. Does not expire waiters or mutate recovery state.
+    pub fn preview(&self, now: Instant) -> IoAdmission {
         let missing = self.psi.is_none() || self.depth.is_none();
         let deferred =
             self.stalled || !self.waiters.is_empty() || self.next_grant.is_some_and(|at| now < at);

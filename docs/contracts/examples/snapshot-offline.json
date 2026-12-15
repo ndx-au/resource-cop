@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "availability": "offline",
+  "freshness": "unknown",
+  "sample_age_ms": null,
+  "capabilities": null,
+  "pressure": null,
+  "capacity": null,
+  "admission": null,
+  "journal": null
+}

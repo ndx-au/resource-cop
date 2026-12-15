@@ -24,6 +24,8 @@ enum Event {
 struct Stats {
     dropped: AtomicU64,
     saved: AtomicU64,
+    retained: AtomicU64,
+    observed: AtomicU64,
     reports: AtomicU64,
     latest: Mutex<Option<(u64, Vec<Workload>)>>,
 }
@@ -39,16 +41,21 @@ impl Recorder {
     pub fn start(proc_root: PathBuf, dir: PathBuf) -> Self {
         let mut journal = None;
         let base = dir.clone();
-        Self::worker(proc_root, dir, move |record| {
+        let initial = rcop_linux::history::coverage(&base).unwrap_or((0, 0));
+        let recorder = Self::worker(proc_root, dir, move |record| {
             if journal.is_none() {
                 journal = Some(Journal::start(&base)?);
             }
-            let result = journal.as_mut().unwrap().append(record);
+            let active = journal.as_mut().unwrap();
+            let result = active.append(record);
             if result.is_err() {
                 journal = None;
             }
             result
-        })
+        });
+        recorder.stats.retained.store(initial.0, Relaxed);
+        recorder.stats.observed.store(initial.1, Relaxed);
+        recorder
     }
 
     fn worker(
@@ -92,9 +99,31 @@ impl Recorder {
                                 dropped: shared.dropped.load(Relaxed),
                                 frame,
                             };
-                            persist(&mut record)
-                                .map(|_| shared.saved.fetch_add(1, Relaxed))
-                                .is_ok()
+                            let ok = persist(&mut record).is_ok();
+                            if ok {
+                                shared.saved.fetch_add(1, Relaxed);
+                                let observed = shared
+                                    .observed
+                                    .fetch_max(record.sequence, Relaxed)
+                                    .max(record.sequence);
+                                if observed == 0 {
+                                    // Test workers that don't set record.sequence still count saved records.
+                                    let next = shared
+                                        .retained
+                                        .load(Relaxed)
+                                        .saturating_add(1)
+                                        .min(rcop_ipc::snapshot::LIVE_JOURNAL_CAPACITY);
+                                    shared.retained.store(next, Relaxed);
+                                } else {
+                                    let _ = shared.retained.fetch_update(Relaxed, Relaxed, |cur| {
+                                        Some(
+                                            cur.saturating_add(1)
+                                                .min(rcop_ipc::snapshot::LIVE_JOURNAL_CAPACITY),
+                                        )
+                                    });
+                                }
+                            }
+                            ok
                         }
                     };
                     if !success {
@@ -152,6 +181,22 @@ impl Recorder {
             saved: self.stats.saved.load(Relaxed),
             queue_capacity: QUEUE,
             workloads: self.workloads().and_then(|v| serde_json::to_value(v).ok()),
+        }
+    }
+
+    pub fn journal_parts(&self) -> rcop_ipc::snapshot::JournalParts {
+        let retained = self
+            .stats
+            .retained
+            .load(Relaxed)
+            .min(rcop_ipc::snapshot::LIVE_JOURNAL_CAPACITY);
+        let observed = self.stats.observed.load(Relaxed).max(retained);
+        rcop_ipc::snapshot::JournalParts {
+            retained,
+            observed,
+            dropped: self.stats.dropped.load(Relaxed),
+            saved: self.stats.saved.load(Relaxed),
+            samples: self.samples,
         }
     }
 
