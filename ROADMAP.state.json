@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T04:59:18Z",
+  "reconciled_at_utc": "2026-12-15T05:07:12Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "6a14c228d5244285b1d681293aaf0c4ed92d749ad86338b54a06b219008d2468",
   "phases": [
@@ -1434,8 +1434,8 @@
       "id": "P13",
       "milestone": "M6",
       "title": "Passive snapshot for local consumers",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P13-S05",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P13-S01",
@@ -1521,13 +1521,16 @@
             "P13-S03",
             "P13-S04"
           ],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/01cb829adcd493da90fa8993ef8e9086a05504a3",
+            "https://github.com/ndx-au/resource-cop/issues/75#issuecomment-7724233265"
+          ],
           "blocking_links": [],
           "flags": [],
           "title": "[P13-S05] Independently verify passive snapshots and Ops Man examples",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T04:59:05Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:07:01Z"
         }
       ],
       "flags": []
