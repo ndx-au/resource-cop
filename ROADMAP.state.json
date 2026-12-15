@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T05:33:58Z",
+  "reconciled_at_utc": "2026-12-15T05:36:58Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "ab45a601f9b3d5b1150bd77598c4d343cb7d0dd9a997b6cffdf5e851fc2321d4",
+  "roadmap_sha256": "5bf68f0ed0e1c9021f387735d7ca1209f21e65a1541c18151c4699a15ebec343",
   "phases": [
     {
       "id": "P00",
@@ -1643,12 +1643,90 @@
       "id": "P15",
       "milestone": "M6",
       "title": "Operator guidance and public beta",
-      "status": "unplanned",
-      "earliest_eligible_slice": null,
-      "slices": [],
-      "flags": [
-        "Missing mappings"
-      ]
+      "status": "composed",
+      "earliest_eligible_slice": "P15-S01",
+      "slices": [
+        {
+          "id": "P15-S01",
+          "issue_number": 81,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/81",
+          "title": "[P15-S01] Standardize rcop and resource-copd usage diagnostics, CLI help parity, and bare defaults",
+          "dependencies": [
+            "P14-S05"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T05:35:52Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P15-S02",
+          "issue_number": 82,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/82",
+          "title": "[P15-S02] Document observation mode, platform boundaries, storage, and incident retention against compiled binaries",
+          "dependencies": [
+            "P15-S01"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T05:36:00Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P15-S03",
+          "issue_number": 83,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/83",
+          "title": "[P15-S03] Verify standalone .deb, tarball, and systemd packaging against compiled binaries",
+          "dependencies": [
+            "P15-S01"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T05:36:10Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P15-S04",
+          "issue_number": 84,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/84",
+          "title": "[P15-S04] Independently verify P15 CLI help, JSON stability, docs parity, and standalone packages",
+          "dependencies": [
+            "P15-S01",
+            "P15-S02",
+            "P15-S03"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T05:36:19Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        },
+        {
+          "id": "P15-S05",
+          "issue_number": 85,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/85",
+          "title": "[P15-S05] Public-beta readiness audit and external-qualification sign-off",
+          "dependencies": [
+            "P15-S04",
+            "P11-S03",
+            "P11-S04"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T05:36:28Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": []
+        }
+      ],
+      "flags": []
     }
   ]
 }

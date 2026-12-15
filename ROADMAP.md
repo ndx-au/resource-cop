@@ -3,7 +3,7 @@
 **Suite extension.** Enter P13 for new NDU work. Reconcile earlier gates independently. See the final milestone below.
 
 - **Authoritative PRD:** [PRD.md](PRD.md) (Finalized v1.0, grounded in [insight.md](insight.md))
-- **Plan Revision:** `1.4` (2026-12-15)
+- **Plan Revision:** `1.5` (2026-12-15)
 - **Execution Workflow:** [AGENTS.md](AGENTS.md) — Compose phase slices at phase entry via `$ndx-compose-workslices Pnn`, track live execution on GitHub issues, and record derived state in `ROADMAP.state.json` once the first real issue mappings exist.
 
 ---
@@ -362,8 +362,18 @@ NDU owns release assembly, shared assets and meshd. Start with ndx-au/ndu revisi
 
 ### P15 — Operator guidance and public beta
 
-**M6 entry.** Help work can start now. Final acceptance requires P13–P14 and outstanding P11 evidence.
+**M6 entry.** Help work can start now. Final acceptance requires P13–P14 and outstanding P11 evidence. Keep [#64](https://github.com/ndx-au/resource-cop/issues/64), [#65](https://github.com/ndx-au/resource-cop/issues/65), [#69](https://github.com/ndx-au/resource-cop/issues/69), and [#70](https://github.com/ndx-au/resource-cop/issues/70) open under their existing IDs.
 
 **Outcome.** Update rcop and its alias, daemon usage diagnostics, CLI help and wiki references. Document observation mode, platform boundaries, storage and incident retention.
 
 **Exit gates.** Test help parity, malformed arguments, stable JSON and standalone packages. Retain the external CPU, memory and seven-day trials and optional paired qualification under their existing IDs. Record public-beta readiness separately.
+
+**Workslice mappings** — Composed at P15 entry (`P15-S01` through `P15-S05`). Earliest eligible slice: `P15-S01` ([#81](https://github.com/ndx-au/resource-cop/issues/81)). Technical deliverables (`P15-S01`–`P15-S04`) are separated from the final public-beta promotion and external-qualification sign-off (`P15-S05`, [#85](https://github.com/ndx-au/resource-cop/issues/85)).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P15-S01` | [#81](https://github.com/ndx-au/resource-cop/issues/81) | Standardize `rcop` and `resource-copd` usage diagnostics, CLI help parity, and bare defaults | `P14-S05` |
+| `P15-S02` | [#82](https://github.com/ndx-au/resource-cop/issues/82) | Document observation mode, platform boundaries, storage, and incident retention against compiled binaries | `P15-S01` |
+| `P15-S03` | [#83](https://github.com/ndx-au/resource-cop/issues/83) | Verify standalone `.deb`, tarball, and systemd packaging against compiled binaries | `P15-S01` |
+| `P15-S04` | [#84](https://github.com/ndx-au/resource-cop/issues/84) | Independently verify P15 CLI help, JSON stability, docs parity, and standalone packages | `P15-S01`, `P15-S02`, `P15-S03` |
+| `P15-S05` | [#85](https://github.com/ndx-au/resource-cop/issues/85) | Public-beta readiness audit and external-qualification sign-off | `P15-S04`, `P11-S03`, `P11-S04` |
