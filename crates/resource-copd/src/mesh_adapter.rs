@@ -20,6 +20,7 @@ use rcop_ipc::mesh::{
     SystemClock,
 };
 use rcop_ipc::snapshot::SnapshotDocument;
+use rcop_ipc::ExporterCostTelemetry;
 
 const WRITE_TIMEOUT: Duration = Duration::from_millis(200);
 const READ_DRAIN_TIMEOUT: Duration = Duration::from_millis(10);
@@ -35,6 +36,13 @@ pub struct MeshAdapterMetrics {
     pub connect_failures: AtomicU64,
     pub write_failures: AtomicU64,
     pub malformed_responses_ignored: AtomicU64,
+    pub queue_depth: AtomicU64,
+    pub active_workers: AtomicU64,
+    pub open_handles: AtomicU64,
+    pub cpu_time_us: AtomicU64,
+    pub rss_bytes: AtomicU64,
+    pub last_export_latency_us: AtomicU64,
+    pub max_export_latency_us: AtomicU64,
 }
 
 struct MeshSlot {
@@ -125,6 +133,30 @@ impl MeshAdapter {
         &self.metrics
     }
 
+    /// Returns a snapshot of exporter-only resource cost telemetry.
+    pub fn cost_telemetry(&self) -> ExporterCostTelemetry {
+        let enabled = self.enabled.load(Ordering::Relaxed);
+        ExporterCostTelemetry {
+            enabled,
+            cpu_time_us: self.metrics.cpu_time_us.load(Ordering::Relaxed),
+            rss_bytes: if enabled {
+                self.metrics.rss_bytes.load(Ordering::Relaxed)
+            } else {
+                0
+            },
+            open_handles: self.metrics.open_handles.load(Ordering::Relaxed),
+            queue_depth: self.metrics.queue_depth.load(Ordering::Relaxed),
+            export_latency_us: self.metrics.last_export_latency_us.load(Ordering::Relaxed),
+            max_export_latency_us: self.metrics.max_export_latency_us.load(Ordering::Relaxed),
+            worker_count: self.metrics.active_workers.load(Ordering::Relaxed),
+            sampler_count: 0,
+            exported_frames: self.metrics.exported_frames.load(Ordering::Relaxed),
+            dropped_coalesced: self.metrics.dropped_coalesced.load(Ordering::Relaxed),
+            connect_failures: self.metrics.connect_failures.load(Ordering::Relaxed),
+            write_failures: self.metrics.write_failures.load(Ordering::Relaxed),
+        }
+    }
+
     /// Non-blocking publish from a passive `SnapshotDocument`.
     ///
     /// Coalesces into a single-slot buffer so governor ticks never block and
@@ -157,6 +189,12 @@ impl MeshAdapter {
             }
             guard.cached_sample = Some(cached);
             guard.latest = Some(envelope);
+            self.metrics.queue_depth.store(1, Ordering::Relaxed);
+            self.metrics.rss_bytes.store(
+                std::mem::size_of::<MeshSummaryEnvelope>() as u64
+                    + std::mem::size_of::<CachedMeshSample>() as u64,
+                Ordering::Relaxed,
+            );
             self.slot.1.notify_one();
         } else {
             self.metrics
@@ -188,6 +226,7 @@ impl MeshAdapter {
                     .fetch_add(1, Ordering::Relaxed);
             }
             guard.latest = Some(envelope);
+            self.metrics.queue_depth.store(1, Ordering::Relaxed);
             self.slot.1.notify_one();
             true
         } else {
@@ -207,6 +246,8 @@ impl MeshAdapter {
                 guard.enabled = false;
                 guard.shutdown = true;
                 guard.latest = None;
+                self.metrics.queue_depth.store(0, Ordering::Relaxed);
+                self.metrics.rss_bytes.store(0, Ordering::Relaxed);
                 cvar.notify_all();
             }
         }
@@ -235,17 +276,61 @@ pub fn resolve_meshd_socket_path(override_path: Option<PathBuf>) -> PathBuf {
     PathBuf::from("/run/ndu/meshd.sock")
 }
 
+/// Returns the calling thread's CPU time in microseconds (Linux `CLOCK_THREAD_CPUTIME_ID`).
+pub fn thread_cpu_time_us() -> u64 {
+    #[cfg(target_os = "linux")]
+    {
+        let mut ts = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: `CLOCK_THREAD_CPUTIME_ID` is a valid POSIX/Linux clock and `ts` is initialized.
+        let rc = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut ts) };
+        if rc == 0 {
+            return (ts.tv_sec as u64)
+                .saturating_mul(1_000_000)
+                .saturating_add((ts.tv_nsec as u64) / 1_000);
+        }
+    }
+    0
+}
+
+struct WorkerActiveGuard(Arc<MeshAdapterMetrics>);
+
+impl WorkerActiveGuard {
+    fn enter(metrics: Arc<MeshAdapterMetrics>) -> Self {
+        metrics.active_workers.fetch_add(1, Ordering::Relaxed);
+        Self(metrics)
+    }
+}
+
+impl Drop for WorkerActiveGuard {
+    fn drop(&mut self) {
+        self.0
+            .cpu_time_us
+            .store(thread_cpu_time_us(), Ordering::Relaxed);
+        self.0.open_handles.store(0, Ordering::Relaxed);
+        self.0.queue_depth.store(0, Ordering::Relaxed);
+        self.0.rss_bytes.store(0, Ordering::Relaxed);
+        self.0.active_workers.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 fn worker_loop(
     socket_path: PathBuf,
     interval: Duration,
     slot: Arc<(Mutex<MeshSlot>, Condvar)>,
     metrics: Arc<MeshAdapterMetrics>,
 ) {
+    let _worker_guard = WorkerActiveGuard::enter(Arc::clone(&metrics));
     let mut stream: Option<UnixStream> = None;
     let mut backoff_ms: u64 = INITIAL_BACKOFF_MS;
     let mut next_connect_at = Instant::now();
 
     loop {
+        metrics
+            .cpu_time_us
+            .store(thread_cpu_time_us(), Ordering::Relaxed);
         let maybe_doc = {
             let (lock, cvar) = &*slot;
             let mut guard = match lock.lock() {
@@ -262,7 +347,9 @@ fn worker_loop(
             if guard.shutdown || !guard.enabled {
                 break;
             }
-            guard.latest.take()
+            let taken = guard.latest.take();
+            metrics.queue_depth.store(0, Ordering::Relaxed);
+            taken
         };
 
         let Some(doc) = maybe_doc else {
@@ -272,6 +359,12 @@ fn worker_loop(
         let frame = match encode_mesh_summary(&doc) {
             Ok(mut bytes) => {
                 bytes.push(b'\n');
+                metrics.rss_bytes.store(
+                    (std::mem::size_of::<MeshSummaryEnvelope>()
+                        + std::mem::size_of::<CachedMeshSample>()
+                        + bytes.len()) as u64,
+                    Ordering::Relaxed,
+                );
                 bytes
             }
             Err(_) => continue,
@@ -293,10 +386,12 @@ fn worker_loop(
             match connect_local_meshd(&socket_path) {
                 Ok(s) => {
                     stream = Some(s);
+                    metrics.open_handles.store(1, Ordering::Relaxed);
                     backoff_ms = INITIAL_BACKOFF_MS;
                 }
                 Err(_) => {
                     metrics.connect_failures.fetch_add(1, Ordering::Relaxed);
+                    metrics.open_handles.store(0, Ordering::Relaxed);
                     next_connect_at = Instant::now() + jittered_backoff(backoff_ms);
                     backoff_ms = (backoff_ms * 2).min(MAX_BACKOFF_MS);
                     continue;
@@ -305,14 +400,23 @@ fn worker_loop(
         }
 
         if let Some(ref mut s) = stream {
+            let export_t0 = Instant::now();
             match s.write_all(&frame) {
                 Ok(()) => {
                     metrics.exported_frames.fetch_add(1, Ordering::Relaxed);
                     drain_unexpected_response(s, &metrics);
+                    let latency_us = export_t0.elapsed().as_micros() as u64;
+                    metrics
+                        .last_export_latency_us
+                        .store(latency_us, Ordering::Relaxed);
+                    metrics
+                        .max_export_latency_us
+                        .fetch_max(latency_us, Ordering::Relaxed);
                 }
                 Err(_) => {
                     metrics.write_failures.fetch_add(1, Ordering::Relaxed);
                     stream = None;
+                    metrics.open_handles.store(0, Ordering::Relaxed);
                     next_connect_at = Instant::now() + jittered_backoff(backoff_ms);
                     backoff_ms = (backoff_ms * 2).min(MAX_BACKOFF_MS);
                 }
@@ -588,5 +692,116 @@ mod tests {
 
         adapter.withdraw();
         drop(server);
+    }
+
+    #[test]
+    fn p17_s01_burst_coalescing_keeps_queue_depth_bounded_and_single_sampler() {
+        let dir = tempdir().unwrap();
+        let sock = dir.path().join("stalled-meshd.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+
+        let _server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            // Hold connection open without reading so writes stall or wait briefly
+            thread::sleep(Duration::from_millis(250));
+            drop(stream);
+        });
+
+        let mut adapter = MeshAdapter::new(true, Some(sock), 100);
+        let snap = sample_online_snapshot();
+        let mut max_queue_depth = 0u64;
+        for _ in 0..150 {
+            adapter.publish_snapshot(&snap);
+            let q = adapter.cost_telemetry().queue_depth;
+            max_queue_depth = max_queue_depth.max(q);
+            assert!(q <= 1, "queue_depth exceeded 1: {q}");
+        }
+
+        let cost = adapter.cost_telemetry();
+        assert!(cost.enabled);
+        assert!(max_queue_depth <= 1);
+        assert!(cost.queue_depth <= 1);
+        assert_eq!(cost.sampler_count, 0);
+        assert!(
+            cost.dropped_coalesced >= 100,
+            "expected >= 100 coalesced drops under 150-frame burst, got {}",
+            cost.dropped_coalesced
+        );
+        assert!(cost.worker_count <= 1);
+
+        adapter.withdraw();
+        assert_eq!(adapter.cost_telemetry().worker_count, 0);
+        assert_eq!(adapter.cost_telemetry().queue_depth, 0);
+        assert_eq!(adapter.cost_telemetry().open_handles, 0);
+    }
+
+    #[test]
+    fn p17_s01_repeated_lifecycle_cycles_leak_zero_workers_or_fds() {
+        #[cfg(target_os = "linux")]
+        let baseline_fds = std::fs::read_dir("/proc/self/fd")
+            .map(|d| d.count())
+            .unwrap_or(0);
+
+        let dir = tempdir().unwrap();
+        let sock = dir.path().join("cycle-meshd.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+        listener.set_nonblocking(true).unwrap();
+
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_clone = Arc::clone(&stop);
+        let server = thread::spawn(move || {
+            while !stop_clone.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        let mut reader = BufReader::new(stream);
+                        let mut line = String::new();
+                        let _ = reader.read_line(&mut line);
+                    }
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        let snap = sample_online_snapshot();
+        for cycle in 0..25 {
+            let mut adapter = MeshAdapter::new(true, Some(sock.clone()), 100);
+            adapter.publish_snapshot(&snap);
+            thread::sleep(Duration::from_millis(5));
+            let cost = adapter.cost_telemetry();
+            assert!(
+                cost.worker_count <= 1,
+                "cycle {cycle}: expected <= 1 worker, got {}",
+                cost.worker_count
+            );
+            adapter.withdraw();
+            assert_eq!(
+                adapter.cost_telemetry().worker_count,
+                0,
+                "cycle {cycle}: worker leaked after withdraw"
+            );
+            assert_eq!(
+                adapter.cost_telemetry().open_handles,
+                0,
+                "cycle {cycle}: handle leaked after withdraw"
+            );
+        }
+
+        stop.store(true, Ordering::Relaxed);
+        server.join().unwrap();
+        drop(dir);
+
+        #[cfg(target_os = "linux")]
+        {
+            let final_fds = std::fs::read_dir("/proc/self/fd")
+                .map(|d| d.count())
+                .unwrap_or(0);
+            assert!(
+                final_fds <= baseline_fds + 1,
+                "open FD count grew after 25 cycles: baseline={baseline_fds}, final={final_fds}"
+            );
+        }
     }
 }

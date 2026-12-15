@@ -750,6 +750,7 @@ mod tests {
             }],
             incidents_recorded: 1,
             evidence: None,
+            cost_telemetry: None,
         }
     }
 

@@ -212,6 +212,7 @@ impl WindowsDaemonState {
                     top_memory_groups: self.top_groups.clone(),
                     incidents_recorded: 0,
                     evidence: None,
+                    cost_telemetry: None,
                 };
                 serde_json::to_string(&IpcResponse::ok(id, res)).unwrap_or_default()
             }

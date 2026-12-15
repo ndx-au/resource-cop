@@ -443,6 +443,42 @@ pub struct EvidenceStatus {
     pub workloads: Option<serde_json::Value>,
 }
 
+/// Separate daemon resource cost telemetry (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DaemonCostTelemetry {
+    pub cpu_time_us: u64,
+    pub rss_bytes: u64,
+    pub open_handles: u64,
+    pub sample_latency_us: u64,
+    pub max_sample_latency_us: u64,
+    pub upstream_sampler_count: u64,
+}
+
+/// Separate mesh exporter resource cost telemetry (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ExporterCostTelemetry {
+    pub enabled: bool,
+    pub cpu_time_us: u64,
+    pub rss_bytes: u64,
+    pub open_handles: u64,
+    pub queue_depth: u64,
+    pub export_latency_us: u64,
+    pub max_export_latency_us: u64,
+    pub worker_count: u64,
+    pub sampler_count: u64,
+    pub exported_frames: u64,
+    pub dropped_coalesced: u64,
+    pub connect_failures: u64,
+    pub write_failures: u64,
+}
+
+/// Separate daemon and exporter cost telemetry returned in `status` (schema v1).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CostTelemetry {
+    pub daemon: DaemonCostTelemetry,
+    pub exporter: ExporterCostTelemetry,
+}
+
 /// Payload returned by `status` (schema v1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusResult {
@@ -475,6 +511,8 @@ pub struct StatusResult {
     pub incidents_recorded: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<EvidenceStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_telemetry: Option<CostTelemetry>,
 }
 
 /// Validates and decodes an incoming JSON-RPC request line.
@@ -740,6 +778,7 @@ mod tests {
             top_memory_groups: Vec::new(),
             incidents_recorded: 0,
             evidence: None,
+            cost_telemetry: None,
         };
         let resp = IpcResponse::ok(7, status.clone());
         let resp_json = serde_json::to_string(&resp).unwrap();

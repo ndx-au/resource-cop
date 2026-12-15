@@ -20,11 +20,11 @@ use rcop_core::{
 use rcop_ipc::snapshot::{assemble, SnapshotDocument, SnapshotParts, SnapshotQuery};
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
-    BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, FreezeThawRequest,
-    FreezeThawResult, IncidentSummary, IncidentsRequest, IncidentsResult, IpcErrorCode,
-    IpcResponse, LeaseAcquireRequest, LeaseListResult, LeaseReleaseRequest, LeaseRenewRequest,
-    LeaseSummary, MemoryGroupSummary, PingResult, RpcMethod, SetProfileRequest, SetProfileResult,
-    StatusResult, IPC_SCHEMA_VERSION,
+    BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, CostTelemetry, DaemonCostTelemetry,
+    DaemonMode, FreezeThawRequest, FreezeThawResult, IncidentSummary, IncidentsRequest,
+    IncidentsResult, IpcErrorCode, IpcResponse, LeaseAcquireRequest, LeaseListResult,
+    LeaseReleaseRequest, LeaseRenewRequest, LeaseSummary, MemoryGroupSummary, PingResult,
+    RpcMethod, SetProfileRequest, SetProfileResult, StatusResult, IPC_SCHEMA_VERSION,
 };
 use rcop_linux::cgroup::{
     freeze_cgroup, restore_memory_high, set_memory_high, surgical_terminate_pid, thaw_cgroup,
@@ -181,6 +181,8 @@ struct DaemonState {
     #[cfg(not(target_os = "linux"))]
     incidents_recorded: u64,
     last_proc_scan: Instant,
+    last_sample_latency_us: u64,
+    max_sample_latency_us: u64,
 }
 
 fn unix_now_ms() -> u64 {
@@ -188,6 +190,37 @@ fn unix_now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+fn current_process_rss_bytes() -> u64 {
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(statm) = fs::read_to_string("/proc/self/statm") {
+            if let Some(rss_pages_str) = statm.split_whitespace().nth(1) {
+                if let Ok(rss_pages) = rss_pages_str.parse::<u64>() {
+                    // SAFETY: `sysconf(_SC_PAGESIZE)` is a standard POSIX query.
+                    let page_size = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+                    let page_bytes = if page_size > 0 {
+                        page_size as u64
+                    } else {
+                        4096
+                    };
+                    return rss_pages.saturating_mul(page_bytes);
+                }
+            }
+        }
+    }
+    0
+}
+
+fn current_open_fd_count() -> u64 {
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(entries) = fs::read_dir("/proc/self/fd") {
+            return entries.count() as u64;
+        }
+    }
+    0
 }
 
 const IDLE_SAMPLE_INTERVAL: Duration = Duration::from_secs(15);
@@ -288,6 +321,7 @@ impl DaemonState {
     }
 
     fn sample_and_evaluate(&mut self, now: Instant, force_proc_scan: bool) {
+        let sample_t0 = Instant::now();
         #[cfg(target_os = "linux")]
         let snap = {
             let cg_psi = self
@@ -357,6 +391,9 @@ impl DaemonState {
         self.latest_sampled_unix_ms = Some(unix_now_ms());
         self.latest_root_fs = read_tmpfs_statvfs(Path::new("/")).ok();
         self.latest_top_groups = top_five;
+        let sample_latency_us = sample_t0.elapsed().as_micros() as u64;
+        self.last_sample_latency_us = sample_latency_us;
+        self.max_sample_latency_us = self.max_sample_latency_us.max(sample_latency_us);
 
         match action {
             GovernorAction::None | GovernorAction::Advisory { .. } => {}
@@ -721,6 +758,8 @@ pub fn main() -> ExitCode {
         #[cfg(not(target_os = "linux"))]
         incidents_recorded: 0,
         last_proc_scan: Instant::now(),
+        last_sample_latency_us: 0,
+        max_sample_latency_us: 0,
     };
 
     let mut mesh_adapter = MeshAdapter::new(
@@ -934,6 +973,7 @@ fn run_accept_loop(
                     hardware,
                     backend,
                     state,
+                    mesh_adapter,
                 );
             }
             Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => continue,
@@ -946,6 +986,7 @@ fn run_accept_loop(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_client(
     stream: UnixStream,
     socket_path: &Path,
@@ -954,6 +995,7 @@ fn handle_client(
     hardware: HostHardware,
     backend: &dyn PlatformBackend,
     state: &mut DaemonState,
+    mesh_adapter: &MeshAdapter,
 ) {
     // On BSD/macOS, accepted sockets inherit `O_NONBLOCK` from the listening socket.
     let _ = stream.set_nonblocking(false);
@@ -1063,6 +1105,17 @@ fn handle_client(
                     incidents_recorded: state.history.reports(),
                     #[cfg(not(target_os = "linux"))]
                     incidents_recorded: state.incidents_recorded,
+                    cost_telemetry: Some(CostTelemetry {
+                        daemon: DaemonCostTelemetry {
+                            cpu_time_us: crate::mesh_adapter::thread_cpu_time_us(),
+                            rss_bytes: current_process_rss_bytes(),
+                            open_handles: current_open_fd_count(),
+                            sample_latency_us: state.last_sample_latency_us,
+                            max_sample_latency_us: state.max_sample_latency_us,
+                            upstream_sampler_count: 1,
+                        },
+                        exporter: mesh_adapter.cost_telemetry(),
+                    }),
                 },
             );
             let _ = write_frame(&mut writer, &resp);
