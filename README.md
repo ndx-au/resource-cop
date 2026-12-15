@@ -18,13 +18,15 @@ Signed in to GitHub CLI as an active **ndx-au** member? Install all four tools f
 curl -fsSL https://ndx.au/ndx-dev-utils | sh
 ```
 
+For development use the [NDU GitHub source](https://github.com/ndx-au/ndu#development). The website tracks published releases.
+
 If the website endpoint is unavailable, use the identical release copy.
 
 ```sh
 curl -fsSL https://github.com/ndx-au/sleepi/releases/download/v0.1.0-alpha.3/ndx-dev-utils.sh | sh
 ```
 
-[ndx-dev-utils](https://github.com/ndx-au/ops-man/blob/main/docs/ndx-dev-utils.md) checks membership and repository access before installing into `~/.local/bin`. Requires Python 3.11+ with venv and pip or uv. Resource Cop starts in observation mode. Review Sleepi's boot policies first because it can start or stop configured workloads. For binaries only, end the command with `| sh -s -- --no-services` instead of `| sh`.
+[ndx-dev-utils](https://github.com/ndx-au/ndu/blob/main/docs/ndx-dev-utils.md) checks membership and repository access before installing into `~/.local/bin`. Requires Python 3.11+ with venv and pip or uv. Resource Cop starts in observation mode. Review Sleepi's boot policies first because it can start or stop configured workloads. For binaries only, end the command with `| sh -s -- --no-services` instead of `| sh`.
 
 Existing commands? Answer `y` to back them up and replace them. Press Enter to cancel. To approve replacement in advance, use `curl -fsSL https://ndx.au/ndx-dev-utils | sh -s -- --replace`.
 

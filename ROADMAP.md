@@ -1,7 +1,9 @@
 # Roadmap
 
+**Suite extension.** Enter P13 for new NDU work. Reconcile earlier gates independently. See the final milestone below.
+
 - **Authoritative PRD:** [PRD.md](PRD.md) (Finalized v1.0, grounded in [insight.md](insight.md))
-- **Plan Revision:** `1.1` (2026-12-15)
+- **Plan Revision:** `1.2` (2026-12-15)
 - **Execution Workflow:** [AGENTS.md](AGENTS.md) — Compose phase slices at phase entry via `$ndx-compose-workslices Pnn`, track live execution on GitHub issues, and record derived state in `ROADMAP.state.json` once the first real issue mappings exist.
 
 ---
@@ -314,3 +316,34 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 | `P12-S02` | [#67](https://github.com/ndx-au/resource-cop/issues/67) | Reserve startup capacity through the daemon lease provider | `P12-S01`, `P09-S02`, `P10-S02` |
 | `P12-S03` | [#68](https://github.com/ndx-au/resource-cop/issues/68) | Independently verify provider conformance with simulated consumers | `P12-S01`, `P12-S02` |
 | `P12-S04` | [#69](https://github.com/ndx-au/resource-cop/issues/69) | Track optional Sleepi P11 pairing after M4 qualification | `P12-S03`, `P11-S04` |
+
+
+## M6 · NDU integration and public beta
+
+P13–P15 · [Product requirements](PRD.md). Start at P13. At phase entry, search live issues and compose the phase’s Pnn-Snn mappings with dependencies, observable acceptance and independent verification. Keep earlier external gates open. Continue independent work when a trial or sibling blocks integration. Use pinned fixtures first, then record live versions, negative controls, platform limits and operator evidence separately. No visibility changes, production deployment, trial restarts or live workload actions during development.
+
+NDU owns release assembly, shared assets and meshd. Start with ndx-au/ndu revision 09d0941, protocol/README.md and protocol/examples/summary.json, or equivalent local fixtures. Follow the versioned NDU P02 contract once published. Standalone builds and tests must work without private dependencies. Mesh summaries are untrusted and read-only. Support approved LAN and tailnet interfaces only, no app login, no wildcard exposure, no raw provider data and no remote control. Gate public beta on the PRD review and all applicable acceptance evidence.
+
+### P13 — Passive snapshot for local consumers
+
+**M6 entry.** Use existing daemon and IPC fixtures. P11 observation continues independently.
+
+**Outcome.** Define versioned rcop snapshot --json. Separate observation from lease housekeeping. Expose capability flags, sample age, capacity, admission explanation, pressure and journal coverage. Resolve the pinned benchmark gap with a bounded export or explicit truncation and a separate full-history fixture.
+
+**Exit gates.** Prove repeated queries cause zero lease changes, reservations, writes, sampling resets or cleanup. Test expiry boundaries, offline and stale states. Distinguish a 256-entry journal from a 1,000-event fixture. Give Ops Man conformance examples.
+
+### P14 — Resource pressure mesh summary
+
+**M6 entry.** P13 and NDU P02 fixtures. Use local fixture contracts until available.
+
+**Outcome.** Provide explicit mesh participation and a passive adapter exporting only aggregate pressure, governor level and capacity bands through local meshd IPC. No network listener in the governor.
+
+**Exit gates.** Prove zero mesh traffic by default, no raw workload details, paths, PIDs or lease handles in output and no dependence on a mesh client for governance. Test daemon absence and overload.
+
+### P15 — Operator guidance and public beta
+
+**M6 entry.** Help work can start now. Final acceptance requires P13–P14 and outstanding P11 evidence.
+
+**Outcome.** Update rcop and its alias, daemon usage diagnostics, CLI help and wiki references. Document observation mode, platform boundaries, storage and incident retention.
+
+**Exit gates.** Test help parity, malformed arguments, stable JSON and standalone packages. Retain the external CPU, memory and seven-day trials and optional paired qualification under their existing IDs. Record public-beta readiness separately.

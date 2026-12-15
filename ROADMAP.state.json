@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-14T22:37:42Z",
+  "reconciled_at_utc": "2026-12-15T02:59:39Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "be0ff39ebedacedc17e7281838fc09fe36e6857bebf6a4ef7af465d83c085804",
+  "roadmap_sha256": "ff8b7352977c55c774cf0f94288c06cbba3cb027ca08563a381fcce5c1f4d32b",
   "phases": [
     {
       "id": "P00",
@@ -1429,6 +1429,39 @@
         }
       ],
       "flags": []
+    },
+    {
+      "id": "P13",
+      "milestone": "M6",
+      "title": "Passive snapshot for local consumers",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "Missing mappings"
+      ]
+    },
+    {
+      "id": "P14",
+      "milestone": "M6",
+      "title": "Resource pressure mesh summary",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "Missing mappings"
+      ]
+    },
+    {
+      "id": "P15",
+      "milestone": "M6",
+      "title": "Operator guidance and public beta",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "Missing mappings"
+      ]
     }
   ]
 }
