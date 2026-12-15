@@ -1,5 +1,6 @@
 #![cfg(unix)]
 
+#[cfg(target_os = "linux")]
 use std::collections::HashSet;
 use std::fs;
 use std::io::{BufRead, BufReader};

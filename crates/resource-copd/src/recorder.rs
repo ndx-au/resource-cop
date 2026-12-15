@@ -116,12 +116,19 @@ impl Recorder {
                                         .min(rcop_ipc::snapshot::LIVE_JOURNAL_CAPACITY);
                                     shared.retained.store(next, Relaxed);
                                 } else {
-                                    let _ = shared.retained.fetch_update(Relaxed, Relaxed, |cur| {
-                                        Some(
-                                            cur.saturating_add(1)
-                                                .min(rcop_ipc::snapshot::LIVE_JOURNAL_CAPACITY),
-                                        )
-                                    });
+                                    let mut current = shared.retained.load(Relaxed);
+                                    loop {
+                                        let next = current
+                                            .saturating_add(1)
+                                            .min(rcop_ipc::snapshot::LIVE_JOURNAL_CAPACITY);
+                                        match shared
+                                            .retained
+                                            .compare_exchange_weak(current, next, Relaxed, Relaxed)
+                                        {
+                                            Ok(_) => break,
+                                            Err(actual) => current = actual,
+                                        }
+                                    }
                                 }
                             }
                             ok

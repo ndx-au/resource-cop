@@ -9,9 +9,11 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rcop_ipc::snapshot::{
-    check_freshness, journal_coverage, validate_snapshot, validate_snapshot_value, Availability,
-    Freshness, JournalParts, SnapshotDocument,
+    check_freshness, validate_snapshot, validate_snapshot_value, Availability, Freshness,
+    SnapshotDocument,
 };
+#[cfg(target_os = "linux")]
+use rcop_ipc::snapshot::{journal_coverage, JournalParts};
 use rcop_ipc::{read_frame_line, write_frame, IpcErrorCode, IpcResponse};
 use serde_json::{json, Value};
 
