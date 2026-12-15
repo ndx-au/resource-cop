@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T06:00:51Z",
+  "reconciled_at_utc": "2026-12-15T06:18:00Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "5bf68f0ed0e1c9021f387735d7ca1209f21e65a1541c18151c4699a15ebec343",
   "phases": [
@@ -1643,8 +1643,8 @@
       "id": "P15",
       "milestone": "M6",
       "title": "Operator guidance and public beta",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P15-S04",
+      "status": "partial",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P15-S01",
@@ -1707,10 +1707,12 @@
             "P15-S02",
             "P15-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:00:38Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T06:17:43Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/573f14131af97672ed3ad0b671fc22a8e9bff356"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1726,9 +1728,12 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:00:39Z",
+          "updated_at_utc": "2026-12-15T06:17:46Z",
           "evidence_links": [],
-          "blocking_links": [],
+          "blocking_links": [
+            "https://github.com/ndx-au/resource-cop/issues/64",
+            "https://github.com/ndx-au/resource-cop/issues/65"
+          ],
           "flags": []
         }
       ],
