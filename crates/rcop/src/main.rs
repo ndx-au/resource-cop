@@ -18,7 +18,7 @@ use std::process::ExitCode;
 
 use std::time::{Duration, Instant};
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use rcop_ipc::mesh::{encode_mesh_summary, map_snapshot_to_mesh_summary};
 use rcop_ipc::snapshot::{
     offline_snapshot, snapshot_exit_code, validate_snapshot, SnapshotDocument, SnapshotQuery,
@@ -396,16 +396,43 @@ impl From<CliBudgetKind> for BudgetKind {
 }
 
 fn main() -> ExitCode {
-    let cli = match Cli::try_parse() {
+    let bin_name = invoked_bin_name("rcop");
+    let mut cmd = attach_wiki_help(Cli::command());
+    if bin_name != "rcop" {
+        cmd = cmd.bin_name(&bin_name);
+    }
+    let matches = match cmd.try_get_matches() {
+        Ok(m) => m,
+        Err(err) => {
+            if matches!(
+                err.kind(),
+                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+            ) {
+                let _ = err.print();
+                return ExitCode::SUCCESS;
+            }
+            let code = err.exit_code();
+            let _ = err.print();
+            let sub = std::env::args().nth(1);
+            let sub_ref = sub.as_deref().filter(|s| !s.starts_with('-'));
+            let (usage, example) = subcommand_usage_example(sub_ref);
+            print_human_usage(usage, example);
+            if sub_ref == Some("snapshot") {
+                return ExitCode::FAILURE;
+            }
+            return ExitCode::from(u8::try_from(code).unwrap_or(1).max(1));
+        }
+    };
+    let cli = match Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,
         Err(err) => {
             let code = err.exit_code();
             let _ = err.print();
-            if code != 0 && std::env::args().any(|arg| arg == "snapshot") {
-                print_snapshot_usage();
-                return ExitCode::FAILURE;
-            }
-            return ExitCode::from(u8::try_from(code).unwrap_or(1));
+            let sub = std::env::args().nth(1);
+            let sub_ref = sub.as_deref().filter(|s| !s.starts_with('-'));
+            let (usage, example) = subcommand_usage_example(sub_ref);
+            print_human_usage(usage, example);
+            return ExitCode::from(u8::try_from(code).unwrap_or(1).max(1));
         }
     };
 
@@ -561,11 +588,25 @@ fn main() -> ExitCode {
         } => {
             let need_ram_bytes = match need_ram.as_deref().map(parse_byte_size).transpose() {
                 Ok(v) => v,
-                Err(msg) => return print_cli_error(&msg, json),
+                Err(msg) => {
+                    return print_cli_usage_error(
+                        &msg,
+                        "budget [--need-ram SIZE] [--need-disk SIZE] [--kind KIND] [--json]",
+                        "budget --need-ram 2G --kind build --json",
+                        json,
+                    )
+                }
             };
             let need_disk_bytes = match need_disk.as_deref().map(parse_byte_size).transpose() {
                 Ok(v) => v,
-                Err(msg) => return print_cli_error(&msg, json),
+                Err(msg) => {
+                    return print_cli_usage_error(
+                        &msg,
+                        "budget [--need-ram SIZE] [--need-disk SIZE] [--kind KIND] [--json]",
+                        "budget --need-disk 1G --kind build --json",
+                        json,
+                    )
+                }
             };
             let sock = match resolve_socket(cli.socket) {
                 Ok(p) => p,
@@ -834,11 +875,25 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
         } => {
             let ttl_s = match parse_duration_secs(&ttl) {
                 Ok(s) => s,
-                Err(msg) => return print_cli_error(&msg, json),
+                Err(msg) => {
+                    return print_cli_usage_error(
+                        &msg,
+                        "lease acquire [--slot SLOT] [--ttl DUR] [--json]",
+                        "lease acquire --slot build --ttl 15m --json",
+                        json,
+                    )
+                }
             };
             let wait_secs = match parse_duration_secs(&wait_timeout) {
                 Ok(s) => s,
-                Err(msg) => return print_cli_error(&msg, json),
+                Err(msg) => {
+                    return print_cli_usage_error(
+                        &msg,
+                        "lease acquire [--slot SLOT] [--wait] [--wait-timeout DUR] [--json]",
+                        "lease acquire --slot build --wait --wait-timeout 30s --json",
+                        json,
+                    )
+                }
             };
             let sock = match resolve_socket(socket_override) {
                 Ok(p) => p,
@@ -946,7 +1001,14 @@ fn handle_lease_command(socket_override: Option<PathBuf>, action: LeaseCommands)
         LeaseCommands::Renew { id, ttl, json } => {
             let ttl_s = match parse_duration_secs(&ttl) {
                 Ok(s) => s,
-                Err(msg) => return print_cli_error(&msg, json),
+                Err(msg) => {
+                    return print_cli_usage_error(
+                        &msg,
+                        "lease renew --id ID [--ttl DUR] [--json]",
+                        "lease renew --id lease-1 --ttl 15m --json",
+                        json,
+                    )
+                }
             };
             let sock = match resolve_socket(socket_override) {
                 Ok(p) => p,
@@ -1170,6 +1232,105 @@ fn parse_byte_size(raw: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("size overflow in '{raw}'"))
 }
 
+pub(crate) const WIKI_URL: &str = "https://github.com/ndx-au/resource-cop/wiki";
+const WIKI_HELP: &str = "Documentation: https://github.com/ndx-au/resource-cop/wiki";
+
+pub(crate) fn invoked_bin_name(default: &str) -> String {
+    std::env::args_os()
+        .next()
+        .and_then(|arg0| {
+            std::path::Path::new(&arg0)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(ToOwned::to_owned)
+        })
+        .unwrap_or_else(|| default.to_string())
+}
+
+fn attach_wiki_help(cmd: clap::Command) -> clap::Command {
+    cmd.after_help(WIKI_HELP).mut_subcommands(attach_wiki_help)
+}
+
+fn subcommand_usage_example(sub: Option<&str>) -> (&'static str, &'static str) {
+    match sub {
+        Some("ping") => ("ping [--json]", "ping --json"),
+        Some("status") => ("status [--json]", "status --json"),
+        Some("snapshot") => ("snapshot --json", "snapshot --json"),
+        Some("mesh") => ("mesh summary --mesh [--json]", "mesh summary --mesh --json"),
+        Some("budget") => (
+            "budget [--need-ram SIZE] [--need-disk SIZE] [--kind KIND] [--json]",
+            "budget --need-ram 2G --kind build --json",
+        ),
+        Some("lease") => (
+            "lease <acquire|renew|release|list> [OPTIONS]",
+            "lease list --json",
+        ),
+        Some("freeze") => ("freeze <TARGET> [--json]", "freeze 1234 --json"),
+        Some("thaw") => ("thaw <TARGET> [--json]", "thaw 1234 --json"),
+        Some("incidents") => (
+            "incidents [--history] [--previous-boot] [--last N] [--json]",
+            "incidents --last 10 --json",
+        ),
+        Some("run") => (
+            "run --profile <PROFILE> [OPTIONS] -- <CMD>...",
+            "run --profile rust-build -- cargo test",
+        ),
+        Some("tui") => ("tui [--interval-ms MS]", "tui --interval-ms 1000"),
+        Some("processes") => (
+            "processes [--group-by signature|cgroup|mcp] [--json]",
+            "processes --group-by mcp --json",
+        ),
+        Some("disk") => ("disk scan [OPTIONS] [--json]", "disk scan --json"),
+        Some("clean") => (
+            "clean [--dry-run] [--yes] [--json]",
+            "clean --dry-run --json",
+        ),
+        Some("audit") => (
+            "audit [--dry-run] [--fix] [--json]",
+            "audit --dry-run --json",
+        ),
+        Some("skill") => (
+            "skill install [--target TARGET] [--dir PATH] [--json]",
+            "skill install --target agents --json",
+        ),
+        Some("mcp") => ("mcp", "mcp"),
+        Some("install-system") => (
+            "install-system [--dry-run] [--root PATH] [--json]",
+            "install-system --dry-run --json",
+        ),
+        Some("uninstall-system") => (
+            "uninstall-system [--dry-run] [--root PATH] [--json]",
+            "uninstall-system --dry-run --json",
+        ),
+        Some("version") => ("version [--json]", "version --json"),
+        _ => ("<COMMAND> [OPTIONS]", "status --json"),
+    }
+}
+
+pub(crate) fn print_human_usage(usage: &str, example: &str) {
+    let bin = invoked_bin_name("rcop");
+    eprintln!("usage: {bin} {usage}");
+    eprintln!("example: {bin} {example}");
+    eprintln!("{WIKI_URL}");
+}
+
+pub(crate) fn print_cli_usage_error(
+    message: &str,
+    usage: &str,
+    example: &str,
+    json: bool,
+) -> ExitCode {
+    if json {
+        print_cli_error(message, true)
+    } else {
+        eprintln!("error: {message}");
+        print_human_usage(usage, example);
+        ExitCode::FAILURE
+    }
+}
+
 fn print_cli_error(message: &str, json: bool) -> ExitCode {
     if json {
         let err = serde_json::json!({
@@ -1185,9 +1346,7 @@ fn print_cli_error(message: &str, json: bool) -> ExitCode {
 }
 
 fn print_snapshot_usage() {
-    eprintln!("usage: rcop snapshot --json");
-    eprintln!("example: rcop snapshot --json");
-    eprintln!("https://github.com/ndx-au/resource-cop/wiki");
+    print_human_usage("snapshot --json", "snapshot --json");
 }
 
 enum SnapshotFetchError {
@@ -1299,6 +1458,7 @@ fn handle_mesh_summary(
             eprintln!("{err}");
         } else {
             eprintln!("error: {msg}");
+            print_human_usage("mesh summary --mesh [--json]", "mesh summary --mesh --json");
         }
         return ExitCode::FAILURE;
     }

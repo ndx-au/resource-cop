@@ -16,7 +16,9 @@ use crate::model::{ActiveTab, UiState};
 #[derive(Debug, Parser)]
 #[command(
     name = "resource-cop-ui",
-    about = "On-demand native Rust egui control panel for resource-cop"
+    version,
+    about = "On-demand native Rust egui control panel for resource-cop",
+    after_help = "Documentation: https://github.com/ndx-au/resource-cop/wiki"
 )]
 struct Args {
     /// Override daemon Unix socket path.

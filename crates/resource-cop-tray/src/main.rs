@@ -39,7 +39,7 @@ struct Args {
 }
 
 impl Args {
-    fn parse() -> Self {
+    fn parse() -> Result<Option<Self>, String> {
         let mut args = Self {
             socket: None,
             poll_ms: 2000,
@@ -49,18 +49,48 @@ impl Args {
         let mut it = std::env::args().skip(1);
         while let Some(flag) = it.next() {
             match flag.as_str() {
-                "--socket" => args.socket = it.next().map(PathBuf::from),
-                "--poll-ms" => {
-                    if let Some(v) = it.next().and_then(|s| s.parse::<u64>().ok()) {
-                        args.poll_ms = v;
-                    }
+                "--help" | "-h" => {
+                    println!(
+                        "resource-cop-tray {}\n\nUsage: resource-cop-tray [--socket PATH] [--poll-ms MS] [--ui-bin PATH] [--tmog-path PATH]\n\nDocumentation: https://github.com/ndx-au/resource-cop/wiki",
+                        env!("CARGO_PKG_VERSION")
+                    );
+                    return Ok(None);
                 }
-                "--ui-bin" => args.ui_bin = it.next().map(PathBuf::from),
-                "--tmog-path" => args.tmog_path = it.next().map(PathBuf::from),
-                _ => {}
+                "--version" | "-V" => {
+                    println!("resource-cop-tray {}", env!("CARGO_PKG_VERSION"));
+                    return Ok(None);
+                }
+                "--socket" => {
+                    let Some(val) = it.next() else {
+                        return Err("missing path after --socket".to_string());
+                    };
+                    args.socket = Some(PathBuf::from(val));
+                }
+                "--poll-ms" => {
+                    let Some(raw) = it.next() else {
+                        return Err("missing milliseconds after --poll-ms".to_string());
+                    };
+                    let parsed = raw
+                        .parse::<u64>()
+                        .map_err(|_| format!("invalid --poll-ms value '{raw}'"))?;
+                    args.poll_ms = parsed;
+                }
+                "--ui-bin" => {
+                    let Some(val) = it.next() else {
+                        return Err("missing path after --ui-bin".to_string());
+                    };
+                    args.ui_bin = Some(PathBuf::from(val));
+                }
+                "--tmog-path" => {
+                    let Some(val) = it.next() else {
+                        return Err("missing path after --tmog-path".to_string());
+                    };
+                    args.tmog_path = Some(PathBuf::from(val));
+                }
+                other => return Err(format!("unknown argument '{other}'")),
             }
         }
-        args
+        Ok(Some(args))
     }
 }
 
@@ -845,7 +875,17 @@ mod macos_tray {
 }
 
 fn main() -> ExitCode {
-    let args = Args::parse();
+    let args = match Args::parse() {
+        Ok(Some(args)) => args,
+        Ok(None) => return ExitCode::SUCCESS,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            eprintln!("usage: resource-cop-tray [--socket PATH] [--poll-ms MS] [--ui-bin PATH] [--tmog-path PATH]");
+            eprintln!("example: resource-cop-tray --poll-ms 2000");
+            eprintln!("https://github.com/ndx-au/resource-cop/wiki");
+            return ExitCode::FAILURE;
+        }
+    };
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         macos_tray::run(args)

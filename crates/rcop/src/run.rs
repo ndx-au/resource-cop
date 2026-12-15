@@ -18,8 +18,8 @@ use rcop_ipc::{
 use serde::Serialize;
 
 use crate::{
-    parse_byte_size, print_cli_error, print_offline_error, resolve_socket, send_rpc,
-    send_rpc_with_params,
+    parse_byte_size, print_cli_error, print_cli_usage_error, print_offline_error, resolve_socket,
+    send_rpc, send_rpc_with_params,
 };
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -160,16 +160,35 @@ impl Drop for HeldLease {
 
 pub fn execute_run(args: RunArgs) -> ExitCode {
     if args.cmd.is_empty() {
-        return print_cli_error("no command specified after --", args.report_json);
+        return print_cli_usage_error(
+            "no command specified after --",
+            "run --profile <PROFILE> [OPTIONS] -- <CMD>...",
+            "run --profile rust-build -- cargo test",
+            args.report_json,
+        );
     }
 
     let ram_override = match args.ram.as_deref().map(parse_byte_size).transpose() {
         Ok(v) => v,
-        Err(msg) => return print_cli_error(&msg, args.report_json),
+        Err(msg) => {
+            return print_cli_usage_error(
+                &msg,
+                "run --profile <PROFILE> [--ram SIZE] [--cpu PCT] -- <CMD>...",
+                "run --profile custom --ram 2G -- cargo test",
+                args.report_json,
+            )
+        }
     };
     let cpu_override = match args.cpu.as_deref().map(parse_cpu_percent).transpose() {
         Ok(v) => v,
-        Err(msg) => return print_cli_error(&msg, args.report_json),
+        Err(msg) => {
+            return print_cli_usage_error(
+                &msg,
+                "run --profile <PROFILE> [--ram SIZE] [--cpu PCT] -- <CMD>...",
+                "run --profile custom --cpu 200% -- cargo test",
+                args.report_json,
+            )
+        }
     };
 
     let hw = detect_local_hardware();

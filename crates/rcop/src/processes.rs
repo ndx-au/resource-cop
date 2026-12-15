@@ -63,7 +63,10 @@ pub fn execute_processes(args: ProcessesArgs) -> ExitCode {
     let _ = (args.proc_root, args.sample_window_ms, args.grace_ms);
     if let Some(action) = args.action {
         let Some(pid) = args.pid else {
-            return print_proc_error("--pid is required when --action is specified", args.json);
+            return print_proc_usage_error(
+                "--pid is required when --action is specified",
+                args.json,
+            );
         };
         #[cfg(target_os = "windows")]
         {
@@ -144,7 +147,10 @@ pub fn execute_processes(args: ProcessesArgs) -> ExitCode {
 
     if let Some(action) = args.action {
         let Some(pid) = args.pid else {
-            return print_proc_error("--pid is required when --action is specified", args.json);
+            return print_proc_usage_error(
+                "--pid is required when --action is specified",
+                args.json,
+            );
         };
         return handle_action(
             action,
@@ -300,6 +306,19 @@ fn report_action_error(
         eprintln!("rcop processes --action {action} --pid {pid}: {err}");
     }
     exit_code
+}
+
+fn print_proc_usage_error(msg: &str, json: bool) -> ExitCode {
+    if json {
+        print_proc_error(msg, true)
+    } else {
+        eprintln!("error: {msg}");
+        crate::print_human_usage(
+            "processes [--action freeze|reap --pid PID] [--json]",
+            "processes --group-by mcp --json",
+        );
+        ExitCode::FAILURE
+    }
 }
 
 fn print_proc_error(msg: &str, json: bool) -> ExitCode {

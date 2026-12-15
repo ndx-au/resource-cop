@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use rcop_ipc::IPC_SCHEMA_VERSION;
 use serde::Serialize;
 
-use crate::print_cli_error;
+use crate::{print_cli_error, print_cli_usage_error};
 
 pub const BUNDLED_SKILL_MD: &str = include_str!("../../../skills/resource-cop/SKILL.md");
 
@@ -20,7 +20,14 @@ struct SkillInstallResult {
 pub fn execute_skill_install(target: Option<String>, dir: Option<PathBuf>, json: bool) -> ExitCode {
     let destinations = match resolve_destinations(target.as_deref(), dir) {
         Ok(paths) => paths,
-        Err(msg) => return print_cli_error(&msg, json),
+        Err(msg) => {
+            return print_cli_usage_error(
+                &msg,
+                "skill install [--target TARGET] [--dir PATH] [--json]",
+                "skill install --target agents --json",
+                json,
+            )
+        }
     };
 
     let mut installed_paths = Vec::with_capacity(destinations.len());

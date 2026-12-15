@@ -97,7 +97,8 @@ fn install_signal_handlers() {
 #[command(
     name = "resource-copd",
     version,
-    about = "Hardened workstation resource watchdog daemon"
+    about = "Hardened workstation resource watchdog daemon",
+    after_help = "Documentation: https://github.com/ndx-au/resource-cop/wiki"
 )]
 struct Args {
     /// Optional explicit TOML configuration file path.
@@ -555,8 +556,46 @@ fn default_incidents_dir() -> PathBuf {
     PathBuf::from(format!("/tmp/resource-cop-incidents-{}", current_uid()))
 }
 
+fn invoked_bin_name(default: &str) -> String {
+    std::env::args_os()
+        .next()
+        .and_then(|arg0| {
+            Path::new(&arg0)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(ToOwned::to_owned)
+        })
+        .unwrap_or_else(|| default.to_string())
+}
+
+fn print_daemon_usage() {
+    let bin = invoked_bin_name("resource-copd");
+    eprintln!(
+        "usage: {bin} [--config PATH] [--socket PATH] [--incidents-dir PATH] [--disable-governor]"
+    );
+    eprintln!("example: {bin} --disable-governor");
+    eprintln!("https://github.com/ndx-au/resource-cop/wiki");
+}
+
 pub fn main() -> ExitCode {
-    let args = Args::parse();
+    let args = match Args::try_parse() {
+        Ok(args) => args,
+        Err(err) => {
+            if matches!(
+                err.kind(),
+                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+            ) {
+                let _ = err.print();
+                return ExitCode::SUCCESS;
+            }
+            let code = err.exit_code();
+            let _ = err.print();
+            print_daemon_usage();
+            return ExitCode::from(u8::try_from(code).unwrap_or(1).max(1));
+        }
+    };
     #[cfg(not(target_os = "macos"))]
     let backend = LinuxBackend::new();
     #[cfg(target_os = "macos")]

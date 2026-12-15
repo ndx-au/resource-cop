@@ -32,7 +32,8 @@ use rcop_windows::WindowsBackend;
 #[command(
     name = "resource-copd",
     version,
-    about = "Hardened workstation resource watchdog daemon (Windows)"
+    about = "Hardened workstation resource watchdog daemon (Windows)",
+    after_help = "Documentation: https://github.com/ndx-au/resource-cop/wiki"
 )]
 struct Args {
     #[arg(long, value_name = "PATH")]
@@ -550,8 +551,40 @@ fn windows_unix_now_ms() -> u64 {
         .as_millis() as u64
 }
 
+fn print_daemon_usage() {
+    let bin = std::env::args_os()
+        .next()
+        .and_then(|arg0| {
+            std::path::Path::new(&arg0)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(ToOwned::to_owned)
+        })
+        .unwrap_or_else(|| "resource-copd".to_string());
+    eprintln!("usage: {bin} [--config PATH] [--socket PATH] [--once] [--foreground]");
+    eprintln!("example: {bin} --foreground");
+    eprintln!("https://github.com/ndx-au/resource-cop/wiki");
+}
+
 pub fn main() -> ExitCode {
-    let args = Args::parse();
+    let args = match Args::try_parse() {
+        Ok(args) => args,
+        Err(err) => {
+            if matches!(
+                err.kind(),
+                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+            ) {
+                let _ = err.print();
+                return ExitCode::SUCCESS;
+            }
+            let code = err.exit_code();
+            let _ = err.print();
+            print_daemon_usage();
+            return ExitCode::from(u8::try_from(code).unwrap_or(1).max(1));
+        }
+    };
     let backend = WindowsBackend::new();
     let hardware = match backend.host_hardware() {
         Ok(hw) => hw,
