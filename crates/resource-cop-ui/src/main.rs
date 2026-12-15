@@ -51,9 +51,7 @@ struct ResourceCopApp {
 
 impl ResourceCopApp {
     fn new(args: &Args) -> Self {
-        let mut state = UiState::default();
-        state.socket_override = args.socket.clone();
-        state.tmog_path = args.tmog_path.clone();
+        let mut state = UiState::with_paths(args.socket.clone(), args.tmog_path.clone());
         if let Some(ref tab) = args.tab {
             state.active_tab = match tab.to_ascii_lowercase().as_str() {
                 "processes" => ActiveTab::Processes,

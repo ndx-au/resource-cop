@@ -586,6 +586,14 @@ pub fn read_frame_line<R: Read>(reader: &mut BufReader<R>) -> Result<String, Ipc
 
 /// Resolves the User Mode socket path (`$XDG_RUNTIME_DIR/resource-cop/daemon.sock`).
 pub fn resolve_user_socket_path() -> Result<PathBuf, IpcError> {
+    #[cfg(target_os = "macos")]
+    if std::env::var_os("XDG_RUNTIME_DIR").is_none_or(|v| v.is_empty()) {
+        if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+            return Ok(
+                PathBuf::from(home).join(".local/share/resource-cop/run/resource-cop/daemon.sock")
+            );
+        }
+    }
     let runtime_dir = std::env::var("XDG_RUNTIME_DIR")
         .ok()
         .filter(|v| !v.is_empty())

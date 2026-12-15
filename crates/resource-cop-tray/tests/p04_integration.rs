@@ -216,5 +216,8 @@ fn gate_3_tmog_handoff_and_missing_fallback() {
 
     let path_env = OsString::from(tmp.path().as_os_str());
     let launched = launch_tmog_with_path_env(None, Some(&path_env));
-    assert!(matches!(launched, TmogLaunchOutcome::Launched { .. }));
+    assert!(
+        matches!(launched, TmogLaunchOutcome::Launched { .. }),
+        "{launched:?}"
+    );
 }

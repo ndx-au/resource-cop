@@ -2,8 +2,10 @@ use std::collections::{HashMap, VecDeque};
 #[cfg(unix)]
 use std::path::Path;
 use std::path::PathBuf;
+#[cfg(unix)]
 use std::sync::mpsc;
 
+#[cfg(unix)]
 use eframe::egui;
 use rcop_core::{
     aggregate_processes, AuditReport, GovernorLevel, HostHardware, PlatformCapabilities,
@@ -265,6 +267,13 @@ impl Default for UiState {
 }
 
 impl UiState {
+    pub fn with_paths(socket_override: Option<PathBuf>, tmog_path: Option<PathBuf>) -> Self {
+        Self {
+            socket_override,
+            tmog_path,
+            ..Self::default()
+        }
+    }
     pub fn apply_status(&mut self, res: Result<StatusResult, String>) {
         match res {
             Ok(st) => {
