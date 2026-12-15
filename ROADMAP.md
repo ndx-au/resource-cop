@@ -407,3 +407,13 @@ Use the [NDU contract](https://github.com/ndx-au/ndu/tree/main/protocol) and [P0
 **Outcome.** Compare disabled, one-viewer and two-viewer operation with a slow reader and repeated disconnects. Report daemon and exporter CPU, RSS, handles, queue depth and sample latency separately.
 
 **Exit gates.** Prove one upstream sampler, bounded latest-only buffering, no leaked workers and continued local reads during a 90 s outage. Recheck Ops Man live observations with versioned evidence. Leave #64, #65, optional #69 and #85 independent of synthetic results.
+
+**Workslice mappings** — Composed at P17 entry (`P17-S01` through `P17-S05`). Earliest eligible slice: `P17-S01` ([#91](https://github.com/ndx-au/resource-cop/issues/91)). Local standalone fixture/verification slices (`P17-S01`–`P17-S04`) are separated from external live-host qualification (`P17-S05`, pinned `meshd` + `ops-man`).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P17-S01` | [#91](https://github.com/ndx-au/resource-cop/issues/91) | Expose separate daemon/exporter cost telemetry and enforce single-sampler bounded buffering | `P16-S05` |
+| `P17-S02` | [#92](https://github.com/ndx-au/resource-cop/issues/92) | Benchmark disabled, 1-viewer, and 2-viewer slow-reader/disconnect operation in local fixture harness | `P17-S01` |
+| `P17-S03` | [#93](https://github.com/ndx-au/resource-cop/issues/93) | Verify 90 s outage local-read continuity and known-bad controls | `P17-S01`, `P17-S02` |
+| `P17-S04` | [#94](https://github.com/ndx-au/resource-cop/issues/94) | Independently verify P17 local bounded provider cost gates and known-bad controls | `P17-S01`, `P17-S02`, `P17-S03` |
+| `P17-S05` | [#95](https://github.com/ndx-au/resource-cop/issues/95) | External qualification: Pinned `meshd` and Ops Man live observation handoff | `P17-S04` |
