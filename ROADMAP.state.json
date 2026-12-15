@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T05:09:39Z",
+  "reconciled_at_utc": "2026-12-15T05:26:04Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "ab45a601f9b3d5b1150bd77598c4d343cb7d0dd9a997b6cffdf5e851fc2321d4",
   "phases": [
@@ -1539,8 +1539,8 @@
       "id": "P14",
       "milestone": "M6",
       "title": "Resource pressure mesh summary",
-      "status": "composed",
-      "earliest_eligible_slice": "P14-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P14-S05",
       "slices": [
         {
           "id": "P14-S01",
@@ -1550,10 +1550,13 @@
           "dependencies": [
             "P13-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:08:35Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:25:35Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/b59c8899ebf5f337b7dff4af1ae48c158931a01e",
+            "https://github.com/ndx-au/resource-cop/issues/76#issuecomment-7724606111"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1565,10 +1568,13 @@
           "dependencies": [
             "P14-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:08:44Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:25:40Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/b59c8899ebf5f337b7dff4af1ae48c158931a01e",
+            "https://github.com/ndx-au/resource-cop/issues/77#issuecomment-7724607520"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1582,10 +1588,13 @@
             "P14-S02",
             "P13-S02"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:08:58Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:25:45Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/b59c8899ebf5f337b7dff4af1ae48c158931a01e",
+            "https://github.com/ndx-au/resource-cop/issues/78#issuecomment-7724609551"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1598,10 +1607,13 @@
             "P14-S02",
             "P14-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:08:59Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:25:50Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/b59c8899ebf5f337b7dff4af1ae48c158931a01e",
+            "https://github.com/ndx-au/resource-cop/issues/79#issuecomment-7724611178"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1616,8 +1628,10 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:09:07Z",
-          "evidence_links": [],
+          "updated_at_utc": "2026-12-15T05:25:52Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/80#issuecomment-7724612616"
+          ],
           "blocking_links": [],
           "flags": []
         }
