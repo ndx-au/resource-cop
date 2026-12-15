@@ -18,6 +18,7 @@ enum Event {
         outcome: Outcome,
     },
     Report(IncidentSnapshot),
+    Sync(mpsc::SyncSender<()>),
 }
 
 #[derive(Default)]
@@ -125,6 +126,10 @@ impl Recorder {
                             }
                             ok
                         }
+                        Event::Sync(ack) => {
+                            let _ = ack.try_send(());
+                            true
+                        }
                     };
                     if !success {
                         shared.dropped.fetch_add(1, Relaxed);
@@ -168,6 +173,28 @@ impl Recorder {
 
     pub fn report(&self, snapshot: IncidentSnapshot) {
         self.send(Event::Report(snapshot));
+    }
+
+    /// Synchronization barrier waiting up to `timeout` for all queued recorder events to persist.
+    pub fn flush(&self, timeout: std::time::Duration) -> bool {
+        let (ack_tx, ack_rx) = mpsc::sync_channel(1);
+        let deadline = std::time::Instant::now() + timeout;
+        let mut msg = Event::Sync(ack_tx);
+        loop {
+            match self.tx.try_send(msg) {
+                Ok(()) => break,
+                Err(mpsc::TrySendError::Disconnected(_)) => return false,
+                Err(mpsc::TrySendError::Full(returned)) => {
+                    if std::time::Instant::now() >= deadline {
+                        return false;
+                    }
+                    msg = returned;
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+            }
+        }
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        ack_rx.recv_timeout(remaining).is_ok()
     }
 
     pub fn reports(&self) -> u64 {

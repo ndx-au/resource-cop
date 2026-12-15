@@ -140,6 +140,10 @@ struct Args {
     /// Override local `meshd` Unix domain socket path when `--mesh` is enabled.
     #[arg(long, value_name = "PATH")]
     mesh_socket: Option<PathBuf>,
+
+    /// Override background sample/recorder interval in milliseconds.
+    #[arg(long, value_name = "MS")]
+    sample_interval_ms: Option<u64>,
 }
 
 struct ThrottledScope {
@@ -727,6 +731,10 @@ pub fn main() -> ExitCode {
     );
 
     state.sample_and_evaluate(Instant::now(), true);
+    #[cfg(target_os = "linux")]
+    {
+        let _ = state.history.flush(Duration::from_secs(2));
+    }
     if mesh_adapter.is_enabled() {
         if let Ok(doc) = state.build_passive_snapshot(&config, &backend, unix_now_ms()) {
             mesh_adapter.publish_snapshot(&doc);
@@ -743,6 +751,7 @@ pub fn main() -> ExitCode {
         &backend,
         &mut state,
         &mesh_adapter,
+        args.sample_interval_ms,
         #[cfg(target_os = "linux")]
         psi_monitor.as_mut(),
         signal_wake_read_fd,
@@ -781,11 +790,14 @@ fn run_accept_loop(
     backend: &dyn PlatformBackend,
     state: &mut DaemonState,
     mesh_adapter: &MeshAdapter,
+    sample_interval_override_ms: Option<u64>,
     #[cfg(target_os = "linux")] mut psi_monitor: Option<&mut PsiMonitor>,
     signal_wake_read_fd: Option<RawFd>,
 ) {
     let mut last_sample = Instant::now();
-    let idle_interval = if state.watch_cgroup.is_some() {
+    let idle_interval = if let Some(ms) = sample_interval_override_ms {
+        Duration::from_millis(ms.max(10))
+    } else if state.watch_cgroup.is_some() {
         Duration::from_millis(100)
     } else {
         IDLE_SAMPLE_INTERVAL
@@ -836,7 +848,9 @@ fn run_accept_loop(
         }
 
         let elapsed = Instant::now().duration_since(last_sample);
-        let sample_interval = if state.io.active() || state.proc_root != Path::new("/proc") {
+        let sample_interval = if sample_interval_override_ms.is_some() {
+            idle_interval
+        } else if state.io.active() || state.proc_root != Path::new("/proc") {
             idle_interval.min(Duration::from_millis(500))
         } else {
             idle_interval

@@ -38,6 +38,16 @@ fn spawn_daemon(
     mesh: bool,
     meshd_socket: Option<&Path>,
 ) -> DaemonGuard {
+    spawn_daemon_with_interval(runtime_dir, socket_path, mesh, meshd_socket, Some(600_000))
+}
+
+fn spawn_daemon_with_interval(
+    runtime_dir: &Path,
+    socket_path: &Path,
+    mesh: bool,
+    meshd_socket: Option<&Path>,
+    sample_interval_ms: Option<u64>,
+) -> DaemonGuard {
     let daemon = daemon_bin();
     assert!(
         daemon.exists(),
@@ -58,6 +68,9 @@ fn spawn_daemon(
     }
     if let Some(m) = meshd_socket {
         cmd.arg("--mesh-socket").arg(m);
+    }
+    if let Some(ms) = sample_interval_ms {
+        cmd.arg("--sample-interval-ms").arg(ms.to_string());
     }
     let guard = DaemonGuard {
         child: cmd.spawn().expect("spawn resource-copd"),
@@ -225,12 +238,72 @@ fn opted_in_daemon_exports_redacted_mesh_summary_with_zero_inet_sockets_and_zero
 
     assert_eq!(snap_before.capacity, snap_after.capacity);
     if let (Some(j1), Some(j2)) = (&snap_before.journal, &snap_after.journal) {
+        assert_eq!(j1.retained, 1);
+        assert_eq!(j1.saved, 1);
         assert_eq!(j1.retained, j2.retained);
         assert_eq!(j1.omitted, j2.omitted);
         assert_eq!(j1.saved, j2.saved);
     }
 
     server.join().unwrap();
+    drop(guard);
+}
+
+#[test]
+fn negative_control_unisolated_background_tick_reproduces_retained_count_race() {
+    let dir = tempdir().unwrap();
+    let runtime_dir = dir.path().join("run");
+    fs::create_dir_all(&runtime_dir).unwrap();
+    let daemon_sock = runtime_dir.join("daemon.sock");
+    // Force frequent background recorder ticks (50 ms) between passive reads.
+    let guard = spawn_daemon_with_interval(&runtime_dir, &daemon_sock, true, None, Some(50));
+
+    let snap_before: SnapshotDocument = serde_json::from_slice(
+        &Command::new(env!("CARGO_BIN_EXE_rcop"))
+            .arg("--socket")
+            .arg(&daemon_sock)
+            .args(["snapshot", "--json"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+
+    // Allow unisolated background recorder ticks to advance journal state between reads.
+    let j1 = snap_before.journal.expect("journal before");
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let mut j2 = j1.clone();
+    while Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(50));
+        let out = Command::new(env!("CARGO_BIN_EXE_rcop"))
+            .arg("--socket")
+            .arg(&daemon_sock)
+            .args(["mesh", "summary", "--mesh", "--json"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+
+        let snap_after: SnapshotDocument = serde_json::from_slice(
+            &Command::new(env!("CARGO_BIN_EXE_rcop"))
+                .arg("--socket")
+                .arg(&daemon_sock)
+                .args(["snapshot", "--json"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap();
+        j2 = snap_after.journal.expect("journal after");
+        if j2.retained > j1.retained && j2.saved > j1.saved {
+            break;
+        }
+    }
+
+    assert!(
+        j2.retained > j1.retained && j2.saved > j1.saved,
+        "expected unisolated background ticks to mutate retained/saved counts (before={j1:?}, after={j2:?})"
+    );
+
     drop(guard);
 }
 
