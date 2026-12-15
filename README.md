@@ -21,10 +21,12 @@ curl -fsSL https://ndx.au/ndx-dev-utils | sh
 If the website endpoint is unavailable, use the identical release copy.
 
 ```sh
-curl -fsSL https://github.com/ndx-au/sleepi/releases/download/v0.1.0-alpha.2/ndx-dev-utils.sh | sh
+curl -fsSL https://github.com/ndx-au/sleepi/releases/download/v0.1.0-alpha.3/ndx-dev-utils.sh | sh
 ```
 
 [ndx-dev-utils](https://github.com/ndx-au/ops-man/blob/main/docs/ndx-dev-utils.md) checks membership and repository access before installing into `~/.local/bin`. Requires Python 3.11+ with venv and pip or uv. Resource Cop starts in observation mode. Review Sleepi's boot policies first because it can start or stop configured workloads. For binaries only, end the command with `| sh -s -- --no-services` instead of `| sh`.
+
+Existing commands? Answer `y` to back them up and replace them. Press Enter to cancel. To approve replacement in advance, use `curl -fsSL https://ndx.au/ndx-dev-utils | sh -s -- --replace`.
 
 Run `~/.local/bin/ndx-dev-utils --quiet` to refresh silently. Run `~/.local/bin/ndx-dev-utils -rm` to uninstall with confirmation. The standalone instructions below remain available.
 
