@@ -236,6 +236,11 @@ impl LeaseManager {
 
     pub fn summaries(&mut self, now: Instant) -> Vec<LeaseSummary> {
         self.reap_dead_and_expired(now);
+        self.summaries_passive(now)
+    }
+
+    /// Passive read-only lease summaries without reaping or mutating state.
+    pub fn summaries_passive(&self, now: Instant) -> Vec<LeaseSummary> {
         self.leases
             .iter()
             .map(|l| LeaseSummary {

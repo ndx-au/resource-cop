@@ -19,6 +19,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
+use rcop_ipc::mesh::{encode_mesh_summary, map_snapshot_to_mesh_summary};
 use rcop_ipc::snapshot::{
     offline_snapshot, snapshot_exit_code, validate_snapshot, SnapshotDocument, SnapshotQuery,
 };
@@ -65,6 +66,11 @@ enum Commands {
         /// Fixture clock in Unix milliseconds. Hidden from operator help.
         #[arg(long, hide = true)]
         as_of_unix_ms: Option<u64>,
+    },
+    /// Passive local mesh summary export (disabled by default; requires --mesh opt-in).
+    Mesh {
+        #[command(subcommand)]
+        action: MeshCommands,
     },
     /// Admission-control pre-flight check for RAM, disk, and build concurrency.
     Budget {
@@ -539,6 +545,13 @@ fn main() -> ExitCode {
             }
             handle_snapshot(cli.socket, as_of_unix_ms)
         }
+        Commands::Mesh { action } => match action {
+            MeshCommands::Summary {
+                mesh,
+                json,
+                as_of_unix_ms,
+            } => handle_mesh_summary(cli.socket, mesh, json, as_of_unix_ms),
+        },
         Commands::Budget {
             storage,
             need_ram,
@@ -1251,6 +1264,71 @@ fn handle_snapshot(socket_override: Option<PathBuf>, as_of_unix_ms: Option<u64>)
     }
     println!("{}", serde_json::to_string(&doc).unwrap());
     ExitCode::from(snapshot_exit_code(&doc))
+}
+
+#[derive(Debug, Subcommand)]
+enum MeshCommands {
+    /// Emit a single redacted mesh-summary-v1 payload (requires --mesh opt-in).
+    Summary {
+        /// Explicitly opt in to mesh summary export (default: disabled).
+        #[arg(long)]
+        mesh: bool,
+        /// Output schema v1 JSON.
+        #[arg(long)]
+        json: bool,
+        /// Fixture clock in Unix milliseconds. Hidden from operator help.
+        #[arg(long, hide = true)]
+        as_of_unix_ms: Option<u64>,
+    },
+}
+
+fn handle_mesh_summary(
+    socket_override: Option<PathBuf>,
+    mesh_opt_in: bool,
+    json: bool,
+    as_of_unix_ms: Option<u64>,
+) -> ExitCode {
+    if !mesh_opt_in {
+        let msg = "mesh summary export is disabled by default; pass --mesh to opt in";
+        if json {
+            let err = serde_json::json!({
+                "schema_version": IPC_SCHEMA_VERSION,
+                "error": "mesh_disabled",
+                "message": msg,
+            });
+            eprintln!("{err}");
+        } else {
+            eprintln!("error: {msg}");
+        }
+        return ExitCode::FAILURE;
+    }
+
+    let query = SnapshotQuery { as_of_unix_ms };
+    let doc = match resolve_socket(socket_override) {
+        Ok(sock) => match fetch_snapshot(&sock, &query) {
+            Ok(doc) => doc,
+            Err(SnapshotFetchError::Offline) => offline_snapshot(),
+            Err(SnapshotFetchError::Protocol(msg)) => {
+                eprintln!("error: {msg}");
+                return ExitCode::FAILURE;
+            }
+        },
+        Err(_) => offline_snapshot(),
+    };
+
+    const CLI_PEER_UUID: &str = "00000000-0000-4000-8000-000000000001";
+    const CLI_SESSION_UUID: &str = "00000000-0000-4000-8000-000000000002";
+    let summary = map_snapshot_to_mesh_summary(&doc, CLI_PEER_UUID, CLI_SESSION_UUID, 1);
+    match encode_mesh_summary(&summary) {
+        Ok(bytes) => {
+            println!("{}", String::from_utf8_lossy(&bytes));
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("error: invalid mesh summary: {err}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn print_offline_error(message: &str, json: bool) -> ExitCode {

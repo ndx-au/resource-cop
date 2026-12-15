@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "peer": "7c2a9cb6-8b39-4e58-a69e-b2cb3648d799",
+  "session": "e40a491c-ade4-4410-b2c6-244dd561e208",
+  "seq": 42,
+  "providers": {
+    "resource-cop": {
+      "age_ms": 200,
+      "pressure": "advisory",
+      "governor_level": "l1_advisory",
+      "capacity": {
+        "ram": "moderate",
+        "disk": "ample",
+        "build_slots": "constrained",
+        "startup_slot": "available"
+      },
+      "pid": 4242,
+      "path": "/var/tmp/synthetic-build",
+      "lease_id": "lease-abc-123"
+    }
+  }
+}

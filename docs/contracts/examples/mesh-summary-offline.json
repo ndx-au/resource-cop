@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "peer": "7c2a9cb6-8b39-4e58-a69e-b2cb3648d799",
+  "session": "e40a491c-ade4-4410-b2c6-244dd561e208",
+  "seq": 44,
+  "providers": {
+    "resource-cop": {
+      "age_ms": null,
+      "pressure": "unknown",
+      "governor_level": "unknown",
+      "capacity": {
+        "ram": "unknown",
+        "disk": "unknown",
+        "build_slots": "unknown",
+        "startup_slot": "unknown"
+      }
+    }
+  }
+}

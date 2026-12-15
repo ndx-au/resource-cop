@@ -2,6 +2,8 @@
 mod io_pressure;
 #[cfg(unix)]
 mod leases;
+#[cfg(unix)]
+mod mesh_adapter;
 #[cfg(target_os = "linux")]
 mod recorder;
 #[cfg(unix)]

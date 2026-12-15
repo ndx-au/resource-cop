@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "peer": "workstation-example.invalid",
+  "session": "e40a491c-ade4-4410-b2c6-244dd561e208",
+  "seq": 42,
+  "hostname": "workstation-example.invalid",
+  "address": "192.0.2.10",
+  "providers": {
+    "resource-cop": {
+      "age_ms": 200,
+      "pressure": "below_advisory",
+      "governor_level": "l0_healthy",
+      "capacity": {
+        "ram": "ample",
+        "disk": "ample",
+        "build_slots": "available",
+        "startup_slot": "available"
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ use rcop_core::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub mod mesh;
 pub mod snapshot;
 
 /// Current IPC protocol schema version.

@@ -45,6 +45,8 @@ pub struct Config {
     pub builds: BuildsConfig,
     pub agents: AgentsConfig,
     pub tmpfs: TmpfsConfig,
+    #[serde(default)]
+    pub mesh: MeshConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +82,26 @@ pub struct TmpfsConfig {
     pub warn_bytes: u64,
 }
 
+/// Default-off opt-in configuration for passive local `meshd` IPC export.
+///
+/// Network listeners and remote control endpoints are intentionally absent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeshConfig {
+    pub enabled: bool,
+    pub meshd_socket: Option<PathBuf>,
+    pub export_interval_ms: u64,
+}
+
+impl Default for MeshConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            meshd_socket: None,
+            export_interval_ms: 5_000,
+        }
+    }
+}
+
 /// Partial TOML representation for deserializing user or system config files.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -90,6 +112,7 @@ struct PartialConfig {
     builds: Option<PartialBuilds>,
     agents: Option<PartialAgents>,
     tmpfs: Option<PartialTmpfs>,
+    mesh: Option<PartialMesh>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -132,6 +155,14 @@ struct PartialAgents {
 #[serde(deny_unknown_fields)]
 struct PartialTmpfs {
     warn_gib: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PartialMesh {
+    enabled: Option<bool>,
+    meshd_socket: Option<PathBuf>,
+    export_interval_ms: Option<u64>,
 }
 
 impl Config {
@@ -192,6 +223,7 @@ impl Config {
             tmpfs: TmpfsConfig {
                 warn_bytes: default_tmpfs_warn_bytes,
             },
+            mesh: MeshConfig::default(),
         };
         cfg.validate(hardware)?;
         Ok(cfg)
@@ -331,6 +363,17 @@ impl Config {
                 self.tmpfs.warn_bytes = (warn_gib * ONE_GIB as f64).round() as u64;
             }
         }
+        if let Some(ref mesh) = partial.mesh {
+            if let Some(enabled) = mesh.enabled {
+                self.mesh.enabled = enabled;
+            }
+            if let Some(ref sock) = mesh.meshd_socket {
+                self.mesh.meshd_socket = Some(sock.clone());
+            }
+            if let Some(interval_ms) = mesh.export_interval_ms {
+                self.mesh.export_interval_ms = interval_ms;
+            }
+        }
         Ok(())
     }
 
@@ -379,6 +422,19 @@ impl Config {
                 "tmpfs.warn_bytes ({}) must be > 0 and <= host RAM ({})",
                 self.tmpfs.warn_bytes, hardware.ram_bytes
             )));
+        }
+        if self.mesh.export_interval_ms == 0 {
+            return Err(CoreError::Validation(
+                "mesh.export_interval_ms must be >= 1".to_string(),
+            ));
+        }
+        if let Some(ref sock) = self.mesh.meshd_socket {
+            let s = sock.to_string_lossy();
+            if s.contains("://") {
+                return Err(CoreError::Validation(format!(
+                    "mesh.meshd_socket must be a local Unix socket path, not a URI: {s}"
+                )));
+            }
         }
         Ok(())
     }
@@ -531,6 +587,52 @@ mod tests {
         let mut bad_range = NamedTempFile::new().unwrap();
         writeln!(bad_range, "[containers]\nmemory_max_percent = 120\n").unwrap();
         let err = Config::load_from_paths(Some(bad_range.path()), None, hw).unwrap_err();
+        assert!(matches!(err, CoreError::Validation(_)));
+    }
+
+    #[test]
+    fn mesh_participation_is_default_off_and_rejects_network_uris_or_unknown_fields() {
+        let hw = HostHardware {
+            ram_bytes: 16 * GIB,
+            cpu_cores: 8,
+        };
+        let default_cfg = Config::from_profile(ProfileName::Balanced, hw).unwrap();
+        assert!(!default_cfg.mesh.enabled);
+        assert!(default_cfg.mesh.meshd_socket.is_none());
+
+        // Opt-in via TOML
+        let mut opt_in = NamedTempFile::new().unwrap();
+        writeln!(
+            opt_in,
+            "[mesh]\nenabled = true\nmeshd_socket = \"/tmp/meshd.sock\"\nexport_interval_ms = 2000\n"
+        )
+        .unwrap();
+        let cfg = Config::load_from_paths(Some(opt_in.path()), None, hw).unwrap();
+        assert!(cfg.mesh.enabled);
+        assert_eq!(
+            cfg.mesh.meshd_socket.as_deref(),
+            Some(Path::new("/tmp/meshd.sock"))
+        );
+        assert_eq!(cfg.mesh.export_interval_ms, 2000);
+
+        // Reject network listener / remote control fields
+        let mut bad_listen = NamedTempFile::new().unwrap();
+        writeln!(
+            bad_listen,
+            "[mesh]\nenabled = true\nlisten_addr = \"0.0.0.0:9999\"\n"
+        )
+        .unwrap();
+        let err = Config::load_from_paths(Some(bad_listen.path()), None, hw).unwrap_err();
+        assert!(matches!(err, CoreError::TomlParse { .. }));
+
+        // Reject network URI in meshd_socket
+        let mut bad_uri = NamedTempFile::new().unwrap();
+        writeln!(
+            bad_uri,
+            "[mesh]\nenabled = true\nmeshd_socket = \"tcp://127.0.0.1:9999\"\n"
+        )
+        .unwrap();
+        let err = Config::load_from_paths(Some(bad_uri.path()), None, hw).unwrap_err();
         assert!(matches!(err, CoreError::Validation(_)));
     }
 }

@@ -25,8 +25,8 @@ pub use blackbox::{
 };
 
 pub use config::{
-    AgentsConfig, BuildsConfig, CargoConfig, Config, ContainersConfig, ProfileName, TmpfsConfig,
-    SYSTEM_POLICY_PATH, USER_CONFIG_REL_PATH,
+    AgentsConfig, BuildsConfig, CargoConfig, Config, ContainersConfig, MeshConfig, ProfileName,
+    TmpfsConfig, SYSTEM_POLICY_PATH, USER_CONFIG_REL_PATH,
 };
 pub use error::CoreError;
 pub use governor::{GovernorAction, GovernorLevel, GovernorStateMachine, GovernorThresholds};

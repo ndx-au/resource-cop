@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ndx-au/resource-cop/blob/main/docs/contracts/mesh-summary-v1.json",
+  "title": "resource-cop local mesh summary v1",
+  "description": "Passive read-only mesh summary v1 aligned with ndx-au/ndu revision 09d0941. Permits only aggregate pressure, governor_level, capacity bands, and monotonic age_ms. Forbids hostnames, addresses, PIDs, paths, lease handles, argv, env, journals, and remote control fields. Maximum wire frame size: 16384 bytes (16 KiB).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "peer",
+    "session",
+    "seq",
+    "providers"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "peer": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "session": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "providers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource-cop"
+      ],
+      "properties": {
+        "resource-cop": {
+          "$ref": "#/$defs/resource_cop_provider"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "resource_cop_provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "age_ms",
+        "pressure",
+        "governor_level",
+        "capacity"
+      ],
+      "properties": {
+        "age_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "pressure": {
+          "type": "string",
+          "enum": [
+            "below_advisory",
+            "advisory",
+            "containment",
+            "emergency",
+            "unknown"
+          ]
+        },
+        "governor_level": {
+          "type": "string",
+          "enum": [
+            "l0_healthy",
+            "l1_advisory",
+            "l2_containment",
+            "l3_surgical_emergency",
+            "unknown"
+          ]
+        },
+        "capacity": {
+          "$ref": "#/$defs/capacity_bands"
+        }
+      }
+    },
+    "capacity_bands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ram",
+        "disk",
+        "build_slots",
+        "startup_slot"
+      ],
+      "properties": {
+        "ram": {
+          "type": "string",
+          "enum": [
+            "ample",
+            "moderate",
+            "low",
+            "critical",
+            "unknown"
+          ]
+        },
+        "disk": {
+          "type": "string",
+          "enum": [
+            "ample",
+            "moderate",
+            "low",
+            "critical",
+            "unknown"
+          ]
+        },
+        "build_slots": {
+          "type": "string",
+          "enum": [
+            "available",
+            "constrained",
+            "exhausted",
+            "unknown"
+          ]
+        },
+        "startup_slot": {
+          "type": "string",
+          "enum": [
+            "available",
+            "busy",
+            "unknown"
+          ]
+        }
+      }
+    }
+  }
+}

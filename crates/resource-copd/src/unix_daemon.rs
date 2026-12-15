@@ -1,4 +1,5 @@
 use crate::leases;
+use crate::mesh_adapter::MeshAdapter;
 use std::collections::HashMap;
 use std::fs;
 use std::io::{BufReader, BufWriter};
@@ -16,7 +17,7 @@ use rcop_core::{
     ProcessCandidate, ProtectedAllowlist, TelemetrySnapshot, TmpfsTelemetry, TopMemoryGroup,
     SYSTEM_POLICY_PATH,
 };
-use rcop_ipc::snapshot::{assemble, SnapshotParts, SnapshotQuery};
+use rcop_ipc::snapshot::{assemble, SnapshotDocument, SnapshotParts, SnapshotQuery};
 use rcop_ipc::{
     decode_and_validate_request, read_frame_line, resolve_user_socket_path, write_frame,
     BudgetDecision, BudgetKind, BudgetRequest, BudgetResult, DaemonMode, FreezeThawRequest,
@@ -130,6 +131,14 @@ struct Args {
     /// Override L2 PSI `some` avg10 threshold (default: 20.0).
     #[arg(long)]
     l2_psi_some: Option<f64>,
+
+    /// Opt in to passive local `meshd` IPC summary export (default: disabled).
+    #[arg(long)]
+    mesh: bool,
+
+    /// Override local `meshd` Unix domain socket path when `--mesh` is enabled.
+    #[arg(long, value_name = "PATH")]
+    mesh_socket: Option<PathBuf>,
 }
 
 struct ThrottledScope {
@@ -180,6 +189,74 @@ const IDLE_SAMPLE_INTERVAL: Duration = Duration::from_secs(15);
 const IDLE_PROC_HYGIENE_INTERVAL: Duration = Duration::from_secs(60);
 
 impl DaemonState {
+    fn build_passive_snapshot(
+        &self,
+        config: &Config,
+        backend: &dyn PlatformBackend,
+        as_of_unix_ms: u64,
+    ) -> Result<SnapshotDocument, String> {
+        let now = Instant::now();
+        let active_leases = self.leases.summaries_passive(now);
+        #[cfg(target_os = "linux")]
+        let adjusted = self
+            .startup
+            .available(self.latest_telemetry.as_ref(), &active_leases);
+        #[cfg(not(target_os = "linux"))]
+        let adjusted = self.latest_telemetry.clone();
+        let mut budget = evaluate_budget(
+            &BudgetRequest::default(),
+            config,
+            self.governor.level(),
+            adjusted.as_ref(),
+            self.latest_root_fs.as_ref(),
+            &active_leases,
+        );
+        let io = self.io.preview(now);
+        let retry_ms = if io.deferred {
+            budget.decision = BudgetDecision::Deny;
+            budget.reasons.push(io.reason.clone());
+            io.retry_ms
+        } else {
+            if budget.reasons.is_empty() {
+                budget.reasons.push(io.reason.clone());
+            }
+            0
+        };
+        #[cfg(target_os = "linux")]
+        let journal = Some(self.history.journal_parts());
+        #[cfg(not(target_os = "linux"))]
+        let journal = None;
+        let parts = SnapshotParts {
+            capabilities: backend.capabilities(),
+            governor: self.governor.level(),
+            sampled_unix_ms: self.latest_sampled_unix_ms,
+            as_of_unix_ms,
+            memory_some_avg10: self
+                .latest_telemetry
+                .as_ref()
+                .and_then(|t| t.psi.memory)
+                .map(|p| p.some.avg10),
+            io_some_avg10: self
+                .latest_telemetry
+                .as_ref()
+                .and_then(|t| t.psi.io)
+                .map(|p| p.some.avg10),
+            build_slots: config.builds.max_concurrent_builds.max(1) as u64,
+            build_slots_used: active_leases.iter().filter(|l| l.slot == "build").count() as u64,
+            startup_slots: 1,
+            startup_slots_used: active_leases.iter().filter(|l| l.slot == "startup").count() as u64,
+            lease_count: active_leases.len() as u64,
+            reserved_bytes: self.leases.reserved_bytes(),
+            available_ram_bytes: adjusted.as_ref().map(|t| t.memory.available_bytes),
+            available_disk_bytes: self.latest_root_fs.as_ref().map(|f| f.available_bytes),
+            decision: budget.decision,
+            reasons: budget.reasons,
+            retry_ms,
+            journal,
+        };
+        assemble(&parts)
+    }
+
     fn io_admission(&mut self, now: Instant) -> rcop_ipc::IoAdmission {
         let result = self.io.admission(now);
         #[cfg(target_os = "linux")]
@@ -603,7 +680,19 @@ pub fn main() -> ExitCode {
         last_proc_scan: Instant::now(),
     };
 
+    let mut mesh_adapter = MeshAdapter::new(
+        args.mesh || config.mesh.enabled,
+        args.mesh_socket
+            .or_else(|| config.mesh.meshd_socket.clone()),
+        config.mesh.export_interval_ms,
+    );
+
     state.sample_and_evaluate(Instant::now(), true);
+    if mesh_adapter.is_enabled() {
+        if let Ok(doc) = state.build_passive_snapshot(&config, &backend, unix_now_ms()) {
+            mesh_adapter.publish_snapshot(&doc);
+        }
+    }
 
     let expected_uid = current_uid();
     run_accept_loop(
@@ -614,10 +703,13 @@ pub fn main() -> ExitCode {
         hardware,
         &backend,
         &mut state,
+        &mesh_adapter,
         #[cfg(target_os = "linux")]
         psi_monitor.as_mut(),
         signal_wake_read_fd,
     );
+
+    mesh_adapter.withdraw();
 
     SIGNAL_WAKE_WRITE_FD.store(-1, Ordering::SeqCst);
     state.thaw_all_scopes();
@@ -649,6 +741,7 @@ fn run_accept_loop(
     hardware: HostHardware,
     backend: &dyn PlatformBackend,
     state: &mut DaemonState,
+    mesh_adapter: &MeshAdapter,
     #[cfg(target_os = "linux")] mut psi_monitor: Option<&mut PsiMonitor>,
     signal_wake_read_fd: Option<RawFd>,
 ) {
@@ -750,6 +843,13 @@ fn run_accept_loop(
                         let memory_event =
                             sources.iter().any(|s| *s != rcop_linux::psi::PsiSource::Io);
                         state.sample_and_evaluate(now, memory_event);
+                        if mesh_adapter.is_enabled() {
+                            if let Ok(doc) =
+                                state.build_passive_snapshot(config, backend, unix_now_ms())
+                            {
+                                mesh_adapter.publish_snapshot(&doc);
+                            }
+                        }
                         last_sample = now;
                     }
                 }
@@ -759,6 +859,11 @@ fn run_accept_loop(
         let now = Instant::now();
         if now.duration_since(last_sample) >= sample_interval {
             state.sample_and_evaluate(now, false);
+            if mesh_adapter.is_enabled() {
+                if let Ok(doc) = state.build_passive_snapshot(config, backend, unix_now_ms()) {
+                    mesh_adapter.publish_snapshot(&doc);
+                }
+            }
             last_sample = now;
         }
 
@@ -978,67 +1083,11 @@ fn handle_client(
                 },
                 None => SnapshotQuery::default(),
             };
-            let now = Instant::now();
-            let active_leases = state.leases.summaries(now);
-            #[cfg(target_os = "linux")]
-            let adjusted = state
-                .startup
-                .available(state.latest_telemetry.as_ref(), &active_leases);
-            #[cfg(not(target_os = "linux"))]
-            let adjusted = state.latest_telemetry.clone();
-            let mut budget = evaluate_budget(
-                &BudgetRequest::default(),
+            match state.build_passive_snapshot(
                 config,
-                state.governor.level(),
-                adjusted.as_ref(),
-                state.latest_root_fs.as_ref(),
-                &active_leases,
-            );
-            let io = state.io.preview(now);
-            let retry_ms = if io.deferred {
-                budget.decision = BudgetDecision::Deny;
-                budget.reasons.push(io.reason.clone());
-                io.retry_ms
-            } else {
-                if budget.reasons.is_empty() {
-                    budget.reasons.push(io.reason.clone());
-                }
-                0
-            };
-            #[cfg(target_os = "linux")]
-            let journal = Some(state.history.journal_parts());
-            #[cfg(not(target_os = "linux"))]
-            let journal = None;
-            let parts = SnapshotParts {
-                capabilities: backend.capabilities(),
-                governor: state.governor.level(),
-                sampled_unix_ms: state.latest_sampled_unix_ms,
-                as_of_unix_ms: query.as_of_unix_ms.unwrap_or_else(unix_now_ms),
-                memory_some_avg10: state
-                    .latest_telemetry
-                    .as_ref()
-                    .and_then(|t| t.psi.memory)
-                    .map(|p| p.some.avg10),
-                io_some_avg10: state
-                    .latest_telemetry
-                    .as_ref()
-                    .and_then(|t| t.psi.io)
-                    .map(|p| p.some.avg10),
-                build_slots: config.builds.max_concurrent_builds.max(1) as u64,
-                build_slots_used: active_leases.iter().filter(|l| l.slot == "build").count() as u64,
-                startup_slots: 1,
-                startup_slots_used: active_leases.iter().filter(|l| l.slot == "startup").count()
-                    as u64,
-                lease_count: active_leases.len() as u64,
-                reserved_bytes: state.leases.reserved_bytes(),
-                available_ram_bytes: adjusted.as_ref().map(|t| t.memory.available_bytes),
-                available_disk_bytes: state.latest_root_fs.as_ref().map(|f| f.available_bytes),
-                decision: budget.decision,
-                reasons: budget.reasons,
-                retry_ms,
-                journal,
-            };
-            match assemble(&parts) {
+                backend,
+                query.as_of_unix_ms.unwrap_or_else(unix_now_ms),
+            ) {
                 Ok(doc) => {
                     let resp = IpcResponse::ok(req.id, doc);
                     let _ = write_frame(&mut writer, &resp);
