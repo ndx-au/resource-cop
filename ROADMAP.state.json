@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T07:24:00Z",
+  "reconciled_at_utc": "2026-12-15T07:51:15Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "a50fd295e71acebf905a380dc67691b50deb02122e615275a6098c4ca3c558b1",
   "phases": [
@@ -1840,13 +1840,14 @@
           ],
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-15T06:59:46Z",
+          "updated_at_utc": "2026-12-15T07:51:05Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/commit/6fe331d469b5fbc87bb3cfc83c2a20dadc249fbd"
+            "https://github.com/ndx-au/resource-cop/commit/6fe331d469b5fbc87bb3cfc83c2a20dadc249fbd",
+            "https://github.com/ndx-au/resource-cop/commit/b8e4561494c94f6eb2d83c8bc222fcdf69777c71"
           ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T06:59:46Z"
+          "updated_at": "2026-12-15T07:51:05Z"
         },
         {
           "id": "P16-S02",
@@ -1916,11 +1917,11 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T07:23:45Z",
+          "updated_at_utc": "2026-12-15T07:51:08Z",
           "evidence_links": [],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T07:23:45Z"
+          "updated_at": "2026-12-15T07:51:08Z"
         }
       ],
       "flags": []
@@ -1937,5 +1938,5 @@
       ]
     }
   ],
-  "reconciled_at": "2026-12-15T07:24:00Z"
+  "reconciled_at": "2026-12-15T07:51:15Z"
 }
