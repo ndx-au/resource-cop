@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T09:10:02Z",
+  "reconciled_at_utc": "2026-12-15T09:28:33Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "1c7e7a085da36b5d911b279508d1cd13bb438692ab1aa2cd685ce9266cf16917",
   "phases": [
@@ -1933,8 +1933,8 @@
       "id": "P17",
       "milestone": "M7",
       "title": "Bounded provider cost and live handoff",
-      "status": "composed",
-      "earliest_eligible_slice": "P17-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P17-S04",
       "slices": [
         {
           "id": "P17-S01",
@@ -1944,13 +1944,16 @@
           "dependencies": [
             "P16-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T09:08:56Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T09:27:08Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/e7ad43ca6749bd2eafda0e9ee482f4919d289427",
+            "https://github.com/ndx-au/resource-cop/issues/91"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T09:08:56Z"
+          "updated_at": "2026-12-15T09:27:08Z"
         },
         {
           "id": "P17-S02",
@@ -1960,13 +1963,16 @@
           "dependencies": [
             "P17-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T09:09:03Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T09:27:29Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/e7ad43ca6749bd2eafda0e9ee482f4919d289427",
+            "https://github.com/ndx-au/resource-cop/issues/92"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T09:09:03Z"
+          "updated_at": "2026-12-15T09:27:29Z"
         },
         {
           "id": "P17-S03",
@@ -1977,13 +1983,16 @@
             "P17-S01",
             "P17-S02"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T09:09:16Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T09:27:33Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/e7ad43ca6749bd2eafda0e9ee482f4919d289427",
+            "https://github.com/ndx-au/resource-cop/issues/93"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T09:09:16Z"
+          "updated_at": "2026-12-15T09:27:33Z"
         },
         {
           "id": "P17-S04",
@@ -1997,11 +2006,13 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T09:09:23Z",
-          "evidence_links": [],
+          "updated_at_utc": "2026-12-15T09:27:51Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/94"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T09:09:23Z"
+          "updated_at": "2026-12-15T09:27:51Z"
         },
         {
           "id": "P17-S05",
@@ -2013,15 +2024,19 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T09:09:30Z",
-          "evidence_links": [],
-          "blocking_links": [],
+          "updated_at_utc": "2026-12-15T09:27:53Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/95"
+          ],
+          "blocking_links": [
+            "external:meshd-not-installed-on-build-host"
+          ],
           "flags": [],
-          "updated_at": "2026-12-15T09:09:30Z"
+          "updated_at": "2026-12-15T09:27:53Z"
         }
       ],
       "flags": []
     }
   ],
-  "reconciled_at": "2026-12-15T09:10:02Z"
+  "reconciled_at": "2026-12-15T09:28:33Z"
 }
