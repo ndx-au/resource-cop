@@ -3,7 +3,7 @@
 **Suite extension.** Enter P13 for new NDU work. Reconcile earlier gates independently. See the final milestone below.
 
 - **Authoritative PRD:** [PRD.md](PRD.md) (Finalized v1.0, grounded in [insight.md](insight.md))
-- **Plan Revision:** `1.2` (2026-12-15)
+- **Plan Revision:** `1.3` (2026-12-15)
 - **Execution Workflow:** [AGENTS.md](AGENTS.md) — Compose phase slices at phase entry via `$ndx-compose-workslices Pnn`, track live execution on GitHub issues, and record derived state in `ROADMAP.state.json` once the first real issue mappings exist.
 
 ---
@@ -326,11 +326,21 @@ NDU owns release assembly, shared assets and meshd. Start with ndx-au/ndu revisi
 
 ### P13 — Passive snapshot for local consumers
 
-**M6 entry.** Use existing daemon and IPC fixtures. P11 observation continues independently.
+**Entry.** M6. Use existing daemon and IPC fixtures. P11 observation continues independently. Pin ndx-au/ndu revision `09d0941` (`protocol/README.md`, `protocol/examples/summary.json`) as the mesh fixture. Mesh export is P14. Keep [#64](https://github.com/ndx-au/resource-cop/issues/64), [#65](https://github.com/ndx-au/resource-cop/issues/65), [#69](https://github.com/ndx-au/resource-cop/issues/69), and [#70](https://github.com/ndx-au/resource-cop/issues/70) open.
 
-**Outcome.** Define versioned rcop snapshot --json. Separate observation from lease housekeeping. Expose capability flags, sample age, capacity, admission explanation, pressure and journal coverage. Resolve the pinned benchmark gap with a bounded export or explicit truncation and a separate full-history fixture.
+**Outcome.** Define versioned `rcop snapshot --json`. Separate observation from lease housekeeping. Expose capability flags, sample age, capacity, admission explanation, pressure and journal coverage. Resolve the pinned benchmark gap with a bounded export or explicit truncation and a separate full-history fixture.
 
-**Exit gates.** Prove repeated queries cause zero lease changes, reservations, writes, sampling resets or cleanup. Test expiry boundaries, offline and stale states. Distinguish a 256-entry journal from a 1,000-event fixture. Give Ops Man conformance examples.
+**Exit.** Prove repeated queries cause zero lease changes, reservations, writes, sampling resets or cleanup. Test expiry boundaries, offline and stale states. Distinguish a 256-entry journal from a 1,000-event fixture. Give Ops Man conformance examples.
+
+**Workslice mappings** — Composed at P13 entry (`P13-S01` through `P13-S05`). Earliest eligible slice: `P13-S01` ([#71](https://github.com/ndx-au/resource-cop/issues/71)).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P13-S01` | [#71](https://github.com/ndx-au/resource-cop/issues/71) | Publish the versioned read-only snapshot contract | `P08-S02`, `P09-S02`, `P10-S02`, `P12-S02` |
+| `P13-S02` | [#72](https://github.com/ndx-au/resource-cop/issues/72) | Serve `rcop snapshot --json` without lease housekeeping | `P13-S01` |
+| `P13-S03` | [#73](https://github.com/ndx-au/resource-cop/issues/73) | Report offline, stale, and expiry boundaries | `P13-S02` |
+| `P13-S04` | [#74](https://github.com/ndx-au/resource-cop/issues/74) | Separate the 256-entry journal from the 1000-event fixture | `P13-S01`, `P13-S02` |
+| `P13-S05` | [#75](https://github.com/ndx-au/resource-cop/issues/75) | Independently verify passive snapshots and Ops Man examples | `P13-S03`, `P13-S04` |
 
 ### P14 — Resource pressure mesh summary
 
