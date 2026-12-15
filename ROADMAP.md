@@ -418,3 +418,20 @@ Use the [NDU contract](https://github.com/ndx-au/ndu/tree/main/protocol) and [P0
 | `P17-S03` | [#93](https://github.com/ndx-au/resource-cop/issues/93) | Verify 90 s outage local-read continuity and known-bad controls | `P17-S01`, `P17-S02` |
 | `P17-S04` | [#94](https://github.com/ndx-au/resource-cop/issues/94) | Independently verify P17 local bounded provider cost gates and known-bad controls | `P17-S01`, `P17-S02`, `P17-S03` |
 | `P17-S05` | [#95](https://github.com/ndx-au/resource-cop/issues/95) | External qualification: Pinned `meshd` and Ops Man live observation handoff | `P17-S04` |
+
+## M8 · Short-lived workload attribution
+
+### P18 — Observe recurring service failures and CPU cost
+
+**Entry.** Use the P11 observation protocol and a disposable Linux fixture. The workspace CI repair is eligible immediately. Neither live access nor mesh acceptance blocks fixture development.
+
+**Outcome.** Restore the strict CI matrix and report recurring service failures that occur between normal sampling ticks. Attribute measured CPU cost to stable service identity across restarts, disclose missing accounting, and expose local diagnostics without changing resource enforcement or mesh fields.
+
+**Exit.** Independently verify a short-lived service restarting repeatedly across sample gaps, threshold boundaries, calm periods, recovery, resets, disabled sources and passive read immutability. Check the restart and CPU counters against independent fixture evidence, bound local overhead, and prove that observations leave governor and admission decisions unchanged. Keep the real-host qualification separate.
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P18-S01` | [#96](https://github.com/ndx-au/resource-cop/issues/96) | Restore workspace lint and test matrix | — |
+| `P18-S02` | [#97](https://github.com/ndx-au/resource-cop/issues/97) | Observe recurring service restarts across sample gaps | `P11-S01` |
+| `P18-S03` | [#98](https://github.com/ndx-au/resource-cop/issues/98) | Report restart storms and CPU cost without changing policy | `P18-S02` |
+| `P18-S04` | [#99](https://github.com/ndx-au/resource-cop/issues/99) | Independently verify field-like restart observation and cost | `P18-S01`, `P18-S02`, `P18-S03` |

@@ -13,8 +13,8 @@
 | --- | --- | --- | --- | --- | --- |
 | P11-S01 | #62 | CLOSED | 69deebe | PASS | Matched week and rejection controls |
 | P11-S02 | #63 | CLOSED | 69deebe | PASS | [Coverage and skipped thaw controls](https://github.com/ndx-au/resource-cop/issues/63#issuecomment-7716201585) |
-| P11-S03 | #64 | OPEN | 69deebe | PENDING | F02 requires real builds and recovery |
-| P11-S04 | #65 | OPEN | 69deebe | PENDING | F03 requires an opted-in operator |
+| P11-S03 | #64 | OPEN | 69deebe | PENDING | F02 build capture is ready for independent review |
+| P11-S04 | #65 | OPEN | 69deebe | PENDING | F03 field capture missed service attribution and recovery |
 
 ## Open findings under [protocol v2](docs/headless.md)
 
@@ -22,11 +22,11 @@ The pass logs below retain the original duration checks for audit only.
 
 - [ ] **F02** (Blocker) — P11-S03 (#64), external qualification
   - First seen in pass 1 at 4902a71. Last checked in pass 2 at 69deebe.
-  - Retain the reset rehearsal. Verify a real cold build, test, warm repeat, concurrent refusal and settled writeback. Require idle CPU below 0.2% of one core, RSS plus swap below 12 MiB throughout and below 8 MiB in recovery. Review the pinned revision, protections and counters independently.
+  - Retain the reset rehearsal. Verify a real cold build, test, warm repeat, concurrent refusal and settled writeback. Require idle CPU below 0.2% of one core, RSS plus swap below 12 MiB throughout and below 8 MiB in recovery. Review the pinned revision, protections and counters independently. A recorded cold build, two passing test runs and a concurrent refusal matched 420,773,888 bytes after settled writeback. Independent review of the build capture and prior reset evidence remains required.
 - [ ] **F03** (Blocker) — P11-S04 (#65), external qualification
   - First seen in pass 1 at 4902a71. Last checked in pass 2 at 69deebe.
   - Use the matched activity and recovery protocol on an opted-in host in parallel with #64. Run `python3 scripts/p11-report.py --revision "$SHA" "$PRIVATE_JSON"` and have a reviewer check coverage, attribution, raw provenance and all limits privately.
-  - No operator measurements are available. Publish only aggregate evidence and digests.
+  - A paired operator capture matched 24 probes with p95 command latency up 3.82%. Both provider frames omitted the recurring service, and the capture lacks completed recovery. Keep the issue open and retest attribution after P18. Publish only aggregate evidence and digests.
 
 ## Verified fixed (awaiting full phase clearance)
 
