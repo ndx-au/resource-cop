@@ -250,6 +250,7 @@ fn opted_in_daemon_exports_redacted_mesh_summary_with_zero_inet_sockets_and_zero
     drop(guard);
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn negative_control_unisolated_background_tick_reproduces_retained_count_race() {
     let dir = tempdir().unwrap();
