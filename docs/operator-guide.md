@@ -49,7 +49,7 @@ rcop clean --dry-run --json
 ```sh
 resource-copd --incidents-dir /path/to/incidents
 rcop incidents --history --last 10 # Linux only
-rcop incidents --previous-boot --last 20 --json
+rcop incidents --previous-boot --last 20 --json # Linux only
 ```
 
 - **Default paths:** `$XDG_STATE_HOME/resource-cop/incidents`, falling back to `$HOME/.local/state/resource-cop/incidents`, or the system state directory (`/var/lib/resource-cop/incidents` under systemd).

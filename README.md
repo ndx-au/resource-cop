@@ -65,7 +65,7 @@ directory as the daemon owner. No running daemon is needed for history.
 
 ```sh
 rcop incidents --history --last 10 # Linux only
-rcop incidents --previous-boot --last 20 --json
+rcop incidents --previous-boot --last 20 --json # Linux only
 rcop status --json
 ```
 
