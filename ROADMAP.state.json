@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T21:41:21Z",
+  "reconciled_at_utc": "2026-12-15T21:54:21Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "b7572bb742370461361aac0948a4dd4929a35efaaaab0dbe45eebdde17b0aaa0",
   "phases": [
@@ -2042,8 +2042,8 @@
       "id": "P18",
       "milestone": "M8",
       "title": "Observe recurring service failures and CPU cost",
-      "status": "composed",
-      "earliest_eligible_slice": "P18-S01",
+      "status": "partial",
+      "earliest_eligible_slice": "P18-S04",
       "flags": [],
       "slices": [
         {
@@ -2051,14 +2051,16 @@
           "issue_number": 96,
           "dependencies": [],
           "flags": [],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/96#issuecomment-7751093839"
+          ],
           "blocking_links": [],
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/96",
           "title": "[P18-S01] Restore workspace lint and test matrix",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T21:40:09Z",
-          "updated_at": "2026-12-15T21:40:09Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T21:54:17Z",
+          "updated_at": "2026-12-15T21:54:17Z"
         },
         {
           "id": "P18-S02",
@@ -2067,14 +2069,16 @@
             "P11-S01"
           ],
           "flags": [],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/97#issuecomment-7751037376"
+          ],
           "blocking_links": [],
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/97",
           "title": "[P18-S02] Observe recurring service restarts across sample gaps",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T21:40:59Z",
-          "updated_at": "2026-12-15T21:40:59Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T21:53:30Z",
+          "updated_at": "2026-12-15T21:53:30Z"
         },
         {
           "id": "P18-S03",
@@ -2083,14 +2087,16 @@
             "P18-S02"
           ],
           "flags": [],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/98#issuecomment-7751037989"
+          ],
           "blocking_links": [],
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/98",
           "title": "[P18-S03] Report restart storms and CPU cost without changing policy",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T21:41:01Z",
-          "updated_at": "2026-12-15T21:41:01Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T21:53:31Z",
+          "updated_at": "2026-12-15T21:53:31Z"
         },
         {
           "id": "P18-S04",
@@ -2101,17 +2107,19 @@
             "P18-S03"
           ],
           "flags": [],
-          "evidence_links": [],
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/issues/99#issuecomment-7751076225"
+          ],
           "blocking_links": [],
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/99",
           "title": "[P18-S04] Independently verify field-like restart observation and cost",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T21:41:02Z",
-          "updated_at": "2026-12-15T21:41:02Z"
+          "updated_at_utc": "2026-12-15T21:53:33Z",
+          "updated_at": "2026-12-15T21:53:33Z"
         }
       ]
     }
   ],
-  "reconciled_at": "2026-12-15T14:46:47Z"
+  "reconciled_at": "2026-12-15T21:54:21Z"
 }
