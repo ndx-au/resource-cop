@@ -58,6 +58,12 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Print the versioned passive service restart and CPU observation.
+    Services {
+        /// Output schema v1 JSON.
+        #[arg(long, required = true)]
+        json: bool,
+    },
     /// Print the versioned read-only observation snapshot.
     Snapshot {
         /// Print the schema v1 snapshot document. Required.
@@ -557,6 +563,17 @@ fn main() -> ExitCode {
                             }
                         }
                     }
+                    ExitCode::SUCCESS
+                }
+                Err(msg) => print_offline_error(&msg, json),
+            }
+        }
+        Commands::Services { json } => {
+            match resolve_socket(cli.socket).and_then(|sock| {
+                send_rpc::<serde_json::Value>(&sock, RpcMethod::ServiceObservation)
+            }) {
+                Ok(doc) => {
+                    println!("{doc}");
                     ExitCode::SUCCESS
                 }
                 Err(msg) => print_offline_error(&msg, json),

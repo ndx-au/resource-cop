@@ -161,6 +161,11 @@ impl WindowsDaemonState {
         };
         let id = req.id;
         match req.method {
+            RpcMethod::ServiceObservation => serde_json::to_string(&IpcResponse::ok(
+                id,
+                serde_json::json!({"schema_version": 1, "status": "unsupported", "services": []}),
+            ))
+            .unwrap_or_default(),
             RpcMethod::StartupLease => {
                 serde_json::to_string(&IpcResponse::<serde_json::Value>::err(
                     id,

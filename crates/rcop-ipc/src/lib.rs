@@ -103,6 +103,7 @@ pub enum RpcMethod {
     Incidents,
     SetProfile,
     Snapshot,
+    ServiceObservation,
 }
 
 /// Versioned JSON-RPC request envelope.
@@ -572,6 +573,7 @@ pub fn decode_and_validate_request(
         Some("incidents") => RpcMethod::Incidents,
         Some("set_profile") => RpcMethod::SetProfile,
         Some("snapshot") => RpcMethod::Snapshot,
+        Some("service_observation") => RpcMethod::ServiceObservation,
         Some(other) => {
             return Err(IpcResponse::err(
                 id,

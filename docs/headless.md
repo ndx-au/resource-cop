@@ -156,3 +156,40 @@ matching process, system and journal write deltas. Report only the aggregate
 JSON, build digests and verdict. A short sampled memory check covers the hard
 ceiling at the observation points only. Run the separate real build check for #64. The guest
 rehearsal cannot replace #65. Discard the disposable guest after review.
+
+## Passive service restart observation (Linux)
+
+Opt in at daemon startup with one or more `--observe-service UNIT.service` arguments.
+Add `--observe-user-services` to query the current user's systemd manager. The
+default scope for an opted-in observer is the system manager. It accepts at most
+16 explicit names. No pattern matching or unit discovery is performed.
+
+Read the latest local sample with `rcop services --json`. This schema v1
+document reports source status, scope, sample time and age, interval duration,
+and per-service restart delta, state, CPU delta and coverage. No service
+identifiers are included in mesh telemetry. The read returns a cached snapshot.
+It never renews leases, triggers sampling, writes journal entries or changes
+admission or containment.
+
+The observer reads service-level systemd counters once every 15 seconds from a
+separate worker, with one source command and a one-second timeout. Two or more
+automatic restarts in an adjacent sample interval (at most 30 seconds) indicate
+a restart storm. A smaller valid delta following a storm indicates recovery.
+Startup, calm, a one-off restart, a reset, an unavailable source and stale data
+remain distinct. A missing sample breaks counter continuity. This is a sampled
+state, with no notification sent on every poll.
+
+A CPU delta is complete only for two valid monotonic readings from the same
+invocation with no intervening restart. A changed invocation, reset or missed
+endpoint can leave partial or unavailable coverage. In that case the delta is
+null, even when restart activity is known. In particular, the observer can show
+a restart storm while the CPU time of short-lived invocations is unavailable.
+Do not interpret null as free work. Use independent service CPU accounting or
+journal records for exact attribution in such a case.
+
+In a disposable Linux user session with systemd, run
+`python3 scripts/p18-service.py DAEMON CLI --scratch PRIVATE_DIR` with the two
+built binaries and a private scratch directory. The fixture starts a service
+that fails after one second and retries after five seconds. It compares counted
+restarts against fixture starts and checks repeated reads against unchanged
+observer and journal state.

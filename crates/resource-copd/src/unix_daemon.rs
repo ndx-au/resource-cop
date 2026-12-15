@@ -141,6 +141,16 @@ struct Args {
     #[arg(long, value_name = "PATH")]
     mesh_socket: Option<PathBuf>,
 
+    /// Observe a named systemd .service, up to 16 (Linux only, disabled by default).
+    #[cfg(target_os = "linux")]
+    #[arg(long, value_name = "UNIT")]
+    observe_service: Vec<String>,
+
+    /// Observe the user manager instead of the system manager.
+    #[cfg(target_os = "linux")]
+    #[arg(long, requires = "observe_service")]
+    observe_user_services: bool,
+
     /// Override background sample/recorder interval in milliseconds.
     #[arg(long, value_name = "MS")]
     sample_interval_ms: Option<u64>,
@@ -153,9 +163,13 @@ struct ThrottledScope {
 }
 
 #[cfg(target_os = "linux")]
+mod services;
+#[cfg(target_os = "linux")]
 mod startup;
 
 struct DaemonState {
+    #[cfg(target_os = "linux")]
+    service_observer: services::Observer,
     #[cfg(target_os = "linux")]
     startup: startup::Provider,
     hardening: HardeningStatus,
@@ -637,6 +651,11 @@ pub fn main() -> ExitCode {
             return ExitCode::from(u8::try_from(code).unwrap_or(1).max(1));
         }
     };
+    #[cfg(target_os = "linux")]
+    if let Err(error) = services::validate(&args.observe_service) {
+        eprintln!("error: {error}");
+        return ExitCode::FAILURE;
+    }
     #[cfg(not(target_os = "macos"))]
     let backend = LinuxBackend::new();
     #[cfg(target_os = "macos")]
@@ -734,6 +753,11 @@ pub fn main() -> ExitCode {
     let proc_root = args.proc_root.unwrap_or_else(|| PathBuf::from("/proc"));
     let incidents_dir = args.incidents_dir.unwrap_or_else(default_incidents_dir);
     let mut state = DaemonState {
+        #[cfg(target_os = "linux")]
+        service_observer: services::Observer::start(
+            args.observe_service,
+            args.observe_user_services,
+        ),
         hardening,
         scan_pool,
         allowlist: ProtectedAllowlist::new(std::process::id()),
@@ -1039,6 +1063,14 @@ fn handle_client(
     };
 
     match req.method {
+        RpcMethod::ServiceObservation => {
+            #[cfg(target_os = "linux")]
+            let doc = state.service_observer.snapshot();
+            #[cfg(not(target_os = "linux"))]
+            let doc =
+                serde_json::json!({"schema_version": 1, "status": "unsupported", "services": []});
+            let _ = write_frame(&mut writer, &IpcResponse::ok(req.id, doc));
+        }
         RpcMethod::StartupLease => {
             #[cfg(target_os = "linux")]
             let resp = startup::handle(state, config, creds.pid.max(0) as u32, req);
