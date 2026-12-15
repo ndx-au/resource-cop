@@ -48,7 +48,7 @@ rcop clean --dry-run --json
 
 ```sh
 resource-copd --incidents-dir /path/to/incidents
-rcop incidents --history --last 10
+rcop incidents --history --last 10 # Linux only
 rcop incidents --previous-boot --last 20 --json
 ```
 

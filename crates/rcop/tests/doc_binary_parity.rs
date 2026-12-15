@@ -76,7 +76,15 @@ fn check_doc_commands(markdown: &str, rcop: &Path, daemon: &Path) -> Result<(), 
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+        let command = if let Some(command) = trimmed.strip_suffix(" # Linux only") {
+            if !cfg!(target_os = "linux") {
+                continue;
+            }
+            command
+        } else {
+            trimmed
+        };
+        let tokens: Vec<&str> = command.split_whitespace().collect();
         if tokens.is_empty() {
             continue;
         }

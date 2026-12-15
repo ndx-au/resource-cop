@@ -64,7 +64,7 @@ or the system state directory when neither is available. Read the same
 directory as the daemon owner. No running daemon is needed for history.
 
 ```sh
-rcop incidents --history --last 10
+rcop incidents --history --last 10 # Linux only
 rcop incidents --previous-boot --last 20 --json
 rcop status --json
 ```
