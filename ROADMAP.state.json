@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T07:51:15Z",
+  "reconciled_at_utc": "2026-12-15T09:06:14Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "a50fd295e71acebf905a380dc67691b50deb02122e615275a6098c4ca3c558b1",
   "phases": [
@@ -1826,8 +1826,8 @@
       "id": "P16",
       "milestone": "M7",
       "title": "Pressure accuracy during link failures",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P16-S05",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P16-S01",
@@ -1915,13 +1915,16 @@
             "P16-S03",
             "P16-S04"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T07:51:08Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T09:06:14Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/815b90298ddb6ab5dc1b5d1096cd8fde0d374129",
+            "https://github.com/ndx-au/resource-cop/issues/90#issuecomment-7729495872"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T07:51:08Z"
+          "updated_at": "2026-12-15T09:06:14Z"
         }
       ],
       "flags": []
@@ -1938,5 +1941,5 @@
       ]
     }
   ],
-  "reconciled_at": "2026-12-15T07:51:15Z"
+  "reconciled_at": "2026-12-15T09:06:14Z"
 }
