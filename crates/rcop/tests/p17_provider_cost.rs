@@ -260,8 +260,17 @@ fn p17_s01_status_reports_separate_daemon_and_exporter_telemetry() {
         .cost_telemetry
         .expect("cost_telemetry present when mesh disabled");
     assert_eq!(cost_off.daemon.upstream_sampler_count, 1);
-    assert!(cost_off.daemon.rss_bytes > 0);
-    assert!(cost_off.daemon.open_handles > 0);
+    #[cfg(target_os = "linux")]
+    {
+        assert!(cost_off.daemon.rss_bytes > 0);
+        assert!(cost_off.daemon.open_handles > 0);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        // These two daemon counters use /proc and report zero when absent.
+        assert_eq!(cost_off.daemon.rss_bytes, 0);
+        assert_eq!(cost_off.daemon.open_handles, 0);
+    }
     assert!(!cost_off.exporter.enabled);
     assert_eq!(cost_off.exporter.worker_count, 0);
     assert_eq!(cost_off.exporter.sampler_count, 0);
