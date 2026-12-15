@@ -3,7 +3,7 @@
 **Suite extension.** Enter P13 for new NDU work. Reconcile earlier gates independently. See the final milestone below.
 
 - **Authoritative PRD:** [PRD.md](PRD.md) (Finalized v1.0, grounded in [insight.md](insight.md))
-- **Plan Revision:** `1.3` (2026-12-15)
+- **Plan Revision:** `1.4` (2026-12-15)
 - **Execution Workflow:** [AGENTS.md](AGENTS.md) — Compose phase slices at phase entry via `$ndx-compose-workslices Pnn`, track live execution on GitHub issues, and record derived state in `ROADMAP.state.json` once the first real issue mappings exist.
 
 ---
@@ -344,11 +344,21 @@ NDU owns release assembly, shared assets and meshd. Start with ndx-au/ndu revisi
 
 ### P14 — Resource pressure mesh summary
 
-**M6 entry.** P13 and NDU P02 fixtures. Use local fixture contracts until available.
+**M6 entry.** P13 and NDU P02 fixtures. Use local fixture contracts until available (NDU P02 is not yet published on `ndx-au/ndu`, so pin `09d0941` and local synthetic fixtures without blocking). Keep [#64](https://github.com/ndx-au/resource-cop/issues/64), [#65](https://github.com/ndx-au/resource-cop/issues/65), [#69](https://github.com/ndx-au/resource-cop/issues/69), and [#70](https://github.com/ndx-au/resource-cop/issues/70) open.
 
 **Outcome.** Provide explicit mesh participation and a passive adapter exporting only aggregate pressure, governor level and capacity bands through local meshd IPC. No network listener in the governor.
 
 **Exit gates.** Prove zero mesh traffic by default, no raw workload details, paths, PIDs or lease handles in output and no dependence on a mesh client for governance. Test daemon absence and overload.
+
+**Workslice mappings** — Composed at P14 entry (`P14-S01` through `P14-S05`). Earliest eligible slice: `P14-S01` ([#76](https://github.com/ndx-au/resource-cop/issues/76)).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P14-S01` | [#76](https://github.com/ndx-au/resource-cop/issues/76) | Pin local mesh summary v1 contract and synthetic fixtures | `P13-S05` |
+| `P14-S02` | [#77](https://github.com/ndx-au/resource-cop/issues/77) | Enforce default-off opt-in mesh participation and zero network listener | `P14-S01` |
+| `P14-S03` | [#78](https://github.com/ndx-au/resource-cop/issues/78) | Serve passive local meshd IPC adapter with strict field redaction | `P14-S01`, `P14-S02`, `P13-S02` |
+| `P14-S04` | [#79](https://github.com/ndx-au/resource-cop/issues/79) | Guarantee governor independence under meshd absence and overload | `P14-S02`, `P14-S03` |
+| `P14-S05` | [#80](https://github.com/ndx-au/resource-cop/issues/80) | Independently verify P14 mesh summary gates and known-bad controls | `P14-S03`, `P14-S04` |
 
 ### P15 — Operator guidance and public beta
 
