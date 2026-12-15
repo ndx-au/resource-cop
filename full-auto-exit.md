@@ -1,61 +1,76 @@
 # Full-Auto Exit Report
 
-- **Repository** `ndx-au/resource-cop` (`main`)
-- **Started UTC** 2026-12-14T22:06:16Z · **Finished UTC** 2026-12-14T22:37:42Z
-- **Start revision** `cf1c2c7ce164d7ed8f3b65494ef0bd0f22adeef8` · **End revision** `69deebed006efd740a2182f4743c549beb80ae75` (tested implementation before reporting)
-- **Overall outcome** `PARTIAL_WITH_BLOCKERS`
-- **Phases** 12 clean · 1 partial · 0 blocked · 0 unplanned
+- **Repository:** `ndx-au/resource-cop` (`main`)
+- **Started UTC:** `2026-12-15T04:45:05Z` · **Finished UTC:** `2026-12-15T06:30:56Z`
+- **Start revision:** `7522a9e44fcb016e25a8736f06088a0ff8471430` (short `7522a9e`) · **End revision:** `4d8354e8ed0534b1db49c7bcde182fe917263358` (implementation & verification head; followed by state/exit/progress commit)
+- **Overall outcome:** `PARTIAL_WITH_BLOCKERS`
+- **Phases:** `14` clean · `2` partial (`P11`, `P15`) · `0` blocked · `0` unplanned
 
 ## Phase outcome matrix
 
-Fix counts cover this run. The [snapshot](ROADMAP.state.json) records all 68 mappings, including optional pairing. Earlier phases retain their recorded qualification revisions. No new desktop or cross-platform qualification is implied.
+Fix counts cover this run (`P13`–`P15`). Earlier phases (`P00`–`P12`) retain their recorded qualification revisions and evidence in [ROADMAP.state.json](ROADMAP.state.json).
 
-| Phase | Milestone | Status | Fix passes | Closed / total | Retained ledger | Evidence |
+| Phase | Milestone | Status | Fix passes used | Slices closed / total | Retained fix ledger | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| P00 | M0 | PHASE_CLEAN | 0 | 5 / 5 | None | [Bootstrap](https://github.com/ndx-au/resource-cop/issues/6) |
-| P01 | M0 | PHASE_CLEAN | 0 | 7 / 7 | None | [Watchdog](https://github.com/ndx-au/resource-cop/issues/13) |
-| P02 | M1 | PHASE_CLEAN | 0 | 7 / 7 | None | [CLI](https://github.com/ndx-au/resource-cop/issues/20) |
-| P03 | M1 | PHASE_CLEAN | 0 | 7 / 7 | None | [Hygiene](https://github.com/ndx-au/resource-cop/issues/27) |
-| P04 | M2 | PHASE_CLEAN | 0 | 6 / 6 | Historical local copy | [Wayland](https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7407013704) |
-| P05 | M2 | PHASE_CLEAN | 0 | 6 / 6 | Historical local copy | [System installation](https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7406295279) |
-| P06 | M3 | PHASE_CLEAN | 0 | 5 / 5 | None | [macOS](https://github.com/ndx-au/resource-cop/issues/44) |
-| P07 | M3 | PHASE_CLEAN | 0 | 5 / 5 | None | [Windows](https://github.com/ndx-au/resource-cop/issues/49) |
-| P08 | M4 | PHASE_CLEAN | 2 | 4 / 4 | None | [Reset recovery](https://github.com/ndx-au/resource-cop/issues/53) |
-| P09 | M4 | PHASE_CLEAN | 1 | 3 / 3 | None | [I/O deferral](https://github.com/ndx-au/resource-cop/issues/61) |
-| P10 | M4 | PHASE_CLEAN | 0 | 5 / 5 | None | [Storage race](https://github.com/ndx-au/resource-cop/issues/58#issuecomment-7716014842) |
-| P11 | M4 | PARTIAL | 1 | 2 / 4 | [P11](phase-fix-P11.md) | [Debian](https://github.com/ndx-au/resource-cop/issues/64) and [field](https://github.com/ndx-au/resource-cop/issues/65) |
-| P12 | M5 | PHASE_CLEAN | 0 | 3 / 4 (all required) | None | [Provider](https://github.com/ndx-au/resource-cop/issues/68#issuecomment-7716024296) · optional pairing open |
+| `P00` | `M0` | `PHASE_CLEAN` | — (prior) | 5 / 5 | *(none)* | [Bootstrap](https://github.com/ndx-au/resource-cop/issues/6) |
+| `P01` | `M0` | `PHASE_CLEAN` | — (prior) | 7 / 7 | *(none)* | [Watchdog](https://github.com/ndx-au/resource-cop/issues/13) |
+| `P02` | `M1` | `PHASE_CLEAN` | — (prior) | 7 / 7 | *(none)* | [CLI](https://github.com/ndx-au/resource-cop/issues/20) |
+| `P03` | `M1` | `PHASE_CLEAN` | — (prior) | 7 / 7 | *(none)* | [Hygiene](https://github.com/ndx-au/resource-cop/issues/27) |
+| `P04` | `M2` | `PHASE_CLEAN` | — (prior) | 6 / 6 | Historical local copy (`phase-fix-P04.md`) | [Wayland](https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7407013704) |
+| `P05` | `M2` | `PHASE_CLEAN` | — (prior) | 6 / 6 | Historical local copy (`phase-fix-P05.md`) | [System installation](https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7406295279) |
+| `P06` | `M3` | `PHASE_CLEAN` | — (prior) | 5 / 5 | *(none)* | [macOS](https://github.com/ndx-au/resource-cop/issues/44) |
+| `P07` | `M3` | `PHASE_CLEAN` | — (prior) | 5 / 5 | *(none)* | [Windows](https://github.com/ndx-au/resource-cop/issues/49) |
+| `P08` | `M4` | `PHASE_CLEAN` | — (prior) | 4 / 4 | *(none)* | [Reset recovery](https://github.com/ndx-au/resource-cop/issues/53) |
+| `P09` | `M4` | `PHASE_CLEAN` | — (prior) | 3 / 3 | *(none)* | [I/O deferral](https://github.com/ndx-au/resource-cop/issues/61) |
+| `P10` | `M4` | `PHASE_CLEAN` | — (prior) | 5 / 5 | *(none)* | [Storage race](https://github.com/ndx-au/resource-cop/issues/58#issuecomment-7716014842) |
+| `P11` | `M4` | `PARTIAL` | — (prior) | 2 / 4 | `phase-fix-P11.md` | External Debian soak ([#64](https://github.com/ndx-au/resource-cop/issues/64)) & 7-day field trial ([#65](https://github.com/ndx-au/resource-cop/issues/65)) remain open |
+| `P12` | `M5` | `PHASE_CLEAN` | — (prior) | 3 / 4 (all required) | *(none)* | [Provider](https://github.com/ndx-au/resource-cop/issues/68#issuecomment-7716024296) · optional Sleepi pairing ([#69](https://github.com/ndx-au/resource-cop/issues/69)) open |
+| `P13` | `M6` | `PHASE_CLEAN` | 0 | 5 / 5 | *(none)* | Passive snapshot v1 contract, zero-delta queries, 256-entry ring vs 1,000-event fixture, verified on [#75](https://github.com/ndx-au/resource-cop/issues/75#issuecomment-7724233265) |
+| `P14` | `M6` | `PHASE_CLEAN` | 0 | 5 / 5 | *(none)* | Default-off opt-in mesh summary v1, zero network listener, strict redaction, `meshd` fault isolation, verified on [#80](https://github.com/ndx-au/resource-cop/issues/80#issuecomment-7724762804) |
+| `P15` | `M6` | `PARTIAL` | 0 | 4 / 5 | *(none)* | Technical slices `P15-S01`–`P15-S04` verified and closed ([#84](https://github.com/ndx-au/resource-cop/issues/84)); `P15-S05` ([#85](https://github.com/ndx-au/resource-cop/issues/85)) open for `#64`, `#65`, and human public-beta sign-off |
 
-## Integrated verification
+## Integrated verification (at `4d8354e`)
 
-At `69deebe`, Linux x86-64, Rust 1.97.1, formatting, workspace Clippy with warnings denied and debug CLI and daemon builds passed. An early user-scope test stalled and its fixture child was stopped. Subsequent host runs isolated the user bus. The workspace suite passed 135 tests with the two memory-cap tests reserved for a disposable Debian guest. Both passed on the disposable guest with the `5b6b34c` test binaries. The only later executable change was to the separate Python guest verifier. The release binaries matched the hashes from `4902a71`.
+Run in an isolated `/mnt/build/job.*` scratch directory on Linux x86-64:
 
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo build -p rcop -p resource-copd
-cargo test --workspace -- --skip gate_5a_known_bad_memory_max_oom_kills_only_child_scope --skip gate_1_multi_agent_parallel_build_stress_harness_zero_oomd_wipes
-```
+- `cargo fmt --all -- --check`: passed (exit 0)
+- `cargo clippy --workspace --all-targets -- -D warnings`: passed (exit 0, 0 warnings)
+- `cargo test --workspace --no-fail-fast`: passed on rerun (36 test suites, 166 passed, 0 failed, 0 ignored). Note: an earlier full-workspace parallel run hit a single timing flake in `cli_mesh_summary::opted_in_daemon_exports_redacted_mesh_summary_with_zero_inet_sockets_and_zero_side_effects` (`crates/rcop/tests/cli_mesh_summary.rs:228`, `j1.retained` `0` vs `j2.retained` `1` when the daemon's background tick fired between snapshots) before passing cleanly on rerun.
 
-With both binaries from `5b6b34c` installed on PATH and isolated temporary and state directories, the following checks used synthetic fixtures. Timings are single-run wall times through the indicated clients.
+## Unresolvable blockers & deferred items
 
-- `python3 scripts/p08-recovery.py` recovered sequence 14 from boot-a. The blocked writer reported ten samples, eight queue slots and one dropped sample. The ring-only control lost the prior boot. After F01, a torn first header permitted six saves while an unknown header permitted none. F02 isolated the test files after parallel execution reproduced a lock conflict.
-- `python3 scripts/p09-replay.py` measured 1,507 ms from I/O-only injection to CLI denial and no false deferrals across three eligible labels. No I/O-only containment occurred. The compiler, indexer and agent resumed in order. The old inventory bypass failed the new check. Memory-only and every-burst classifiers failed their controls.
-- Independent P10 clients requesting 60% each via aliases launched one job. The root-only calculation missed three of five budget cases. Estimates require cooperating clients. Inventory is advisory and does not delete artifacts.
-- `python3 scripts/p12-startup.py` observed one grant and one retry at 123 ms after dispatch and a grant after owner exit at 404 ms. Mutations bypassing the slot and retaining a dead owner failed independent verification.
+- **B01 (`External qualification`)**
+  - **Scope:** `P11` · Slices/Issues: `P11-S03` ([#64](https://github.com/ndx-au/resource-cop/issues/64))
+  - **Details:** Representative 1-hour idle CPU (`< 0.2%` of one core) and 24-hour steady-state RSS+swap (`< 8 MiB`, `< 12 MiB` peak) measurements on a disposable Debian VM remain outstanding in `phase-fix-P11.md`.
+  - **Work completed around it (initiative):** Completed all `P13`, `P14`, and technical `P15` (`P15-S01`–`P15-S04`) slices using isolated daemon/CLI fixtures and standalone packaging verification.
+  - **Action required to unblock:** Execute the [headless protocol](docs/headless.md) soak on a disposable Debian VM and submit aggregates for independent review on `#64`.
 
-## Unresolvable blockers and deferred items
+- **B02 (`External qualification`)**
+  - **Scope:** `P11` · Slices/Issues: `P11-S04` ([#65](https://github.com/ndx-au/resource-cop/issues/65)) and operator checklist ([#70](https://github.com/ndx-au/resource-cop/issues/70))
+  - **Details:** No opted-in developer host with a matched baseline week and seven representative observation days was available during this autonomous run.
+  - **Work completed around it (initiative):** Delivered `P13`–`P15` without fabricating field records or altering host visibility.
+  - **Action required to unblock:** Complete the matched 7-day observation trial on an opted-in host, run `scripts/p11-report.py`, and review `#65` and `#70`.
 
-- **B01 · External qualification · P11-S03 [#64](https://github.com/ndx-au/resource-cop/issues/64)**. A [disposable Debian 13 rehearsal](https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715982718) ran concurrent compilation and indexing, restarted the observation daemon beside systemd-oomd, then stopped the emulator after a flushed checkpoint. Following reboot the journal matched cgroup writes of 8,388,608 and 2,097,152 bytes. The sampled peak was 3,944,448 bytes at `d4b8de8`. The [independent repeat](https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716237507) at `69deebe` reproduced both exact totals and sampled 4,075,520 bytes at peak. F01 and F04 are resolved. The verifier rejects duplicate sequences and missing deltas and accepts skipped thaw after restart. Representative idle CPU and steady memory measurements remain outstanding.
-- **B02 · External qualification · P11-S04 [#65](https://github.com/ndx-au/resource-cop/issues/65)**. No opted-in deployment with a matched baseline and seven representative days was available. The report tool rejected misattribution, missing observations and over-limit simulations. Raw records stay private.
-- **B03 · Optional integration · P12-S04 [#69](https://github.com/ndx-au/resource-cop/issues/69)**. Simulated consumers verified the [v1 contract](docs/decisions/0002-startup-capacity.md). Live use awaits M4 qualification and separately coordinated pairing with Sleepi P11.
+- **B03 (`Upstream/Dependency` · `External qualification`)**
+  - **Scope:** `P12` · Slices/Issues: `P12-S04` ([#69](https://github.com/ndx-au/resource-cop/issues/69))
+  - **Details:** Optional Sleepi P11 two-client pairing awaits M4 qualification (`#64`, `#65`) and separate coordination.
+  - **Work completed around it (initiative):** Verified standalone startup-capacity contract and provider conformance in `P12` and passive snapshot/mesh exposure in `P13`–`P14`.
+  - **Action required to unblock:** Coordinate optional two-client pairing after M4 qualification and record results on `#69`.
 
-## Retained phase-fix files
+- **B04 (`External qualification` · `Permissions/Credentials`)**
+  - **Scope:** `P15` · Slices/Issues: `P15-S05` ([#85](https://github.com/ndx-au/resource-cop/issues/85))
+  - **Details:** Final public-beta readiness audit and promotion sign-off depend on `#64`, `#65`, and an explicit human publication decision (repository visibility and public-beta release decisions are never made autonomously).
+  - **Work completed around it (initiative):** Completed and independently verified `P15-S01` (`#81`, CLI/daemon usage diagnostics, help parity, bare defaults, wiki links), `P15-S02` (`#82`, operator docs + `doc_binary_parity` test), `P15-S03` (`#83`, standalone `.deb`/tarball/systemd packaging), and `P15-S04` (`#84`, independent verification).
+  - **Action required to unblock:** Resolve `#64` and `#65`, review the public-beta readiness checklist on `#85`, and provide explicit human sign-off before changing repository visibility or publishing a public beta.
 
-`phase-fix-P11.md` tracks outstanding qualification. Existing untracked `phase-fix-P04.md` and `phase-fix-P05.md` remain untouched. Their findings predate the linked closure evidence.
+## Retained `phase-fix-Pxx.md` files
+
+- `phase-fix-P11.md` (tracks outstanding external Debian soak and 7-day field qualification for `P11`).
+- Historical untracked `phase-fix-P04.md` and `phase-fix-P05.md` remain untouched in the working tree.
 
 ## Recommended resume order
 
-1. Follow the [headless protocol](docs/headless.md) on a representative disposable Debian VM. Record the release revision and hashes, repeat the reset controls, measure idle CPU below 0.2% of one core over one hour, and verify RSS plus swap below 8 MiB after 24 hours and below 12 MiB throughout. Submit aggregates for independent #64 review.
-2. On an opted-in host, compare a matched baseline week with seven days of observation. Verify latency, writes, CPU, memory, coverage, attribution and false deferrals with `scripts/p11-report.py`. Independently review #65 and reconcile M4.
-3. Coordinate optional two-client pairing on an isolated target. Keep service lifecycle with the consumer and record results on #69.
+1. Run the disposable Debian VM soak (`docs/headless.md`) for 1-hour idle CPU and 24-hour steady RSS/swap and close `#64` (`P11-S03`).
+2. Complete the matched 7-day opted-in host observation trial (`scripts/p11-report.py`) and close `#65` (`P11-S04`) and `#70`.
+3. Optionally coordinate Sleepi P11 pairing on an isolated target and close `#69` (`P12-S04`).
+4. Complete the public-beta readiness review and explicit human publication sign-off on `#85` (`P15-S05`).

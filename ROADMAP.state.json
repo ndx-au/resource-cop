@@ -26,7 +26,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47245122214"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:38:25Z"
         },
         {
           "id": "P00-S02",
@@ -43,7 +44,8 @@
             "https://github.com/ndx-au/resource-cop/commit/7f36bb72c1c50eeab8414cf70951b966f4807a0a"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:39:42Z"
         },
         {
           "id": "P00-S03",
@@ -60,7 +62,8 @@
             "https://github.com/ndx-au/resource-cop/commit/0e9368aafcaf17d9ab7e2772c4954938571a6d9f"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:41:06Z"
         },
         {
           "id": "P00-S04",
@@ -80,7 +83,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47245728279"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:42:32Z"
         },
         {
           "id": "P00-S05",
@@ -102,7 +106,8 @@
             "https://github.com/ndx-au/resource-cop/issues/6#issuecomment-7398190058"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:45:22Z"
         }
       ],
       "flags": []
@@ -127,7 +132,8 @@
             "https://github.com/ndx-au/resource-cop/commit/8fe1cfd51e6bf66a59cb054f60a80e863f659c51"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:51:31Z"
         },
         {
           "id": "P01-S02",
@@ -144,7 +150,8 @@
             "https://github.com/ndx-au/resource-cop/commit/0edee8d0b3687dc7748b9816b106f2706d2c9b83"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:55:59Z"
         },
         {
           "id": "P01-S03",
@@ -159,7 +166,8 @@
             "https://github.com/ndx-au/resource-cop/commit/d13289a104bd23233dbcb26169e5c4580b267926"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:54:21Z"
         },
         {
           "id": "P01-S04",
@@ -176,7 +184,8 @@
             "https://github.com/ndx-au/resource-cop/commit/9c24850a194519df83eb78d5b2787078eff62fe9"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T01:57:13Z"
         },
         {
           "id": "P01-S05",
@@ -198,7 +207,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47249387534"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:10:55Z"
         },
         {
           "id": "P01-S06",
@@ -215,7 +225,8 @@
             "https://github.com/ndx-au/resource-cop/commit/cc1d2a3de1cb453d5ca0e2bc059f31b69288a3ff"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:02:30Z"
         },
         {
           "id": "P01-S07",
@@ -239,7 +250,8 @@
             "https://github.com/ndx-au/resource-cop/issues/13#issuecomment-7398700932"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:12:59Z"
         }
       ],
       "flags": []
@@ -264,7 +276,8 @@
             "https://github.com/ndx-au/resource-cop/commit/67cfbc602d3126b32453e90240b2c4bf709b3255"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:21:30Z"
         },
         {
           "id": "P02-S02",
@@ -279,7 +292,8 @@
             "https://github.com/ndx-au/resource-cop/commit/69bf622e90d0b14eefd75e3efa63095c137cf5f3"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:24:05Z"
         },
         {
           "id": "P02-S03",
@@ -296,7 +310,8 @@
             "https://github.com/ndx-au/resource-cop/commit/c57b67b5cfdf31d3cabfd699c7862c31c23072bb"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:25:59Z"
         },
         {
           "id": "P02-S04",
@@ -314,7 +329,8 @@
             "https://github.com/ndx-au/resource-cop/commit/a74994daf6848f8f05bacab683e607f6bde7ee51"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:39:54Z"
         },
         {
           "id": "P02-S05",
@@ -332,7 +348,8 @@
             "https://github.com/ndx-au/resource-cop/commit/1ceec8be7fbeec342c838e8b14c3d4f543c678e8"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:57:29Z"
         },
         {
           "id": "P02-S06",
@@ -353,7 +370,8 @@
             "https://github.com/ndx-au/resource-cop/commit/1ceec8be7fbeec342c838e8b14c3d4f543c678e8"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T02:57:31Z"
         },
         {
           "id": "P02-S07",
@@ -377,7 +395,8 @@
             "https://github.com/ndx-au/resource-cop/issues/20#issuecomment-7399766372"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:10:11Z"
         }
       ],
       "flags": []
@@ -403,7 +422,8 @@
             "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:35:29Z"
         },
         {
           "id": "P03-S02",
@@ -419,7 +439,8 @@
             "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:35:33Z"
         },
         {
           "id": "P03-S03",
@@ -437,7 +458,8 @@
             "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:35:37Z"
         },
         {
           "id": "P03-S04",
@@ -453,7 +475,8 @@
             "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:35:53Z"
         },
         {
           "id": "P03-S05",
@@ -471,7 +494,8 @@
             "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:35:58Z"
         },
         {
           "id": "P03-S06",
@@ -491,7 +515,8 @@
             "https://github.com/ndx-au/resource-cop/commit/8bed5ce21d7bb12167985549ccf5dff380977cd7"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:36:00Z"
         },
         {
           "id": "P03-S07",
@@ -515,7 +540,8 @@
             "https://github.com/ndx-au/resource-cop/issues/27#issuecomment-7400539550"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T03:51:39Z"
         }
       ],
       "flags": []
@@ -540,7 +566,8 @@
             "https://github.com/ndx-au/resource-cop/commit/fac2c4b2b2489aeb62143ad7a8942eba4c215fd6"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T04:00:00Z"
         },
         {
           "id": "P04-S02",
@@ -559,7 +586,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T04:04:51Z"
         },
         {
           "id": "P04-S03",
@@ -577,7 +605,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T04:51:12Z"
         },
         {
           "id": "P04-S04",
@@ -595,7 +624,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T04:51:18Z"
         },
         {
           "id": "P04-S05",
@@ -615,7 +645,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47268999382"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T04:51:23Z"
         },
         {
           "id": "P04-S06",
@@ -641,7 +672,8 @@
             "https://github.com/ndx-au/resource-cop/issues/33#issuecomment-7407013704"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T09:13:16Z"
         }
       ],
       "flags": []
@@ -667,7 +699,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T06:00:46Z"
         },
         {
           "id": "P05-S02",
@@ -683,7 +716,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T06:00:50Z"
         },
         {
           "id": "P05-S03",
@@ -699,7 +733,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T06:00:53Z"
         },
         {
           "id": "P05-S04",
@@ -715,7 +750,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T06:01:16Z"
         },
         {
           "id": "P05-S05",
@@ -736,7 +772,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47277761420"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T06:00:57Z"
         },
         {
           "id": "P05-S06",
@@ -760,7 +797,8 @@
             "https://github.com/ndx-au/resource-cop/issues/39#issuecomment-7406295279"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T08:42:46Z"
         }
       ],
       "flags": []
@@ -787,7 +825,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T07:08:00Z"
         },
         {
           "id": "P06-S02",
@@ -806,7 +845,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T07:08:07Z"
         },
         {
           "id": "P06-S03",
@@ -825,7 +865,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T07:08:18Z"
         },
         {
           "id": "P06-S04",
@@ -846,7 +887,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47286174211"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T07:08:26Z"
         },
         {
           "id": "P06-S05",
@@ -869,7 +911,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47286984921"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T07:14:52Z"
         }
       ],
       "flags": []
@@ -897,7 +940,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T08:19:26Z"
         },
         {
           "id": "P07-S02",
@@ -916,7 +960,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T08:19:30Z"
         },
         {
           "id": "P07-S03",
@@ -936,7 +981,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T08:19:36Z"
         },
         {
           "id": "P07-S04",
@@ -957,7 +1003,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47295405802"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T08:19:41Z"
         },
         {
           "id": "P07-S05",
@@ -979,7 +1026,8 @@
             "https://github.com/ndx-au/resource-cop/actions/runs/47296781045"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-04T08:24:53Z"
         }
       ],
       "flags": []
@@ -1008,7 +1056,8 @@
           "title": "[P08-S01] Attribute bounded Linux telemetry to concurrent workloads",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:24Z"
+          "updated_at_utc": "2026-12-14T22:17:24Z",
+          "updated_at": "2026-12-14T22:17:24Z"
         },
         {
           "id": "P08-S02",
@@ -1030,7 +1079,8 @@
           "title": "[P08-S02] Persist bounded observation history and pressure onset",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:29:53Z"
+          "updated_at_utc": "2026-12-14T22:29:53Z",
+          "updated_at": "2026-12-14T22:29:53Z"
         },
         {
           "id": "P08-S03",
@@ -1047,7 +1097,8 @@
           "title": "[P08-S03] Read redacted previous-boot evidence from the CLI",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:27Z"
+          "updated_at_utc": "2026-12-14T22:17:27Z",
+          "updated_at": "2026-12-14T22:17:27Z"
         },
         {
           "id": "P08-S04",
@@ -1072,7 +1123,8 @@
           "title": "[P08-S04] Independently verify installed reset recovery and watchdog continuity",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:32:21Z"
+          "updated_at_utc": "2026-12-14T22:32:21Z",
+          "updated_at": "2026-12-14T22:32:21Z"
         }
       ],
       "flags": []
@@ -1099,7 +1151,8 @@
           "title": "[P09-S01] Classify sustained I/O stalls independently of RAM pressure",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:40Z"
+          "updated_at_utc": "2026-12-14T22:17:40Z",
+          "updated_at": "2026-12-14T22:17:40Z"
         },
         {
           "id": "P09-S02",
@@ -1120,7 +1173,8 @@
           "title": "[P09-S02] Defer heavy work and drain clients fairly after contention",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:30:49Z"
+          "updated_at_utc": "2026-12-14T22:30:49Z",
+          "updated_at": "2026-12-14T22:30:49Z"
         },
         {
           "id": "P09-S03",
@@ -1141,7 +1195,8 @@
           "title": "[P09-S03] Independently measure I/O decisions and concurrent recovery",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:31:47Z"
+          "updated_at_utc": "2026-12-14T22:31:47Z",
+          "updated_at": "2026-12-14T22:31:47Z"
         }
       ],
       "flags": []
@@ -1169,7 +1224,8 @@
           "title": "[P10-S01] Check the requested filesystem at budget and launch",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:43Z"
+          "updated_at_utc": "2026-12-14T22:17:43Z",
+          "updated_at": "2026-12-14T22:17:43Z"
         },
         {
           "id": "P10-S02",
@@ -1186,7 +1242,8 @@
           "title": "[P10-S02] Reserve bytes atomically across aliased destinations",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:47Z"
+          "updated_at_utc": "2026-12-14T22:17:47Z",
+          "updated_at": "2026-12-14T22:17:47Z"
         },
         {
           "id": "P10-S03",
@@ -1203,7 +1260,8 @@
           "title": "[P10-S03] Route build and test outputs into private job scratch",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:50Z"
+          "updated_at_utc": "2026-12-14T22:17:50Z",
+          "updated_at": "2026-12-14T22:17:50Z"
         },
         {
           "id": "P10-S04",
@@ -1220,7 +1278,8 @@
           "title": "[P10-S04] Inventory reclaimable build artifacts without launch cleanup",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:17:53Z"
+          "updated_at_utc": "2026-12-14T22:17:53Z",
+          "updated_at": "2026-12-14T22:17:53Z"
         },
         {
           "id": "P10-S05",
@@ -1241,7 +1300,8 @@
           "title": "[P10-S05] Independently verify build volume safety and reservation races",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:28:04Z"
+          "updated_at_utc": "2026-12-14T22:28:04Z",
+          "updated_at": "2026-12-14T22:28:04Z"
         }
       ],
       "flags": []
@@ -1266,7 +1326,8 @@
           "title": "[P11-S01] Publish the headless observation protocol and measurement tools",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:21:49Z"
+          "updated_at_utc": "2026-12-14T22:21:49Z",
+          "updated_at": "2026-12-14T22:21:49Z"
         },
         {
           "id": "P11-S02",
@@ -1287,7 +1348,8 @@
           "title": "[P11-S02] Automate headless Debian observation and attribution checks",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:35:43Z"
+          "updated_at_utc": "2026-12-14T22:35:43Z",
+          "updated_at": "2026-12-14T22:35:43Z"
         },
         {
           "id": "P11-S03",
@@ -1315,7 +1377,8 @@
           "title": "[P11-S03] Independently qualify the installed revision on disposable Debian",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:37:12Z"
+          "updated_at_utc": "2026-12-14T22:37:12Z",
+          "updated_at": "2026-12-14T22:37:12Z"
         },
         {
           "id": "P11-S04",
@@ -1338,7 +1401,8 @@
           "title": "[P11-S04] Qualify seven representative observation days on an opted-in host",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:35:45Z"
+          "updated_at_utc": "2026-12-14T22:35:45Z",
+          "updated_at": "2026-12-14T22:35:45Z"
         }
       ],
       "flags": []
@@ -1365,7 +1429,8 @@
           "title": "[P12-S01] Publish a versioned local startup capacity contract",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:24:20Z"
+          "updated_at_utc": "2026-12-14T22:24:20Z",
+          "updated_at": "2026-12-14T22:24:20Z"
         },
         {
           "id": "P12-S02",
@@ -1384,7 +1449,8 @@
           "title": "[P12-S02] Reserve startup capacity through the daemon lease provider",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:24:23Z"
+          "updated_at_utc": "2026-12-14T22:24:23Z",
+          "updated_at": "2026-12-14T22:24:23Z"
         },
         {
           "id": "P12-S03",
@@ -1402,7 +1468,8 @@
           "title": "[P12-S03] Independently verify provider conformance with simulated consumers",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-14T22:28:26Z"
+          "updated_at_utc": "2026-12-14T22:28:26Z",
+          "updated_at": "2026-12-14T22:28:26Z"
         },
         {
           "id": "P12-S04",
@@ -1425,7 +1492,8 @@
           "state": "OPEN",
           "state_reason": null,
           "updated_at_utc": "2026-12-14T22:35:07Z",
-          "required": false
+          "required": false,
+          "updated_at": "2026-12-14T22:35:07Z"
         }
       ],
       "flags": []
@@ -1456,7 +1524,8 @@
           "title": "[P13-S01] Publish the versioned read-only snapshot contract",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-15T04:58:54Z"
+          "updated_at_utc": "2026-12-15T04:58:54Z",
+          "updated_at": "2026-12-15T04:58:54Z"
         },
         {
           "id": "P13-S02",
@@ -1474,7 +1543,8 @@
           "title": "[P13-S02] Serve rcop snapshot --json without lease housekeeping",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-15T04:58:57Z"
+          "updated_at_utc": "2026-12-15T04:58:57Z",
+          "updated_at": "2026-12-15T04:58:57Z"
         },
         {
           "id": "P13-S03",
@@ -1492,7 +1562,8 @@
           "title": "[P13-S03] Report offline, stale, and expiry boundaries",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-15T04:58:59Z"
+          "updated_at_utc": "2026-12-15T04:58:59Z",
+          "updated_at": "2026-12-15T04:58:59Z"
         },
         {
           "id": "P13-S04",
@@ -1511,7 +1582,8 @@
           "title": "[P13-S04] Separate the 256-entry journal from the 1000-event fixture",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-15T04:59:02Z"
+          "updated_at_utc": "2026-12-15T04:59:02Z",
+          "updated_at": "2026-12-15T04:59:02Z"
         },
         {
           "id": "P13-S05",
@@ -1530,7 +1602,8 @@
           "title": "[P13-S05] Independently verify passive snapshots and Ops Man examples",
           "state": "CLOSED",
           "state_reason": "COMPLETED",
-          "updated_at_utc": "2026-12-15T05:07:01Z"
+          "updated_at_utc": "2026-12-15T05:07:01Z",
+          "updated_at": "2026-12-15T05:07:01Z"
         }
       ],
       "flags": []
@@ -1558,7 +1631,8 @@
             "https://github.com/ndx-au/resource-cop/issues/76#issuecomment-7724606111"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T05:25:35Z"
         },
         {
           "id": "P14-S02",
@@ -1576,7 +1650,8 @@
             "https://github.com/ndx-au/resource-cop/issues/77#issuecomment-7724607520"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T05:25:40Z"
         },
         {
           "id": "P14-S03",
@@ -1596,7 +1671,8 @@
             "https://github.com/ndx-au/resource-cop/issues/78#issuecomment-7724609551"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T05:25:45Z"
         },
         {
           "id": "P14-S04",
@@ -1615,7 +1691,8 @@
             "https://github.com/ndx-au/resource-cop/issues/79#issuecomment-7724611178"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T05:25:50Z"
         },
         {
           "id": "P14-S05",
@@ -1634,7 +1711,8 @@
             "https://github.com/ndx-au/resource-cop/issues/80#issuecomment-7724762804"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T05:33:52Z"
         }
       ],
       "flags": []
@@ -1661,7 +1739,8 @@
             "https://github.com/ndx-au/resource-cop/commit/ddb0e99a0cb18149e6beb44c9c1856fbdc4ed3b8"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T05:55:54Z"
         },
         {
           "id": "P15-S02",
@@ -1678,7 +1757,8 @@
             "https://github.com/ndx-au/resource-cop/commit/00c35e8a812e80da7a3cc5cb2298d2b63221dd63"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T05:57:25Z"
         },
         {
           "id": "P15-S03",
@@ -1695,7 +1775,8 @@
             "https://github.com/ndx-au/resource-cop/commit/34808256994dd8bee4ed2f0e628e8804d1213825"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T06:00:36Z"
         },
         {
           "id": "P15-S04",
@@ -1714,7 +1795,8 @@
             "https://github.com/ndx-au/resource-cop/commit/573f14131af97672ed3ad0b671fc22a8e9bff356"
           ],
           "blocking_links": [],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T06:17:43Z"
         },
         {
           "id": "P15-S05",
@@ -1734,10 +1816,12 @@
             "https://github.com/ndx-au/resource-cop/issues/64",
             "https://github.com/ndx-au/resource-cop/issues/65"
           ],
-          "flags": []
+          "flags": [],
+          "updated_at": "2026-12-15T06:17:46Z"
         }
       ],
       "flags": []
     }
-  ]
+  ],
+  "reconciled_at": "2026-12-15T06:30:56Z"
 }
