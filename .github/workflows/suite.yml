@@ -1,0 +1,44 @@
+name: Suite binaries
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/dev-utils-*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, target: linux-x86_64}
+          - {os: ubuntu-24.04-arm, target: linux-aarch64}
+          - {os: macos-15, target: darwin-aarch64}
+          - {os: macos-15-intel, target: darwin-x86_64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and smoke test
+        shell: bash
+        run: |
+          set -eu
+          machine=$(uname -m)
+          if [[ "$machine" == arm64 ]]; then machine=aarch64; fi
+          test "$(uname -s | tr '[:upper:]' '[:lower:]')-$machine" = "${{ matrix.target }}"
+          cargo build --locked --release
+          target/release/rcop --help
+          target/release/resource-copd --help
+          target/release/resource-cop-ui --help
+          mkdir artifacts
+          for name in rcop resource-copd resource-cop-tray resource-cop-ui; do
+            cp "target/release/$name" "artifacts/$name-${{ matrix.target }}"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: artifacts/*
+          if-no-files-found: error
