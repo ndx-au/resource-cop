@@ -740,8 +740,11 @@ mod macos_tray {
                 if event.id == quit_item.id() {
                     shutdown.store(true, Ordering::SeqCst);
                 } else if event.id == open_ui_item.id() {
-                    let _ =
-                        spawn_ui_detached(cfg.ui_bin.as_deref(), cfg.socket_override.as_deref());
+                    let _ = spawn_ui_detached_with_tab(
+                        cfg.ui_bin.as_deref(),
+                        cfg.socket_override.as_deref(),
+                        None,
+                    );
                 } else if event.id == prefs_item.id() {
                     let _ = spawn_ui_detached_with_tab(
                         cfg.ui_bin.as_deref(),
