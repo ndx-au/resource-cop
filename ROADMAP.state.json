@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T22:01:39Z",
+  "reconciled_at_utc": "2026-12-15T23:38:38Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "b7572bb742370461361aac0948a4dd4929a35efaaaab0dbe45eebdde17b0aaa0",
   "phases": [
@@ -2025,15 +2025,16 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T09:27:53Z",
+          "updated_at_utc": "2026-12-15T23:38:31Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/95"
+            "https://github.com/ndx-au/resource-cop/issues/95",
+            "https://github.com/ndx-au/resource-cop/issues/95#issuecomment-7753537089"
           ],
           "blocking_links": [
             "external:meshd-not-installed-on-build-host"
           ],
           "flags": [],
-          "updated_at": "2026-12-15T09:27:53Z"
+          "updated_at": "2026-12-15T23:38:31Z"
         }
       ],
       "flags": []
