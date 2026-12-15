@@ -1,6 +1,6 @@
 [Unit]
 Description=Resource Cop System Guard Daemon
-Documentation=https://github.com/ndx-au/resource-cop
+Documentation=https://github.com/ndx-au/resource-cop https://github.com/ndx-au/resource-cop/wiki
 After=local-fs.target systemd-journald.service
 
 [Service]

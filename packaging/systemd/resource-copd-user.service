@@ -1,6 +1,6 @@
 [Unit]
 Description=Resource Cop User Mode Watchdog Daemon
-Documentation=https://github.com/ndx-au/resource-cop
+Documentation=https://github.com/ndx-au/resource-cop https://github.com/ndx-au/resource-cop/wiki
 After=graphical-session-pre.target
 
 [Service]

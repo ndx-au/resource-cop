@@ -69,6 +69,16 @@ fn gate_3_and_4b_install_and_uninstall_system_with_dry_run_control() {
         assert!(root.join(rel).is_file(), "missing installed file {rel}");
     }
 
+    // Upgrade / idempotent re-install over existing files.
+    let upgrade_out = Command::new(rcop_bin())
+        .args(["install-system", "--root", root.to_str().unwrap(), "--json"])
+        .output()
+        .expect("install-system upgrade");
+    assert!(upgrade_out.status.success());
+
+    // Remove an optional unit before uninstall to verify rollback does not fail on missing files.
+    fs::remove_file(root.join("etc/systemd/system/rcop-ai-local.slice")).unwrap();
+
     // Uninstall against --root <tmp>.
     let uninst_out = Command::new(rcop_bin())
         .args([
@@ -82,5 +92,9 @@ fn gate_3_and_4b_install_and_uninstall_system_with_dry_run_control() {
     assert!(uninst_out.status.success());
     for rel in expected_files {
         assert!(!root.join(rel).exists(), "stale file remained: {rel}");
+        assert!(
+            fs::symlink_metadata(root.join(rel)).is_err(),
+            "dangling symlink remained: {rel}"
+        );
     }
 }

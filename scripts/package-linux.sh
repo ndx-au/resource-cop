@@ -43,7 +43,8 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
   fi
 fi
 
-BIN_DIR="target/${PROFILE}"
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+BIN_DIR="${TARGET_DIR}/${PROFILE}"
 for bin in resource-copd rcop resource-cop-tray resource-cop-ui; do
   if [[ ! -x "${BIN_DIR}/${bin}" ]]; then
     echo "Missing binary: ${BIN_DIR}/${bin}" >&2

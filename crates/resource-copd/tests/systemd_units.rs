@@ -36,6 +36,25 @@ fn systemd_units_contain_required_anti_casualty_directives() {
     assert!(user_unit.contains("ExecStart="));
     assert!(user_unit.contains("MemoryMin=16M"));
     assert!(user_unit.contains("WantedBy=default.target"));
+    assert!(system_unit.contains("https://github.com/ndx-au/resource-cop/wiki"));
+    assert!(user_unit.contains("https://github.com/ndx-au/resource-cop/wiki"));
+
+    let control_in = fs::read_to_string(repo_root.join("packaging/deb/control.in"))
+        .expect("packaging/deb/control.in must exist");
+    assert!(control_in.contains("Homepage: https://github.com/ndx-au/resource-cop"));
+    for (label, text) in [
+        ("resource-copd.service", system_unit.as_str()),
+        ("resource-copd-user.service", user_unit.as_str()),
+        ("control.in", control_in.as_str()),
+    ] {
+        let lower = text.to_ascii_lowercase();
+        for forbidden in [".lan", "tailnet", "/home/", "bilbo", "gandalf", "frodo"] {
+            assert!(
+                !lower.contains(forbidden),
+                "{label} contains forbidden private string '{forbidden}'"
+            );
+        }
+    }
 
     for slice in [
         "workstation-containers.slice",
