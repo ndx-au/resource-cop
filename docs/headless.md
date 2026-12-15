@@ -1,44 +1,82 @@
-# Headless observation protocol v1
+# Headless observation protocol v2
 
-P11 separates a disposable Debian test (#64) and a seven-day opted-in field
-trial (#65). Only an independent review can qualify either. Keep raw counters,
-host identities, paths and commands private. Share aggregate results, the
-artifact digest and the tested source SHA. Never induce stalls on a field host.
+P11 qualifies real work. Collect the disposable Debian build (#64) and
+opted-in field observations (#65) in parallel. The previous idle hour, day
+and week requirements are retired. Longer observations can still uncover
+leaks. Record the actual span and avoid extrapolating long-term stability.
 
-## Before starting
+Keep raw counters, identities, commands and paths private. Publish only
+aggregate results, tested source SHA and artifact digests. Match binaries to
+the build independently. Run `resource-copd --disable-governor` with private
+history and socket, no watched cgroup, no cleanup or service coordination,
+and no client acting on recommendations. Keep OOM management and limits
+unchanged. Record boot ID, daemon PID and start time, checks before and
+after, and any lost samples. Reject changed protections, restarts, active
+interventions and gaps. Require independent review of both trials.
 
-Record a baseline week with existing protections and limits unchanged, then
-observe a matched week on the same machine with the selected release binaries,
-`resource-copd --disable-governor`, no watched cgroup, cleanup or service
-coordination, and no clients acting on recommendations. Keep existing OOM
-management active. Require continuous uptime and the same daemon PID and start
-time through the trial. Restart the trial if these change. Compare seven
-consecutive 24-hour days paired by weekday and minute from UTC midnight.
-Retain time-stamped source observations privately for independent review.
+## Real builds on disposable Debian (#64)
 
-Use normal development with concurrent agents and helpers, compilation, indexing,
-mixed sessions and an uninterrupted idle hour. Match the build inputs, worker
-counts, cache warmth and workload mix to baseline. Classify the independent
-process tree as idle, agents, build, index or mixed. Confirm the observed
-classification using the journal workload IDs matched through cgroup membership.
-Count a helper under its owning scope once. Reject misattribution.
+1. Keep the [reset rehearsal](#disposable-guest-rehearsal) as a separate
+   check. Record the compiler, source revision, dependency lock, worker
+   version, job count and cache state for a real project with passing tests.
+2. Start a fresh scope with I/O accounting. Capture a quiet reference that
+   spans a daemon sample, then run `ndu-build build` with a clean target,
+   `ndu-build test`, and the same test again with warm artifacts. Keep test
+   counts and build logs. Submit a second job during execution and verify
+   busy status and exit 75 with no concurrent worker.
+3. Keep the scope alive while output drains. Flush the job's artifacts or
+   independently confirm completed writeback. Continue until counters settle
+   and a journal frame covers the last increase. Extend capture on new
+   writes. An early stop leaves incomplete evidence even if every job passed.
+4. Check the aggregate with
+   `python3 scripts/p11-build.py "$PRIVATE_DIR" --scope "$WORKLOAD_ID"`.
+   Require positive journal writes during work and exact total agreement
+   with that scope's independent cgroup v2 `io.stat` write delta. Check the
+   unit identity against process membership. A bounded top-N view can omit
+   unrelated units. A missing target delta prevents sign-off.
+   Run `python3 scripts/test-p11-build.py` for deterministic controls.
+   Also run a wrong scope and an early-stop capture as negative controls.
 
-## Measurements
+The private directory contains these files, all from a single run.
 
-Take one paired observation per minute. From a persistent local shell time
-`/usr/bin/true` from immediately before process creation to return with a
-monotonic clock, in milliseconds. This measures interactive launch latency,
-excluding network transit. Use nearest-rank p95 across matched observations.
-The trial p95 may exceed baseline by at most 10%.
+- `jobs.jsonl` holds the three worker JSON results. `times` contains paired
+  start and end Unix seconds, one value per line. `refusal.json`,
+  `refusal-status` and `refusal-time` hold the overlapping response, exit
+  code and Unix timestamp.
+- `samples` contains one JSON array every half second, with gaps at most one
+  second. Fields in order are phase (`idle`, `busy`, `recovery`), monotonic
+  elapsed seconds, cumulative user plus system CPU ticks, RSS plus swap bytes,
+  cumulative scope writes in bytes, daemon start ticks and Unix seconds.
+  The last line of `trial.log` is `complete SAMPLE_COUNT CLK_TCK`.
+- `history.json` comes from `rcop incidents --history --last 256 --incidents-dir "$HISTORY" --json`
+  using a fresh journal. Retain all sequences. Archive incrementally before
+  rollover and combine by unique sequence for long jobs.
 
-For each minute collect the daemon's CPU time delta as percent of one core
-(e.g. `pidstat -u -p PID 60`, without normalization by core count),
-peak VmRSS plus VmSwap in bytes from one-second samples of procfs status,
-and the delta of procfs io write_bytes. Include workers. Every rolling
-60-minute idle average must be below 0.2%. Sampled memory must stay below
-12 MiB throughout and below 8 MiB after 24 hours. Allow up to 128 MiB written
-per day averaged over the week. These byte and interactive limits are P11
-trial thresholds. Check the PRD's memory and CPU requirements separately.
+## Matched field activity (#65)
+
+Use real work on the same opted-in host before and during observation.
+Match each interval by workload, inputs, worker count and cache warmth.
+Collect an idle reference, at least two distinct bursts separated by a
+return to idle, and recovery. Examples include compiling, indexing, agent
+sessions and recurring background service activity on an unattended host.
+Correlate CPU or I/O deltas with independent process and cgroup observations
+and journal identities. Count helpers under their parent scope once.
+Temperature and fan data can help explain symptoms but are optional.
+An idle-only trace, synthetic replay or uncorroborated symptom cannot qualify.
+Never induce a stall on an operator host.
+
+Use a fixed interval of at least one second that resolves the bursts. Collect
+at least 20 matched probes so the nearest-rank p95 can distinguish the
+maximum. From a persistent local shell time `/usr/bin/true` with a monotonic
+clock from process creation through return. Exclude network transit. Trial
+p95 may exceed baseline by at most 10%. Record daemon procfs `io.write_bytes`
+deltas including workers. Limit the observed rate to 128 MiB per 86,400
+seconds, prorated to the sampled period. This is a rate, not a measured day.
+
+For both checks require average daemon CPU below 0.2% of one core in each
+quiet window, using CPU time deltas divided by elapsed time. Sample
+`VmRSS + VmSwap` at least once per second. Require below 12 MiB throughout
+and below 8 MiB in recovery. Keep the peak for each interval.
 
 Record the I/O deferral flag from `rcop budget --kind build --json` at the
 probe time, including denial responses. Independently label a sustained
@@ -47,16 +85,18 @@ device queue depth at least two at both ends, using procfs pressure and
 diskstats. A predicted false deferral is a positive I/O flag without a
 confirmed stall, including recovery. Require at most 1% of matched probes.
 Mark any missing input, stale observation or dropped sample as a missing
-minute. Report missing minutes separately and require zero for eligibility.
+sample. Report missing samples separately and require zero for eligibility.
 
 ## Private JSON and reporting
 
 Use one object with `revision` (40 lowercase hex digits), `source` (field,
-guest or simulation) and `minutes` (10,080 ordered entries). Each entry has
-the following shape. Use only `{"minute":0,"missing":true}` for a gap.
+guest or simulation) plus `interval_seconds` and ordered `samples`. Each entry has
+the following shape. Number from zero. Use `idle`, `build`, `index`, `agents`,
+`service` or `mixed` for workload labels. Use only `{"sample":0,"missing":true}`
+for a gap at index zero, changing the index as appropriate.
 
 ```json
-{"minute":0,"baseline_workload":"mixed","workload":"mixed","attributed":"mixed",
+{"sample":0,"baseline_workload":"idle","workload":"idle","attributed":"idle",
  "baseline_ms":2.5,"trial_ms":2.6,"cpu_pct":0.1,"rss_swap_bytes":6291456,
  "write_bytes":16384,"would_defer":false,"stall":false}
 ```
@@ -65,7 +105,7 @@ Run `python3 scripts/p11-report.py --fixture` for positive and negative
 controls. Run `python3 scripts/p11-report.py --revision "$SHA" "$PRIVATE_JSON"`
 for aggregates. A nonzero exit rejects the input or measurements. Eligibility
 only opens review. Independently verify provenance, workload mix, revision,
-timestamps, idle duration and the raw observations. Never relabel simulations.
+timestamps, independent process counters and the raw observations. Never relabel simulations.
 
 ## Disposable guest rehearsal
 
@@ -114,6 +154,5 @@ unchanged OOM manager PID during the workload, unchanged service limits across
 boots, no actions or dropped observations, a distinct previous boot, and
 matching process, system and journal write deltas. Report only the aggregate
 JSON, build digests and verdict. A short sampled memory check covers the hard
-ceiling at the observation points only. Require separate hour-long CPU and
-24-hour memory measurements under the protocol above for #64. The guest
+ceiling at the observation points only. Run the separate real build check for #64. The guest
 rehearsal cannot replace #65. Discard the disposable guest after review.

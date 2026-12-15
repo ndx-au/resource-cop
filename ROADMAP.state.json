@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T09:39:04Z",
+  "reconciled_at_utc": "2026-12-15T14:46:47Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "1c7e7a085da36b5d911b279508d1cd13bb438692ab1aa2cd685ce9266cf16917",
+  "roadmap_sha256": "af05773b3908b153700ca6cee5a707cab16e2f6a655ce4bd622eebb50d39e062",
   "phases": [
     {
       "id": "P00",
@@ -1377,15 +1377,15 @@
           "title": "[P11-S03] Independently qualify the installed revision on disposable Debian",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:37:12Z",
-          "updated_at": "2026-12-14T22:37:12Z"
+          "updated_at_utc": "2026-12-15T14:46:24Z",
+          "updated_at": "2026-12-15T14:46:24Z"
         },
         {
           "id": "P11-S04",
           "issue_number": 65,
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/65",
           "dependencies": [
-            "P11-S03"
+            "P11-S01"
           ],
           "evidence_links": [
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7715874623",
@@ -1398,11 +1398,11 @@
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716202130"
           ],
           "flags": [],
-          "title": "[P11-S04] Qualify seven representative observation days on an opted-in host",
+          "title": "[P11-S04] Qualify matched activity and recovery on an opted-in host",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:35:45Z",
-          "updated_at": "2026-12-14T22:35:45Z"
+          "updated_at_utc": "2026-12-15T14:46:26Z",
+          "updated_at": "2026-12-15T14:46:26Z"
         }
       ],
       "flags": []
@@ -1810,14 +1810,14 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:17:46Z",
+          "updated_at_utc": "2026-12-15T14:46:30Z",
           "evidence_links": [],
           "blocking_links": [
             "https://github.com/ndx-au/resource-cop/issues/64",
             "https://github.com/ndx-au/resource-cop/issues/65"
           ],
           "flags": [],
-          "updated_at": "2026-12-15T06:17:46Z"
+          "updated_at": "2026-12-15T14:46:30Z"
         }
       ],
       "flags": []
@@ -2039,5 +2039,5 @@
       "flags": []
     }
   ],
-  "reconciled_at": "2026-12-15T09:39:04Z"
+  "reconciled_at": "2026-12-15T14:46:47Z"
 }

@@ -1,5 +1,7 @@
 # Full-Auto Exit Report
 
+> Historical report. [P11 protocol v2](docs/headless.md) supersedes all duration-based actions below. Collect real builds and matched field activity in parallel under #64 and #65.
+
 - **Repository:** `ndx-au/resource-cop` (`main`)
 - **Started UTC:** `2026-12-15T08:54:34Z` · **Finished UTC:** `2026-12-15T09:47:16Z`
 - **Start revision:** `b8e4561494c94f6eb2d83c8bc222fcdf69777c71` (short `b8e4561`, P16 Fix Pass 1 commit; `origin/main` at `6852520`) · **End revision:** `d56a76bf43883e88e03eceab5e3446e0432a562c` (short `d56a76b`, implementation & verification head; followed by exit/progress commit)

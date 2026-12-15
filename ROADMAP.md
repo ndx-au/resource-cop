@@ -290,7 +290,8 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 **Entry.** M4, after P08–P10. Automate disposable Debian VM checks separately from the external observation trial.
 
 - Install and restart without a GUI. Run observation-only beside an existing OOM manager and service limits. Compare workload attribution with independent process and system counters. Exercise mixed builds, background indexing and reset recovery only in disposable fixtures.
-- Before the field trial, publish workload, baseline, latency probe and overhead limits consistent with the PRD. Over seven representative days on an opted-in host, report p95 interactive latency, CPU, RSS, bytes written, missing samples and predicted false deferrals. Keep raw host records private.
+- Before the field trial, publish workload, baseline, latency probe and overhead limits consistent with the PRD. On an opted-in host, match at least two naturally recurring activity bursts, quiet references and recovery against baseline. Report p95 interactive latency, CPU, RSS, bytes written, missing samples and predicted false deferrals. Keep raw host records private.
+- [Protocol v2](docs/headless.md) supersedes fixed idle and calendar durations because elapsed uptime cannot establish behaviour under load. Run #64 and #65 in parallel. Require a cold build, test and warm repeat, overlapping busy refusal, and exact scope write totals after delayed writeback. Keep the separate reset rehearsal.
 
 **Exit.** Independent review verifies the installed revision, a deliberately misattributed workload that fails the check, and the measured limits. Keep the field gate open until real evidence exists. Never induce a lockup on an operator host.
 
@@ -298,8 +299,8 @@ P12 extends the P02 lease model. A local service manager can stagger cold starts
 | --- | --- | --- | --- |
 | `P11-S01` | [#62](https://github.com/ndx-au/resource-cop/issues/62) | Publish the headless observation protocol and measurement tools | — |
 | `P11-S02` | [#63](https://github.com/ndx-au/resource-cop/issues/63) | Automate headless Debian observation and attribution checks | `P11-S01` |
-| `P11-S03` | [#64](https://github.com/ndx-au/resource-cop/issues/64) | Independently qualify the installed revision on disposable Debian | `P11-S02`, `P08-S04`, `P09-S03`, `P10-S05` |
-| `P11-S04` | [#65](https://github.com/ndx-au/resource-cop/issues/65) | Qualify seven representative observation days on an opted-in host | `P11-S03` |
+| `P11-S03` | [#64](https://github.com/ndx-au/resource-cop/issues/64) | Qualify cold builds, tests, warm repeats and recovery on disposable Debian | `P11-S02`, `P08-S04`, `P09-S03`, `P10-S05` |
+| `P11-S04` | [#65](https://github.com/ndx-au/resource-cop/issues/65) | Qualify matched activity and recovery on an opted-in host | `P11-S01` |
 
 ### P12 — Offer optional startup capacity to service managers
 
@@ -366,7 +367,7 @@ NDU owns release assembly, shared assets and meshd. Start with ndx-au/ndu revisi
 
 **Outcome.** Update rcop and its alias, daemon usage diagnostics, CLI help and wiki references. Document observation mode, platform boundaries, storage and incident retention.
 
-**Exit gates.** Test help parity, malformed arguments, stable JSON and standalone packages. Retain the external CPU, memory and seven-day trials and optional paired qualification under their existing IDs. Record public-beta readiness separately.
+**Exit gates.** Test help parity, malformed arguments, stable JSON and standalone packages. Retain the external build and matched field trials and optional paired qualification under their existing IDs. Record public-beta readiness separately.
 
 **Workslice mappings** — Composed at P15 entry (`P15-S01` through `P15-S05`). Earliest eligible slice: `P15-S01` ([#81](https://github.com/ndx-au/resource-cop/issues/81)). Technical deliverables (`P15-S01`–`P15-S04`) are separated from the final public-beta promotion and external-qualification sign-off (`P15-S05`, [#85](https://github.com/ndx-au/resource-cop/issues/85)).
 

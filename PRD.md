@@ -349,9 +349,9 @@ Single human-readable TOML file at `~/.config/resource-cop/config.toml` (plus op
 
 | Metric | Target | Verification Method |
 |---|---|---|
-| **Daemon Steady-State RSS** | `< 8 MiB` (hard ceiling `< 12 MiB`) | `/proc/<pid>/status` (`VmRSS + VmSwap`) after 24h soak |
+| **Daemon Steady-State RSS** | `< 8 MiB` (hard ceiling `< 12 MiB`) | `/proc/<pid>/status` (`VmRSS + VmSwap`) during real work and after each recovery ([P11](docs/headless.md)) |
 | **Tray Steady-State RSS** | `< 8 MiB` on GNOME Wayland (`< 6 MiB` isolated D-Bus; `0 MiB` for UI when closed; `< 30 MiB` `Private_Dirty` when open) | `/proc/<pid>/status` & `smaps_rollup` on Ubuntu 26.04 GNOME Wayland |
-| **Daemon Idle CPU** | `< 0.2%` of 1 core | `pidstat` over 1 hour idle |
+| **Daemon Idle CPU** | `< 0.2%` of 1 core | CPU time deltas over quiet reference windows surrounding real activity |
 | **Containment Reaction Latency** | `< 500 ms` from PSI kernel trigger to `memory.high` / `cgroup.freeze` | Synthetic memory-hog stress test |
 | **Zero OOM Session Wipes** | **0** accidental terminal-scope kills during 12-agent resume + parallel `cargo build` stress test | Reproducible chaos benchmark modeled on [insight.md](insight.md) |
 | **CLI `rcop budget --json` Latency** | `< 15 ms` p99 | Hyperfine benchmark against running daemon |
