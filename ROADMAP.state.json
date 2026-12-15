@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T05:26:04Z",
+  "reconciled_at_utc": "2026-12-15T05:33:58Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "ab45a601f9b3d5b1150bd77598c4d343cb7d0dd9a997b6cffdf5e851fc2321d4",
   "phases": [
@@ -1539,8 +1539,8 @@
       "id": "P14",
       "milestone": "M6",
       "title": "Resource pressure mesh summary",
-      "status": "in_progress",
-      "earliest_eligible_slice": "P14-S05",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P14-S01",
@@ -1626,11 +1626,12 @@
             "P14-S03",
             "P14-S04"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:25:52Z",
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:33:52Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/80#issuecomment-7724612616"
+            "https://github.com/ndx-au/resource-cop/issues/80#issuecomment-7724612616",
+            "https://github.com/ndx-au/resource-cop/issues/80#issuecomment-7724762804"
           ],
           "blocking_links": [],
           "flags": []
