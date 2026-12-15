@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T06:49:55Z",
+  "reconciled_at_utc": "2026-12-15T07:24:00Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "a50fd295e71acebf905a380dc67691b50deb02122e615275a6098c4ca3c558b1",
   "phases": [
@@ -1826,8 +1826,8 @@
       "id": "P16",
       "milestone": "M7",
       "title": "Pressure accuracy during link failures",
-      "status": "composed",
-      "earliest_eligible_slice": "P16-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P16-S05",
       "slices": [
         {
           "id": "P16-S01",
@@ -1838,13 +1838,15 @@
             "P13-S05",
             "P14-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:49:03Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T06:59:46Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/6fe331d469b5fbc87bb3cfc83c2a20dadc249fbd"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T06:49:03Z"
+          "updated_at": "2026-12-15T06:59:46Z"
         },
         {
           "id": "P16-S02",
@@ -1854,13 +1856,15 @@
           "dependencies": [
             "P16-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:49:12Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T07:03:24Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/2d5d2476346490fca33cd296d3b914be30502bbb"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T06:49:12Z"
+          "updated_at": "2026-12-15T07:03:24Z"
         },
         {
           "id": "P16-S03",
@@ -1870,13 +1874,15 @@
           "dependencies": [
             "P16-S02"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:49:20Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T07:11:13Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/769da6b134ac8fbd41c6bf21cd58182cb4afede4"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T06:49:20Z"
+          "updated_at": "2026-12-15T07:11:13Z"
         },
         {
           "id": "P16-S04",
@@ -1887,13 +1893,15 @@
             "P16-S02",
             "P16-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:49:27Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T07:23:42Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/867bd0c69f3a16bb7af6b0e5a9053e79a49afbb4"
+          ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T06:49:27Z"
+          "updated_at": "2026-12-15T07:23:42Z"
         },
         {
           "id": "P16-S05",
@@ -1908,11 +1916,11 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T06:49:35Z",
+          "updated_at_utc": "2026-12-15T07:23:45Z",
           "evidence_links": [],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T06:49:35Z"
+          "updated_at": "2026-12-15T07:23:45Z"
         }
       ],
       "flags": []
@@ -1929,5 +1937,5 @@
       ]
     }
   ],
-  "reconciled_at": "2026-12-15T06:49:55Z"
+  "reconciled_at": "2026-12-15T07:24:00Z"
 }
