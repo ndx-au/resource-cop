@@ -1,9 +1,9 @@
 # Roadmap
 
-**Suite extension.** Enter P13 for new NDU work. Reconcile earlier gates independently. See the final milestone below.
+**Next suite work.** Enter P16 for constrained links. Reconcile earlier gates independently. See M7 below.
 
 - **Authoritative PRD:** [PRD.md](PRD.md) (Finalized v1.0, grounded in [insight.md](insight.md))
-- **Plan Revision:** `1.5` (2026-12-15)
+- **Plan Revision:** `1.6` (2026-12-15)
 - **Execution Workflow:** [AGENTS.md](AGENTS.md) — Compose phase slices at phase entry via `$ndx-compose-workslices Pnn`, track live execution on GitHub issues, and record derived state in `ROADMAP.state.json` once the first real issue mappings exist.
 
 ---
@@ -377,3 +377,23 @@ NDU owns release assembly, shared assets and meshd. Start with ndx-au/ndu revisi
 | `P15-S03` | [#83](https://github.com/ndx-au/resource-cop/issues/83) | Verify standalone `.deb`, tarball, and systemd packaging against compiled binaries | `P15-S01` |
 | `P15-S04` | [#84](https://github.com/ndx-au/resource-cop/issues/84) | Independently verify P15 CLI help, JSON stability, docs parity, and standalone packages | `P15-S01`, `P15-S02`, `P15-S03` |
 | `P15-S05` | [#85](https://github.com/ndx-au/resource-cop/issues/85) | Public-beta readiness audit and external-qualification sign-off | `P15-S04`, `P11-S03`, `P11-S04` |
+
+## M7 · Reliable telemetry on constrained links
+
+Use the [NDU contract](https://github.com/ndx-au/ndu/tree/main/protocol) and [P07–P08 fleet tests](https://github.com/ndx-au/ndu/blob/main/ROADMAP.md). Pin a revision for reproducible checks. Keep mesh off by default. At phase entry, reconcile existing issues before mapping new slices. Run independent fixture checks while live dependencies are pending. Record sanitized evidence and exact revisions separately for simulations and real hosts. Preserve existing trial, release and human visibility gates.
+
+### P16 — Pressure accuracy during link failures
+
+**M7 entry.** Build on verified P13 snapshots and P14 summaries. Pin the NDU vectors and share passive test cases with Ops Man P11.
+
+**Outcome.** Separate source age, transport loss and local pressure. Exercise CPU, memory and I/O independently against a controlled clock. Preserve unavailable metrics and original sample age across republishing. Reproduce the cli_mesh_summary retained-count race by forcing a background tick between reads. Isolate exporter writes from scheduled recorder activity with a clock or barrier and a deliberately mutating negative control. Require 100 consecutive parallel passes without retries.
+
+**Exit gates.** Cross healthy and stalled networks with calm and pressured traces. Local admission and incident decisions must match the mesh-disabled baseline. Verify reads never renew leases, advance journal state or reveal paths, process names or workload identifiers.
+
+### P17 — Bounded provider cost and live handoff
+
+**M7 entry.** Use P16 and the NDU fleet harness. Measure locally with fixture consumers before testing pinned meshd.
+
+**Outcome.** Compare disabled, one-viewer and two-viewer operation with a slow reader and repeated disconnects. Report daemon and exporter CPU, RSS, handles, queue depth and sample latency separately.
+
+**Exit gates.** Prove one upstream sampler, bounded latest-only buffering, no leaked workers and continued local reads during a 90 s outage. Recheck Ops Man live observations with versioned evidence. Leave #64, #65, optional #69 and #85 independent of synthetic results.

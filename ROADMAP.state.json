@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T06:18:00Z",
+  "reconciled_at_utc": "2026-12-15T06:32:20Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "5bf68f0ed0e1c9021f387735d7ca1209f21e65a1541c18151c4699a15ebec343",
+  "roadmap_sha256": "33ffc88c18889cc186730d6ed153aae888a6373bd652cd942022bb559a8cc68d",
   "phases": [
     {
       "id": "P00",
@@ -1821,7 +1821,29 @@
         }
       ],
       "flags": []
+    },
+    {
+      "id": "P16",
+      "milestone": "M7",
+      "title": "Pressure accuracy during link failures",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "Missing mappings"
+      ]
+    },
+    {
+      "id": "P17",
+      "milestone": "M7",
+      "title": "Bounded provider cost and live handoff",
+      "status": "unplanned",
+      "earliest_eligible_slice": null,
+      "slices": [],
+      "flags": [
+        "Missing mappings"
+      ]
     }
   ],
-  "reconciled_at": "2026-12-15T06:30:56Z"
+  "reconciled_at": "2026-12-15T06:32:20Z"
 }
