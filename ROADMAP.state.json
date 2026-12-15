@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T05:36:58Z",
+  "reconciled_at_utc": "2026-12-15T06:00:51Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "5bf68f0ed0e1c9021f387735d7ca1209f21e65a1541c18151c4699a15ebec343",
   "phases": [
@@ -1643,8 +1643,8 @@
       "id": "P15",
       "milestone": "M6",
       "title": "Operator guidance and public beta",
-      "status": "composed",
-      "earliest_eligible_slice": "P15-S01",
+      "status": "in_progress",
+      "earliest_eligible_slice": "P15-S04",
       "slices": [
         {
           "id": "P15-S01",
@@ -1654,10 +1654,12 @@
           "dependencies": [
             "P14-S05"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:35:52Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:55:54Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/ddb0e99a0cb18149e6beb44c9c1856fbdc4ed3b8"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1669,10 +1671,12 @@
           "dependencies": [
             "P15-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:36:00Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T05:57:25Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/00c35e8a812e80da7a3cc5cb2298d2b63221dd63"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1684,10 +1688,12 @@
           "dependencies": [
             "P15-S01"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:36:10Z",
-          "evidence_links": [],
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T06:00:36Z",
+          "evidence_links": [
+            "https://github.com/ndx-au/resource-cop/commit/34808256994dd8bee4ed2f0e628e8804d1213825"
+          ],
           "blocking_links": [],
           "flags": []
         },
@@ -1703,7 +1709,7 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:36:19Z",
+          "updated_at_utc": "2026-12-15T06:00:38Z",
           "evidence_links": [],
           "blocking_links": [],
           "flags": []
@@ -1720,7 +1726,7 @@
           ],
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T05:36:28Z",
+          "updated_at_utc": "2026-12-15T06:00:39Z",
           "evidence_links": [],
           "blocking_links": [],
           "flags": []
