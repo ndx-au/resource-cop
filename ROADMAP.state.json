@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T21:54:21Z",
+  "reconciled_at_utc": "2026-12-15T22:01:39Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "b7572bb742370461361aac0948a4dd4929a35efaaaab0dbe45eebdde17b0aaa0",
   "phases": [
@@ -1377,8 +1377,8 @@
           "title": "[P11-S03] Independently qualify the installed revision on disposable Debian",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T14:46:24Z",
-          "updated_at": "2026-12-15T14:46:24Z"
+          "updated_at_utc": "2026-12-15T21:59:55Z",
+          "updated_at": "2026-12-15T21:59:55Z"
         },
         {
           "id": "P11-S04",
@@ -2042,8 +2042,8 @@
       "id": "P18",
       "milestone": "M8",
       "title": "Observe recurring service failures and CPU cost",
-      "status": "partial",
-      "earliest_eligible_slice": "P18-S04",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "flags": [],
       "slices": [
         {
@@ -2108,18 +2108,19 @@
           ],
           "flags": [],
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/99#issuecomment-7751076225"
+            "https://github.com/ndx-au/resource-cop/issues/99#issuecomment-7751076225",
+            "https://github.com/ndx-au/resource-cop/issues/99#issuecomment-7751277917"
           ],
           "blocking_links": [],
           "issue_url": "https://github.com/ndx-au/resource-cop/issues/99",
           "title": "[P18-S04] Independently verify field-like restart observation and cost",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T21:53:33Z",
-          "updated_at": "2026-12-15T21:53:33Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T22:01:36Z",
+          "updated_at": "2026-12-15T22:01:36Z"
         }
       ]
     }
   ],
-  "reconciled_at": "2026-12-15T21:54:21Z"
+  "reconciled_at": "2026-12-15T22:01:39Z"
 }
