@@ -12,12 +12,19 @@ See the [optional startup capacity contract](docs/decisions/0002-startup-capacit
 
 ## NDX developer utilities · alpha
 
-For NDX members with access to all four repositories, [ndx-dev-utils](https://github.com/ndx-au/ops-man/blob/main/docs/ndx-dev-utils.md) installs the suite in `~/.local/bin` on Linux, WSL 2 and macOS. Use an authenticated GitHub CLI and Python 3.11+ with venv and pip. The installer checks access before downloading packages. It configures user services where available. Resource Cop starts in observation mode. Sleepi needs a reviewed configuration and may start or stop workloads according to its boot policy. Use `--no-services` for binaries only.
+Signed in to GitHub CLI as an active **ndx-au** member? Install all four tools from any directory on Linux, WSL 2 or macOS.
 
 ```sh
-gh release download v0.1.0-alpha.1 -R ndx-au/ops-man -p ndx-dev-utils -O ndx-dev-utils &&
-  python3 ndx-dev-utils
+curl -fsSL https://ndx.au/ndx-dev-utils | sh
 ```
+
+If the website endpoint is unavailable, use the identical release copy.
+
+```sh
+curl -fsSL https://github.com/ndx-au/sleepi/releases/download/v0.1.0-alpha.2/ndx-dev-utils.sh | sh
+```
+
+[ndx-dev-utils](https://github.com/ndx-au/ops-man/blob/main/docs/ndx-dev-utils.md) checks membership and repository access before installing into `~/.local/bin`. Requires Python 3.11+ with venv and pip or uv. Resource Cop starts in observation mode. Review Sleepi's boot policies first because it can start or stop configured workloads. For binaries only, end the command with `| sh -s -- --no-services` instead of `| sh`.
 
 Run `~/.local/bin/ndx-dev-utils --quiet` to refresh silently. Run `~/.local/bin/ndx-dev-utils -rm` to uninstall with confirmation. The standalone instructions below remain available.
 
