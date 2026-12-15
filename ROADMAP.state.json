@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T09:28:33Z",
+  "reconciled_at_utc": "2026-12-15T09:39:04Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "1c7e7a085da36b5d911b279508d1cd13bb438692ab1aa2cd685ce9266cf16917",
   "phases": [
@@ -1934,7 +1934,7 @@
       "milestone": "M7",
       "title": "Bounded provider cost and live handoff",
       "status": "in_progress",
-      "earliest_eligible_slice": "P17-S04",
+      "earliest_eligible_slice": "P17-S05",
       "slices": [
         {
           "id": "P17-S01",
@@ -2004,15 +2004,16 @@
             "P17-S02",
             "P17-S03"
           ],
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-15T09:27:51Z",
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-15T09:38:49Z",
           "evidence_links": [
-            "https://github.com/ndx-au/resource-cop/issues/94"
+            "https://github.com/ndx-au/resource-cop/commit/754bee2c63d9efe01e0cd4279fba48dff444a910",
+            "https://github.com/ndx-au/resource-cop/issues/94#issuecomment-7730341323"
           ],
           "blocking_links": [],
           "flags": [],
-          "updated_at": "2026-12-15T09:27:51Z"
+          "updated_at": "2026-12-15T09:38:49Z"
         },
         {
           "id": "P17-S05",
@@ -2038,5 +2039,5 @@
       "flags": []
     }
   ],
-  "reconciled_at": "2026-12-15T09:28:33Z"
+  "reconciled_at": "2026-12-15T09:39:04Z"
 }
