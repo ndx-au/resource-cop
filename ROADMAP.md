@@ -384,11 +384,21 @@ Use the [NDU contract](https://github.com/ndx-au/ndu/tree/main/protocol) and [P0
 
 ### P16 — Pressure accuracy during link failures
 
-**M7 entry.** Build on verified P13 snapshots and P14 summaries. Pin the NDU vectors and share passive test cases with Ops Man P11.
+**M7 entry.** Build on verified P13 snapshots and P14 summaries. Pin the NDU vectors (`ndx-au/ndu` revision `1a5dc004c8489c1bc5ef3d9abee3db11901bd6a9`, `protocol/README.md`, `protocol/examples/summary.json`) in local fixtures and share passive test cases with Ops Man P11. Keep [#64](https://github.com/ndx-au/resource-cop/issues/64), [#65](https://github.com/ndx-au/resource-cop/issues/65), [#69](https://github.com/ndx-au/resource-cop/issues/69), [#70](https://github.com/ndx-au/resource-cop/issues/70), and [#85](https://github.com/ndx-au/resource-cop/issues/85) open under their existing IDs.
 
 **Outcome.** Separate source age, transport loss and local pressure. Exercise CPU, memory and I/O independently against a controlled clock. Preserve unavailable metrics and original sample age across republishing. Reproduce the cli_mesh_summary retained-count race by forcing a background tick between reads. Isolate exporter writes from scheduled recorder activity with a clock or barrier and a deliberately mutating negative control. Require 100 consecutive parallel passes without retries.
 
 **Exit gates.** Cross healthy and stalled networks with calm and pressured traces. Local admission and incident decisions must match the mesh-disabled baseline. Verify reads never renew leases, advance journal state or reveal paths, process names or workload identifiers.
+
+**Workslice mappings** — Composed at P16 entry (`P16-S01` through `P16-S05`). Earliest eligible slice: `P16-S01` ([#86](https://github.com/ndx-au/resource-cop/issues/86)).
+
+| Slice ID | Issue | Summary | Dependencies |
+| --- | --- | --- | --- |
+| `P16-S01` | [#86](https://github.com/ndx-au/resource-cop/issues/86) | Pin `ndx-au/ndu` `1a5dc004c` vectors and share passive Ops Man P11 conformance fixtures | `P13-S05`, `P14-S05` |
+| `P16-S02` | [#87](https://github.com/ndx-au/resource-cop/issues/87) | Separate source age, transport loss, and local pressure across CPU/memory/I/O with controlled clock | `P16-S01` |
+| `P16-S03` | [#88](https://github.com/ndx-au/resource-cop/issues/88) | Eliminate `cli_mesh_summary` retained-count race with barrier isolation, negative control, and 100 parallel passes | `P16-S02` |
+| `P16-S04` | [#89](https://github.com/ndx-au/resource-cop/issues/89) | Verify healthy/stalled x calm/pressured decision parity and read immutability/redaction | `P16-S02`, `P16-S03` |
+| `P16-S05` | [#90](https://github.com/ndx-au/resource-cop/issues/90) | Independently verify P16 constrained-link pressure accuracy gates and known-bad controls | `P16-S01`, `P16-S02`, `P16-S03`, `P16-S04` |
 
 ### P17 — Bounded provider cost and live handoff
 

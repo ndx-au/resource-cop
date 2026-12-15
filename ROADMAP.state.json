@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T06:32:20Z",
+  "reconciled_at_utc": "2026-12-15T06:49:55Z",
   "roadmap_path": "ROADMAP.md",
-  "roadmap_sha256": "33ffc88c18889cc186730d6ed153aae888a6373bd652cd942022bb559a8cc68d",
+  "roadmap_sha256": "a50fd295e71acebf905a380dc67691b50deb02122e615275a6098c4ca3c558b1",
   "phases": [
     {
       "id": "P00",
@@ -1826,12 +1826,96 @@
       "id": "P16",
       "milestone": "M7",
       "title": "Pressure accuracy during link failures",
-      "status": "unplanned",
-      "earliest_eligible_slice": null,
-      "slices": [],
-      "flags": [
-        "Missing mappings"
-      ]
+      "status": "composed",
+      "earliest_eligible_slice": "P16-S01",
+      "slices": [
+        {
+          "id": "P16-S01",
+          "issue_number": 86,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/86",
+          "title": "[P16-S01] Pin ndx-au/ndu 1a5dc004c vectors and share passive Ops Man P11 conformance fixtures",
+          "dependencies": [
+            "P13-S05",
+            "P14-S05"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T06:49:03Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "updated_at": "2026-12-15T06:49:03Z"
+        },
+        {
+          "id": "P16-S02",
+          "issue_number": 87,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/87",
+          "title": "[P16-S02] Separate source age, transport loss, and local pressure across CPU/memory/I/O with controlled clock",
+          "dependencies": [
+            "P16-S01"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T06:49:12Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "updated_at": "2026-12-15T06:49:12Z"
+        },
+        {
+          "id": "P16-S03",
+          "issue_number": 88,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/88",
+          "title": "[P16-S03] Eliminate cli_mesh_summary retained-count race with barrier isolation, negative control, and 100 parallel passes",
+          "dependencies": [
+            "P16-S02"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T06:49:20Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "updated_at": "2026-12-15T06:49:20Z"
+        },
+        {
+          "id": "P16-S04",
+          "issue_number": 89,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/89",
+          "title": "[P16-S04] Verify healthy/stalled x calm/pressured decision parity and read immutability/redaction",
+          "dependencies": [
+            "P16-S02",
+            "P16-S03"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T06:49:27Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "updated_at": "2026-12-15T06:49:27Z"
+        },
+        {
+          "id": "P16-S05",
+          "issue_number": 90,
+          "issue_url": "https://github.com/ndx-au/resource-cop/issues/90",
+          "title": "[P16-S05] Independently verify P16 constrained-link pressure accuracy gates and known-bad controls",
+          "dependencies": [
+            "P16-S01",
+            "P16-S02",
+            "P16-S03",
+            "P16-S04"
+          ],
+          "state": "OPEN",
+          "state_reason": null,
+          "updated_at_utc": "2026-12-15T06:49:35Z",
+          "evidence_links": [],
+          "blocking_links": [],
+          "flags": [],
+          "updated_at": "2026-12-15T06:49:35Z"
+        }
+      ],
+      "flags": []
     },
     {
       "id": "P17",
@@ -1845,5 +1929,5 @@
       ]
     }
   ],
-  "reconciled_at": "2026-12-15T06:32:20Z"
+  "reconciled_at": "2026-12-15T06:49:55Z"
 }
