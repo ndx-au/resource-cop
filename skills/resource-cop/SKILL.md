@@ -7,6 +7,8 @@ description: Check workstation RAM, swap, PSI pressure, disk headroom, and build
 
 Use `rcop` before launching heavy builds, parallel test suites, or container workloads so you do not thrash the host, trigger `systemd-oomd`, or freeze the desktop session.
 
+Full documentation: https://github.com/ndx-au/resource-cop/wiki
+
 ## 1. Pre-flight Admission Check (`rcop budget`)
 
 Always check resource headroom before starting heavy work:
@@ -21,11 +23,14 @@ Interpret deterministic exit codes:
 - `3` (`deny`): Host is under memory/PSI pressure or below requested headroom; do not launch heavy work yet.
 - `1`: `resource-copd` is offline or CLI arguments are invalid.
 
-Check full daemon telemetry, active leases, and top memory groups at any time:
+Check full daemon telemetry, active leases, and top memory groups at any time, or read a passive observation snapshot:
 
 ```bash
 rcop status --json
+rcop snapshot --json
 ```
+
+> **Platform & Observation Posture:** `resource-copd --disable-governor` runs in passive observation mode (default NDU install posture). Full cgroups v2 / PSI containment applies on Linux; macOS and Windows report explicit capability flags in `rcop status --json`.
 
 ## 2. Concurrency Leases (`rcop lease`)
 

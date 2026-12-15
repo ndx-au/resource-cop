@@ -4,6 +4,8 @@ An ultra-lightweight, thrash-resilient Rust resource governor for developer work
 
 Designed to work alongside **[TMOG (Task Manager OG)](https://tmog.org)**: TMOG provides the 60Hz diagnostic microscope and flight recorder; `resource-cop` provides the active policy, cgroup containment, hygiene, and agent-governance plane.
 
+> **Documentation & Wiki** — Full operator guides and troubleshooting live at [https://github.com/ndx-au/resource-cop/wiki](https://github.com/ndx-au/resource-cop/wiki) and [docs/operator-guide.md](docs/operator-guide.md).
+
 > **Status** — Linux watchdog, CLI, tray, MCP and native UI are implemented. See [roadmap state](ROADMAP.state.json) for phase evidence. Linux reset recovery has passed a disposable Debian 13 guest rehearsal. Headless Debian field qualification and optional service-manager pairing remain separate gates.
 
 See the [optional startup capacity contract](docs/decisions/0002-startup-capacity.md) for simulated Linux service managers.
@@ -151,6 +153,7 @@ This public repository is **agent-optimized** and maintains two distinct skill l
 | Path | Purpose |
 | --- | --- |
 | [PRD.md](PRD.md) | Authoritative Product Requirements Document (v1.0) |
+| [docs/operator-guide.md](docs/operator-guide.md) | Observation mode, platform boundaries, storage admission, and incident retention |
 | [insight.md](insight.md) | Empirical Ubuntu 26.04 workstation incident forensics that motivated this project |
 | [ROADMAP.md](ROADMAP.md) | Phased delivery roadmap (`M0`–`M5`, `P00`–`P12`) with measurable exit gates and issue mappings |
 | [AGENTS.md](AGENTS.md) | Authoritative engineering workflow, verification rules, known-bad controls, and Rust standards |
