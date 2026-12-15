@@ -8,10 +8,15 @@
 //! `capacity` bands. Missing or offline observations map to `null` / `unknown`,
 //! never `0` or `normal`.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::snapshot::{Availability, GovernorLabel, PressureLabel, SnapshotDocument};
+use crate::snapshot::{
+    pressure_label, Availability, GovernorLabel, PressureLabel, SnapshotDocument,
+};
 
 /// Mesh summary schema version published in `docs/contracts/mesh-summary-v1.json`.
 pub const MESH_SUMMARY_SCHEMA_VERSION: u32 = 1;
@@ -282,11 +287,135 @@ fn classify_startup_slot(total: u64, used: u64) -> StartupSlotBand {
     }
 }
 
-/// Maps a passive `SnapshotDocument` to a redacted `MeshSummaryEnvelope`.
-///
-/// Missing or offline observations map to `null` / `unknown`, never `0` or `normal`.
-pub fn map_snapshot_to_mesh_summary(
+/// Monotonic millisecond clock abstraction for deterministic sample-age tracking.
+pub trait MonotonicClock: Send + Sync {
+    /// Returns the current monotonic timestamp in milliseconds.
+    fn now_ms(&self) -> u64;
+}
+
+/// Wall/system millisecond clock backed by `SystemTime::now()`.
+#[derive(Debug, Default)]
+pub struct SystemClock;
+
+impl MonotonicClock for SystemClock {
+    fn now_ms(&self) -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
+    }
+}
+
+/// Deterministic controllable millisecond clock for testing staleness, expiry, and republishing.
+#[derive(Debug)]
+pub struct ControlledClock {
+    now_ms: AtomicU64,
+}
+
+impl ControlledClock {
+    /// Creates a new controlled clock initialized to `initial_ms`.
+    pub fn new(initial_ms: u64) -> Self {
+        Self {
+            now_ms: AtomicU64::new(initial_ms),
+        }
+    }
+
+    /// Advances the clock by `delta_ms` milliseconds.
+    pub fn advance_ms(&self, delta_ms: u64) -> u64 {
+        self.now_ms.fetch_add(delta_ms, Ordering::SeqCst) + delta_ms
+    }
+
+    /// Sets the clock to an explicit millisecond timestamp.
+    pub fn set_ms(&self, value_ms: u64) {
+        self.now_ms.store(value_ms, Ordering::SeqCst);
+    }
+}
+
+impl MonotonicClock for ControlledClock {
+    fn now_ms(&self) -> u64 {
+        self.now_ms.load(Ordering::SeqCst)
+    }
+}
+
+/// Independent per-subsystem PSI pressure classifications (`cpu`, `memory`, `io`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SubsystemPressures {
+    pub cpu: Option<PressureLabel>,
+    pub memory: Option<PressureLabel>,
+    pub io: Option<PressureLabel>,
+}
+
+impl SubsystemPressures {
+    /// Classifies independent PSI `some avg10` readings. Missing or non-finite values stay `None`.
+    pub fn from_psi_avg10(cpu: Option<f64>, memory: Option<f64>, io: Option<f64>) -> Self {
+        Self {
+            cpu: pressure_label(cpu),
+            memory: pressure_label(memory),
+            io: pressure_label(io),
+        }
+    }
+
+    /// Combines available subsystem bands into a single aggregate `MeshPressureBand`.
+    /// Returns `Unknown` if no subsystem has a valid sample.
+    pub fn aggregate_band(&self) -> MeshPressureBand {
+        [self.cpu, self.memory, self.io]
+            .into_iter()
+            .flatten()
+            .map(MeshPressureBand::from)
+            .max()
+            .unwrap_or(MeshPressureBand::Unknown)
+    }
+}
+
+/// Cached telemetry sample preserving the original source timestamp across republishing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CachedMeshSample {
+    pub sampled_at_ms: Option<u64>,
+    pub snapshot: SnapshotDocument,
+    pub subsystems: Option<SubsystemPressures>,
+}
+
+impl CachedMeshSample {
+    /// Captures a `SnapshotDocument` at `observed_at_ms`, recovering its original source timestamp.
+    pub fn from_snapshot(
+        snapshot: SnapshotDocument,
+        observed_at_ms: u64,
+        subsystems: Option<SubsystemPressures>,
+    ) -> Self {
+        let sampled_at_ms = if snapshot.availability == Availability::Offline {
+            None
+        } else {
+            snapshot
+                .sample_age_ms
+                .map(|age| observed_at_ms.saturating_sub(age))
+        };
+        Self {
+            sampled_at_ms,
+            snapshot,
+            subsystems,
+        }
+    }
+
+    /// Maps this cached sample at `now_ms` without resetting or fabricating `sampled_at_ms`.
+    pub fn to_mesh_summary_at(
+        &self,
+        now_ms: u64,
+        peer: &str,
+        session: &str,
+        seq: u64,
+    ) -> MeshSummaryEnvelope {
+        if self.snapshot.availability == Availability::Offline {
+            return offline_mesh_summary(peer, session, seq);
+        }
+        let age_ms = self.sampled_at_ms.map(|s| now_ms.saturating_sub(s));
+        map_snapshot_with_overrides(&self.snapshot, age_ms, self.subsystems, peer, session, seq)
+    }
+}
+
+fn map_snapshot_with_overrides(
     snapshot: &SnapshotDocument,
+    age_ms_override: Option<u64>,
+    subsystems_override: Option<SubsystemPressures>,
     peer: &str,
     session: &str,
     seq: u64,
@@ -296,15 +425,21 @@ pub fn map_snapshot_to_mesh_summary(
     }
 
     let (pressure, governor_level) = match &snapshot.pressure {
-        None => (MeshPressureBand::Unknown, MeshGovernorLevel::Unknown),
+        None => (
+            subsystems_override
+                .map(|s| s.aggregate_band())
+                .unwrap_or(MeshPressureBand::Unknown),
+            MeshGovernorLevel::Unknown,
+        ),
         Some(p) => {
-            let mem = p.memory.map(MeshPressureBand::from);
-            let io = p.io.map(MeshPressureBand::from);
-            let combined = match (mem, io) {
-                (Some(a), Some(b)) => a.max(b),
-                (Some(a), None) => a,
-                (None, Some(b)) => b,
-                (None, None) => MeshPressureBand::Unknown,
+            let combined = match subsystems_override {
+                Some(s) => s.aggregate_band(),
+                None => SubsystemPressures {
+                    cpu: None,
+                    memory: p.memory,
+                    io: p.io,
+                }
+                .aggregate_band(),
             };
             (combined, MeshGovernorLevel::from(p.governor))
         }
@@ -327,13 +462,25 @@ pub fn map_snapshot_to_mesh_summary(
         seq,
         providers: MeshProviders {
             resource_cop: ResourceCopMeshSummary {
-                age_ms: snapshot.sample_age_ms,
+                age_ms: age_ms_override,
                 pressure,
                 governor_level,
                 capacity,
             },
         },
     }
+}
+
+/// Maps a passive `SnapshotDocument` to a redacted `MeshSummaryEnvelope`.
+///
+/// Missing or offline observations map to `null` / `unknown`, never `0` or `normal`.
+pub fn map_snapshot_to_mesh_summary(
+    snapshot: &SnapshotDocument,
+    peer: &str,
+    session: &str,
+    seq: u64,
+) -> MeshSummaryEnvelope {
+    map_snapshot_with_overrides(snapshot, snapshot.sample_age_ms, None, peer, session, seq)
 }
 
 #[cfg(test)]

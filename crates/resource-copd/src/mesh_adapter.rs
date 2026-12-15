@@ -15,7 +15,10 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use rcop_ipc::mesh::{encode_mesh_summary, map_snapshot_to_mesh_summary, MeshSummaryEnvelope};
+use rcop_ipc::mesh::{
+    encode_mesh_summary, CachedMeshSample, MeshSummaryEnvelope, MonotonicClock, SubsystemPressures,
+    SystemClock,
+};
 use rcop_ipc::snapshot::SnapshotDocument;
 
 const WRITE_TIMEOUT: Duration = Duration::from_millis(200);
@@ -38,6 +41,7 @@ struct MeshSlot {
     enabled: bool,
     shutdown: bool,
     latest: Option<MeshSummaryEnvelope>,
+    cached_sample: Option<CachedMeshSample>,
 }
 
 /// Decoupled, bounded 1-slot `meshd` IPC adapter.
@@ -46,15 +50,31 @@ pub struct MeshAdapter {
     peer_id: String,
     session_id: String,
     seq: AtomicU64,
+    clock: Arc<dyn MonotonicClock>,
     slot: Arc<(Mutex<MeshSlot>, Condvar)>,
     worker: Option<JoinHandle<()>>,
     metrics: Arc<MeshAdapterMetrics>,
 }
 
 impl MeshAdapter {
-    /// Creates a new adapter. When `enabled` is `false`, zero threads are spawned
-    /// and zero socket operations are ever attempted.
+    /// Creates a new adapter backed by `SystemClock`. When `enabled` is `false`,
+    /// zero threads are spawned and zero socket operations are ever attempted.
     pub fn new(enabled: bool, meshd_socket: Option<PathBuf>, export_interval_ms: u64) -> Self {
+        Self::with_clock(
+            enabled,
+            meshd_socket,
+            export_interval_ms,
+            Arc::new(SystemClock),
+        )
+    }
+
+    /// Creates a new adapter with an injected `MonotonicClock` for deterministic testing.
+    pub fn with_clock(
+        enabled: bool,
+        meshd_socket: Option<PathBuf>,
+        export_interval_ms: u64,
+        clock: Arc<dyn MonotonicClock>,
+    ) -> Self {
         let peer_id = generate_opaque_uuid(1);
         let session_id = generate_opaque_uuid(2);
         let enabled_flag = Arc::new(AtomicBool::new(enabled));
@@ -63,6 +83,7 @@ impl MeshAdapter {
                 enabled,
                 shutdown: !enabled,
                 latest: None,
+                cached_sample: None,
             }),
             Condvar::new(),
         ));
@@ -86,6 +107,7 @@ impl MeshAdapter {
             peer_id,
             session_id,
             seq: AtomicU64::new(1),
+            clock,
             slot,
             worker,
             metrics,
@@ -108,11 +130,22 @@ impl MeshAdapter {
     /// Coalesces into a single-slot buffer so governor ticks never block and
     /// stale updates are dropped without unbounded memory growth.
     pub fn publish_snapshot(&self, snapshot: &SnapshotDocument) {
+        self.publish_snapshot_with_subsystems(snapshot, None);
+    }
+
+    /// Non-blocking publish from a passive `SnapshotDocument` with optional per-subsystem PSI.
+    pub fn publish_snapshot_with_subsystems(
+        &self,
+        snapshot: &SnapshotDocument,
+        subsystems: Option<SubsystemPressures>,
+    ) {
         if !self.enabled.load(Ordering::Relaxed) {
             return;
         }
+        let now_ms = self.clock.now_ms();
+        let cached = CachedMeshSample::from_snapshot(snapshot.clone(), now_ms, subsystems);
         let seq = self.seq.fetch_add(1, Ordering::Relaxed);
-        let envelope = map_snapshot_to_mesh_summary(snapshot, &self.peer_id, &self.session_id, seq);
+        let envelope = cached.to_mesh_summary_at(now_ms, &self.peer_id, &self.session_id, seq);
         if let Ok(mut guard) = self.slot.0.try_lock() {
             if !guard.enabled || guard.shutdown {
                 return;
@@ -122,12 +155,46 @@ impl MeshAdapter {
                     .dropped_coalesced
                     .fetch_add(1, Ordering::Relaxed);
             }
+            guard.cached_sample = Some(cached);
             guard.latest = Some(envelope);
             self.slot.1.notify_one();
         } else {
             self.metrics
                 .dropped_coalesced
                 .fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Republishes the cached sample at the current clock time without resetting its original
+    /// source sample timestamp, so `age_ms` advances monotonically.
+    #[cfg(test)]
+    pub fn republish_cached(&self) -> bool {
+        if !self.enabled.load(Ordering::Relaxed) {
+            return false;
+        }
+        let now_ms = self.clock.now_ms();
+        if let Ok(mut guard) = self.slot.0.try_lock() {
+            if !guard.enabled || guard.shutdown {
+                return false;
+            }
+            let Some(ref cached) = guard.cached_sample else {
+                return false;
+            };
+            let seq = self.seq.fetch_add(1, Ordering::Relaxed);
+            let envelope = cached.to_mesh_summary_at(now_ms, &self.peer_id, &self.session_id, seq);
+            if guard.latest.is_some() {
+                self.metrics
+                    .dropped_coalesced
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+            guard.latest = Some(envelope);
+            self.slot.1.notify_one();
+            true
+        } else {
+            self.metrics
+                .dropped_coalesced
+                .fetch_add(1, Ordering::Relaxed);
+            false
         }
     }
 
@@ -462,5 +529,64 @@ mod tests {
             withdraw_start.elapsed() < Duration::from_secs(2),
             "withdraw must join cleanly even if meshd is stalled"
         );
+    }
+
+    #[test]
+    fn controlled_clock_republish_preserves_source_age_under_transport_loss() {
+        use rcop_ipc::mesh::{ControlledClock, MeshPressureBand};
+
+        let dir = tempdir().unwrap();
+        let sock = dir.path().join("republish-meshd.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let reader = BufReader::new(stream);
+            for line in reader.lines().map_while(Result::ok) {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+
+        let clock = Arc::new(ControlledClock::new(2_000_000));
+        let mut adapter =
+            MeshAdapter::with_clock(true, Some(sock), 100, Arc::clone(&clock) as Arc<_>);
+
+        let mut snap = sample_online_snapshot();
+        snap.sample_age_ms = Some(100);
+        snap.pressure = Some(SnapshotPressure {
+            governor: GovernorLabel::L1Advisory,
+            memory: Some(PressureLabel::Advisory),
+            io: Some(PressureLabel::BelowAdvisory),
+        });
+
+        adapter.publish_snapshot(&snap);
+        let first = validate_mesh_summary_bytes(
+            rx.recv_timeout(Duration::from_secs(3)).unwrap().as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(first.providers.resource_cop.age_ms, Some(100));
+        assert_eq!(
+            first.providers.resource_cop.pressure,
+            MeshPressureBand::Advisory
+        );
+
+        // Advance controlled clock by 16_000 ms (3+ missed intervals) and republish cached sample
+        clock.advance_ms(16_000);
+        assert!(adapter.republish_cached());
+        let second = validate_mesh_summary_bytes(
+            rx.recv_timeout(Duration::from_secs(3)).unwrap().as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(second.providers.resource_cop.age_ms, Some(16_100));
+        assert_eq!(
+            second.providers.resource_cop.pressure,
+            MeshPressureBand::Advisory
+        );
+
+        adapter.withdraw();
+        drop(server);
     }
 }
