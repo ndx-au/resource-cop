@@ -1,5 +1,11 @@
 # Agent workflow
 
+## Repository status
+
+Standalone development has ended. This repository remains available for reference and existing releases. Development continues privately in NDU pending public beta.
+
+Use the NDU workspace with the `map:resource-cop` selector for product development. Do not implement features, run roadmap automation, create workslices or update historical issue state in this standalone repository by default. The workflow below applies only when an explicit task concerns this legacy repository.
+
 ## Start or resume
 
 Read the local product requirements document (PRD), [roadmap](ROADMAP.md), relevant decisions and recent [.progress](.progress/README.md) entries. Check the working tree, branch and destination repository. For an active phase, fetch the mapped issues and comments before choosing work. Use the PRD for product intent, the roadmap for scope and gates, GitHub issues for execution state and dotProgress for history.

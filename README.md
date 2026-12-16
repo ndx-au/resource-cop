@@ -1,5 +1,7 @@
 # resource-cop
 
+> Standalone development has ended. This repository remains available for reference and existing releases. Development continues privately in NDU pending public beta.
+
 An ultra-lightweight, thrash-resilient Rust resource governor for developer workstations and autonomous AI coding agents — built to prevent swap death spirals, `systemd-oomd` terminal wipes, duplicate MCP process storms, runaway compiler/container builds, and silent `tmpfs`/disk exhaustion.
 
 Designed to work alongside **[TMOG (Task Manager OG)](https://tmog.org)**: TMOG provides the 60Hz diagnostic microscope and flight recorder; `resource-cop` provides the active policy, cgroup containment, hygiene, and agent-governance plane.
