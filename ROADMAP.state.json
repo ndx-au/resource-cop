@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-16T00:02:36Z",
+  "reconciled_at_utc": "2026-12-16T00:17:01Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "b7572bb742370461361aac0948a4dd4929a35efaaaab0dbe45eebdde17b0aaa0",
   "phases": [
@@ -1311,7 +1311,7 @@
       "milestone": "M4",
       "title": "Qualify a headless Linux developer VM",
       "status": "partial",
-      "earliest_eligible_slice": "P11-S03",
+      "earliest_eligible_slice": "P11-S04",
       "slices": [
         {
           "id": "P11-S01",
@@ -1367,20 +1367,16 @@
             "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716133551",
             "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716237507",
             "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7751235130",
-            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7754028736"
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7754028736",
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7754108836"
           ],
-          "blocking_links": [
-            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715873958",
-            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715982718",
-            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716133551",
-            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716237507"
-          ],
+          "blocking_links": [],
           "flags": [],
           "title": "[P11-S03] Independently qualify the installed revision on disposable Debian",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-16T00:02:16Z",
-          "updated_at": "2026-12-16T00:02:16Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-16T00:05:57Z",
+          "updated_at": "2026-12-16T00:05:57Z"
         },
         {
           "id": "P11-S04",
@@ -1392,7 +1388,8 @@
           "evidence_links": [
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7715874623",
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716089008",
-            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716202130"
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716202130",
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7754345711"
           ],
           "blocking_links": [
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7715874623",
@@ -1403,8 +1400,8 @@
           "title": "[P11-S04] Qualify matched activity and recovery on an opted-in host",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T14:46:26Z",
-          "updated_at": "2026-12-15T14:46:26Z"
+          "updated_at_utc": "2026-12-16T00:16:58Z",
+          "updated_at": "2026-12-16T00:16:58Z"
         }
       ],
       "flags": []
@@ -2125,5 +2122,5 @@
       ]
     }
   ],
-  "reconciled_at": "2026-12-15T22:01:39Z"
+  "reconciled_at": "2026-12-16T00:17:01Z"
 }
