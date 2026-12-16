@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-15T23:38:38Z",
+  "reconciled_at_utc": "2026-12-16T00:02:36Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "b7572bb742370461361aac0948a4dd4929a35efaaaab0dbe45eebdde17b0aaa0",
   "phases": [
@@ -1365,7 +1365,9 @@
             "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715873958",
             "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715982718",
             "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716133551",
-            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716237507"
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7716237507",
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7751235130",
+            "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7754028736"
           ],
           "blocking_links": [
             "https://github.com/ndx-au/resource-cop/issues/64#issuecomment-7715873958",
@@ -1377,8 +1379,8 @@
           "title": "[P11-S03] Independently qualify the installed revision on disposable Debian",
           "state": "OPEN",
           "state_reason": null,
-          "updated_at_utc": "2026-12-15T21:59:55Z",
-          "updated_at": "2026-12-15T21:59:55Z"
+          "updated_at_utc": "2026-12-16T00:02:16Z",
+          "updated_at": "2026-12-16T00:02:16Z"
         },
         {
           "id": "P11-S04",
