@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-16T00:21:59Z",
+  "reconciled_at_utc": "2026-12-16T00:23:44Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "b7572bb742370461361aac0948a4dd4929a35efaaaab0dbe45eebdde17b0aaa0",
   "phases": [
@@ -1477,19 +1477,17 @@
           ],
           "evidence_links": [
             "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7715907071",
-            "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7716186720"
+            "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7716186720",
+            "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7754479265"
           ],
-          "blocking_links": [
-            "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7715907071",
-            "https://github.com/ndx-au/resource-cop/issues/69#issuecomment-7716186720"
-          ],
+          "blocking_links": [],
           "flags": [],
           "title": "[P12-S04] Track optional Sleepi P11 pairing after M4 qualification",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-14T22:35:07Z",
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-16T00:23:20Z",
           "required": false,
-          "updated_at": "2026-12-14T22:35:07Z"
+          "updated_at": "2026-12-16T00:23:20Z"
         }
       ],
       "flags": []
@@ -2114,5 +2112,5 @@
       ]
     }
   ],
-  "reconciled_at": "2026-12-16T00:21:59Z"
+  "reconciled_at": "2026-12-16T00:23:44Z"
 }
