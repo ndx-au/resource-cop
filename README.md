@@ -163,6 +163,10 @@ This public repository is **agent-optimized** and maintains two distinct skill l
 
 ---
 
-## Attribution
+## License and attribution
+
+Resource Cop project source and documentation are available under the [MIT License](LICENSE).
+Bundled upstream materials retain their original notices. See the [provenance notes](docs/mit-provenance.md)
+for the NDU fixture, workflow material, and dependency scope.
 
 The bundled dotProgress specification and optional agent integration come from upstream revision `64c6d08`. Its MIT notice covers those materials. [Progress specification](.progress/README.md) · [Upstream](https://github.com/ndx-au/dotProgress) · [License](.progress/LICENSE)
