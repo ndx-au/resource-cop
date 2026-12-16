@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository": "ndx-au/resource-cop",
-  "reconciled_at_utc": "2026-12-16T00:17:01Z",
+  "reconciled_at_utc": "2026-12-16T00:21:59Z",
   "roadmap_path": "ROADMAP.md",
   "roadmap_sha256": "b7572bb742370461361aac0948a4dd4929a35efaaaab0dbe45eebdde17b0aaa0",
   "phases": [
@@ -1310,8 +1310,8 @@
       "id": "P11",
       "milestone": "M4",
       "title": "Qualify a headless Linux developer VM",
-      "status": "partial",
-      "earliest_eligible_slice": "P11-S04",
+      "status": "completed",
+      "earliest_eligible_slice": null,
       "slices": [
         {
           "id": "P11-S01",
@@ -1389,19 +1389,16 @@
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7715874623",
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716089008",
             "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716202130",
-            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7754345711"
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7754345711",
+            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7754412596"
           ],
-          "blocking_links": [
-            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7715874623",
-            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716089008",
-            "https://github.com/ndx-au/resource-cop/issues/65#issuecomment-7716202130"
-          ],
+          "blocking_links": [],
           "flags": [],
           "title": "[P11-S04] Qualify matched activity and recovery on an opted-in host",
-          "state": "OPEN",
-          "state_reason": null,
-          "updated_at_utc": "2026-12-16T00:16:58Z",
-          "updated_at": "2026-12-16T00:16:58Z"
+          "state": "CLOSED",
+          "state_reason": "COMPLETED",
+          "updated_at_utc": "2026-12-16T00:20:09Z",
+          "updated_at": "2026-12-16T00:20:09Z"
         }
       ],
       "flags": []
@@ -1811,10 +1808,7 @@
           "state_reason": null,
           "updated_at_utc": "2026-12-15T14:46:30Z",
           "evidence_links": [],
-          "blocking_links": [
-            "https://github.com/ndx-au/resource-cop/issues/64",
-            "https://github.com/ndx-au/resource-cop/issues/65"
-          ],
+          "blocking_links": [],
           "flags": [],
           "updated_at": "2026-12-15T14:46:30Z"
         }
@@ -2029,9 +2023,7 @@
             "https://github.com/ndx-au/resource-cop/issues/95",
             "https://github.com/ndx-au/resource-cop/issues/95#issuecomment-7753537089"
           ],
-          "blocking_links": [
-            "external:meshd-not-installed-on-build-host"
-          ],
+          "blocking_links": [],
           "flags": [],
           "updated_at": "2026-12-15T23:38:31Z"
         }
@@ -2122,5 +2114,5 @@
       ]
     }
   ],
-  "reconciled_at": "2026-12-16T00:17:01Z"
+  "reconciled_at": "2026-12-16T00:21:59Z"
 }
